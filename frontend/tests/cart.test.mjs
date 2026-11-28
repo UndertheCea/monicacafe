@@ -240,3 +240,18 @@ test("showsCartHint: only beside a form with something to add (#491)", () => {
   assert.equal(showsCartHint(true, []), false);
   assert.equal(showsCartHint(false, [ok]), false); // the seller's draft preview
 });
+
+test("cartLinkLabel never says 0 bags before the count is known", async () => {
+  const { cartLinkLabel } = await import("../lib/cart.ts");
+  const cases = [
+    { n: null, en: "Cart", zh: "購物車" },
+    { n: 0, en: "Cart, 0 bags", zh: "購物車，0 包" },
+    { n: 1, en: "Cart, 1 bag", zh: "購物車，1 包" },
+    { n: 7, en: "Cart, 7 bags", zh: "購物車，7 包" },
+  ];
+  for (const c of cases) {
+    const l = cartLinkLabel(c.n);
+    assert.equal(t("en", l.key, l.vars), c.en);
+    assert.equal(t("zh-TW", l.key, l.vars), c.zh);
+  }
+});

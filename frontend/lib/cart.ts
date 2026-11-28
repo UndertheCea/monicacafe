@@ -175,6 +175,16 @@ export function bagCountKey(base: "cart.itemCount" | "nav.cartCount", n: number)
 }
 
 /**
+ * The header cart link's accessible name: "Cart, N bags" once the count is
+ * known, plain "Cart" while it isn't (still loading, or the request failed),
+ * so a full cart is never announced as holding 0 bags.
+ */
+export function cartLinkLabel(itemCount: number | null): { key: MessageKey; vars?: { n: number } } {
+  if (itemCount === null) return { key: "nav.cart" };
+  return { key: bagCountKey("nav.cartCount", itemCount), vars: { n: itemCount } };
+}
+
+/**
  * What a line's controls call it for screen readers: "coffee · grind · N g",
  * or "grind · N g" when the coffee is no longer on the site. The option is
  * always there, so two lines of one coffee get different names (#569).

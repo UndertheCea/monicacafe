@@ -15,6 +15,36 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 80 — 2026-11-28 — audit fixes: cart state + a11y, refresh race, compose redeploys, CI on master (seven slices)
+PR: #584
+
+No session PR open (only dependabot's), no owner answers (#552's only comment is a session's). No pickable slice, so three Sonnet
+audits (backend, frontend, cross-cutting) looked for real defects; seven were confirmed in the code and filed as #578–#583 (+ #581).
+Left out on purpose: the dead `UpdateCoffeeParams.ClearVariety` (harmless), `ResolveReport` closing a report on an already-archived
+coffee as ACTIONED (cosmetic), `seaweedfs.sh` not escaping hand-picked dev secrets, `branch-cleanup.yml`'s manual mode keeping
+squash-merged branches (this repo merges with merge commits).
+
+### Shipped (one line per slice: area — what — key files)
+- #578 frontend — `forgetCartOnUserSwitch()` (`lib/cartStore.ts`), called from `AuthProvider.apply()` when the remount key changes:
+  another tab signing in as someone else no longer leaves the old user's bag count in the header and picker; `tests/cartStore.test.mjs`.
+- #579 frontend — `cartLinkLabel(null)` = plain "Cart" / 「購物車」 while the count is unknown (loading or failed), never "0 bags".
+- #580 frontend — /cart: loading line `role="status"`; an always-mounted sr-only status says "Cart updated. Total NT$…" after each
+  saved change (`cart.saved`); source test.
+- #581 backend — `RotateRefreshToken` returns the token version read under the user lock; `RefreshToken` refuses when it moved
+  (`refreshOutcome`, table test); the #525 race test asserts the bump. Before, the access token carried the new version and passed.
+- #582 cross-cutting — nginx `depends_on` frontend / backend / seaweedfs with `restart: true` (static upstreams are resolved once, so
+  a recreated container meant 502s); `backend` `stop_grace_period: 20s` (10 s drain + sweeps + 3 s flush); `tests/composeRuntime`.
+- #583 cross-cutting — CI `cancel-in-progress` only for `pull_request`, so quick merges to master each get a finished run.
+
+### Verification (what ran and passed; what was NOT tested and why)
+- Backend: gofmt, build, vet, `go test ./...`, `go test -race ./...` against a fresh `scripts/test_db.sh` DB (PostgreSQL 17 in Docker).
+- Frontend: tsc, lint, `npm test` (483), `next build`; `check_brief.sh`, `docker compose config`.
+- Not run here: `docker compose up --build` + smoke / Playwright (CI `stack` covers them); the nginx restart-on-recreate behaviour
+  was not exercised locally. No screenshots: the only visible-markup change is a visually hidden status line.
+
+### Decisions / deferred (anything the next session or the owner should know)
+- No new questions.
+
 ## Session 79 — 2026-11-28 — audit fixes: cart a11y, no-JS pages, smoke / CI / nginx, backend resilience (eight slices)
 PR: #577
 

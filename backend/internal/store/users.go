@@ -211,10 +211,15 @@ func (s *Store) LockCurrentUser(ctx context.Context, userID string, tokenVersion
 // started earlier is waited for, and then the old token reads as revoked; one
 // that starts later waits for this commit and then sees the successor. Without
 // it, a revoke whose snapshot predates the successor's insert left it active.
-func (s *Store) RotateRefreshToken(ctx context.Context, oldHash, userID, newHash string, newExpiresAt time.Time, grace time.Duration) error {
-	return s.InTx(ctx, func(tx *Store) error {
-		var one int
-		if err := tx.db.QueryRow(ctx, `SELECT 1 FROM users WHERE id = $1 FOR SHARE`, userID).Scan(&one); err != nil {
+//
+// It returns the user's token version as read under that lock: the version the
+// successor was saved under. A revoke (sign out everywhere, password change,
+// suspension) that commits after this rotation bumps it, so the caller must
+// not issue an access token unless the user's current version still equals it.
+func (s *Store) RotateRefreshToken(ctx context.Context, oldHash, userID, newHash string, newExpiresAt time.Time, grace time.Duration) (int, error) {
+	var version int
+	err := s.InTx(ctx, func(tx *Store) error {
+		if err := tx.db.QueryRow(ctx, `SELECT token_version FROM users WHERE id = $1 FOR SHARE`, userID).Scan(&version); err != nil {
 			return mapErr(err)
 		}
 		var (
@@ -275,6 +280,10 @@ func (s *Store) RotateRefreshToken(ctx context.Context, oldHash, userID, newHash
 			UPDATE refresh_tokens SET revoked_at = now(), replaced_by = $2 WHERE id = $1`, id, newID)
 		return mapErr(err)
 	})
+	if err != nil {
+		return 0, err
+	}
+	return version, nil
 }
 
 // RevokeRefreshToken ends one session: the refresh token with hash tokenHash

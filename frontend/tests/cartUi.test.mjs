@@ -35,3 +35,12 @@ test("a draft the line no longer offers is ignored (#435)", () => {
   assert.equal(quantityChanged(2, 3, [1, 2, 3]), true);
   assert.equal(quantityChanged(2, undefined, [1, 2, 3]), false);
 });
+
+test("/cart announces loading and saved changes in polite status lines", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../components/cart/CartView.tsx", import.meta.url), "utf8");
+  assert.match(src, /<p role="status" className="text-muted">\s*\{t\(locale, "cart\.loading"\)\}/);
+  // The saved line is always mounted (so its text is announced) and filled only after a write succeeds.
+  assert.match(src, /<p role="status" className="sr-only">\s*\{savedTotal !== null && t\(locale, "cart\.saved"/);
+  assert.match(src, /setCartSnapshot\(next\);\s*setSavedTotal\(next\.subtotalTwd\);/);
+});

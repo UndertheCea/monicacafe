@@ -9,6 +9,7 @@ import { ApiError, authedClient, toApiError, unavailable, type TypedDocument } f
 import type { SessionErrorBody, SessionPayload, SessionUser } from "@/lib/auth/session";
 import { createAuthEpoch, hasSessionHint, nextSessionKey, type SessionKey, refreshDelayMs, refreshOutcome, refreshRetryDelayMs } from "@/lib/auth/token";
 import { rateLimitedFromStatus, retryAfterSeconds } from "@/lib/errors";
+import { forgetCartOnUserSwitch } from "@/lib/cartStore";
 
 type State =
   | { status: "loading" }
@@ -124,7 +125,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const apply = useCallback((s: SessionPayload | null) => {
     const next: State = s ? { status: "authenticated", session: s } : { status: "anonymous" };
     stateRef.current = next;
+    const prevKey = sessionKeyRef.current.key;
     sessionKeyRef.current = nextSessionKey(sessionKeyRef.current, s?.user.id ?? null);
+    forgetCartOnUserSwitch(prevKey, sessionKeyRef.current.key);
     setSessionKey(sessionKeyRef.current.key);
     setState(next);
     return s;

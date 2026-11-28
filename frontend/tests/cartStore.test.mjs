@@ -1,0 +1,33 @@
+// The shared cart snapshot (lib/cartStore.ts). Run with `npm test`.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { forgetCartOnUserSwitch, getCartSnapshot, setCartSnapshot, subscribeCart } from "../lib/cartStore.ts";
+
+const cartOfA = { itemCount: 3, items: [] };
+
+test("forgetCartOnUserSwitch drops the snapshot only when another user takes over", () => {
+  const cases = [
+    { name: "same user refreshes", prev: 0, next: 0, kept: true },
+    { name: "signed out (key kept)", prev: 1, next: 1, kept: true },
+    { name: "another tab signed in as someone else", prev: 0, next: 1, kept: false },
+    { name: "and again", prev: 4, next: 5, kept: false },
+  ];
+  for (const c of cases) {
+    setCartSnapshot(cartOfA);
+    let calls = 0;
+    const off = subscribeCart(() => calls++);
+    forgetCartOnUserSwitch(c.prev, c.next);
+    off();
+    assert.equal(getCartSnapshot(), c.kept ? cartOfA : null, c.name);
+    assert.equal(calls, c.kept ? 0 : 1, `${c.name}: listeners`);
+  }
+});
+
+test("forgetCartOnUserSwitch doesn't notify when there is nothing to drop", () => {
+  setCartSnapshot(null);
+  let calls = 0;
+  const off = subscribeCart(() => calls++);
+  forgetCartOnUserSwitch(0, 1);
+  off();
+  assert.equal(calls, 0);
+});

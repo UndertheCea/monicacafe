@@ -239,6 +239,9 @@ services:
     ports:
       - "127.0.0.1:${BACKEND_PORT:-4000}:4000"
     restart: unless-stopped
+    # SIGTERM: up to 10 s for in-flight requests, then the sweeps, then up to
+    # 3 s to flush error reports (cmd/server); Docker's 10 s default cut it off (#582).
+    stop_grace_period: 20s
 
   # River job worker (#290), same image and environment as the API. Not started
   # by default: `docker compose --profile worker up -d`. Healthy when the
@@ -379,13 +382,19 @@ services:
       # The proxy / load balancer in front of nginx whose X-Forwarded-For is
       # believed (one IP or CIDR). Default 127.0.0.1 trusts nothing real.
       REAL_IP_FROM: ${REAL_IP_FROM:-127.0.0.1}
+    # restart: true (#582): nginx resolves its upstreams once, at start, so
+    # when `up` recreates one of these (new IP) Compose restarts nginx too;
+    # without it nginx kept proxying to the old address and served 502s.
     depends_on:
       frontend:
         condition: service_healthy
+        restart: true
       backend:
         condition: service_healthy
+        restart: true
       seaweedfs:
         condition: service_healthy
+        restart: true
       seaweedfs-init:
         condition: service_completed_successfully
     ports:

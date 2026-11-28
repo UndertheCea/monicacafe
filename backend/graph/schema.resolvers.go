@@ -307,7 +307,7 @@ func (r *mutationResolver) RefreshToken(ctx context.Context, token string) (*mod
 	if err != nil {
 		return nil, fmt.Errorf("issue refresh token: %w", err)
 	}
-	err = r.Store.RotateRefreshToken(ctx, auth.HashJTI(claims.ID), claims.UserID,
+	rotatedVersion, err := r.Store.RotateRefreshToken(ctx, auth.HashJTI(claims.ID), claims.UserID,
 		next.JTIHash, next.ExpiresAt, auth.RefreshReuseGrace)
 	if errors.Is(err, store.ErrRefreshReuse) {
 		// A correctly signed token that was already rotated (outside the grace
@@ -331,9 +331,15 @@ func (r *mutationResolver) RefreshToken(ctx context.Context, token string) (*mod
 	if err != nil {
 		return nil, err
 	}
-	if u.SuspendedAt != nil {
+	switch refreshOutcome(rotatedVersion, u) {
+	case refreshSuspended:
 		// Suspension revokes every token; this covers a refresh racing it.
 		_ = r.Store.RevokeUserRefreshTokens(ctx, u.ID)
+		return nil, invalid
+	case refreshRevokedMeanwhile:
+		// Signed out everywhere / password changed after the rotation
+		// committed: the new refresh token is already revoked, and an access
+		// token carrying the new version would pass tokenGate (#581).
 		return nil, invalid
 	}
 	return r.authPayload(u, next.Token)

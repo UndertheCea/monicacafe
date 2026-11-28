@@ -39,7 +39,7 @@ func TestPruneRefreshTokens(t *testing.T) {
 			}
 		}
 		// A rotated (revoked) token that hasn't expired must be kept.
-		if err := tx.RotateRefreshToken(ctx, "rotated-"+suffix, u.ID, "successor-"+suffix, now.Add(time.Hour), time.Second); err != nil {
+		if _, err := tx.RotateRefreshToken(ctx, "rotated-"+suffix, u.ID, "successor-"+suffix, now.Add(time.Hour), time.Second); err != nil {
 			return err
 		}
 
@@ -93,7 +93,8 @@ func TestRevokeRefreshToken(t *testing.T) {
 			return err
 		}, active: []string{"bystander"}},
 		{name: "rotated", want: 1, setup: func(tx *store.Store, uid string) error {
-			return tx.RotateRefreshToken(ctx, "tok-rotated-"+suffix, uid, "next-rotated-"+suffix, exp, time.Minute)
+			_, err := tx.RotateRefreshToken(ctx, "tok-rotated-"+suffix, uid, "next-rotated-"+suffix, exp, time.Minute)
+			return err
 		}, active: []string{"bystander"}},
 	}
 	for _, tc := range cases {
@@ -198,7 +199,7 @@ func TestRevokeAllThenStaleReplay(t *testing.T) {
 				}
 				prev := h("a")
 				for _, next := range tc.chain {
-					if err := tx.RotateRefreshToken(ctx, prev, u.ID, h(next), exp, 0); err != nil {
+					if _, err := tx.RotateRefreshToken(ctx, prev, u.ID, h(next), exp, 0); err != nil {
 						return err
 					}
 					prev = h(next)
@@ -211,7 +212,7 @@ func TestRevokeAllThenStaleReplay(t *testing.T) {
 					return err
 				}
 				for _, stale := range append([]string{"a"}, tc.chain...) {
-					err := tx.RotateRefreshToken(ctx, h(stale), u.ID, h("replay-"+stale), exp, 0)
+					_, err := tx.RotateRefreshToken(ctx, h(stale), u.ID, h("replay-"+stale), exp, 0)
 					if errors.Is(err, store.ErrRefreshReuse) {
 						t.Errorf("replaying %s after revoke-all was treated as theft", stale)
 					} else if err == nil {
@@ -255,9 +256,11 @@ func TestRevokeAllWaitsForRotation(t *testing.T) {
 	rotated := make(chan struct{})
 	release := make(chan struct{})
 	rotateDone := make(chan error, 1)
+	var rotatedVersion int
 	go func() {
 		rotateDone <- s.InTx(ctx, func(tx *store.Store) error {
-			if err := tx.RotateRefreshToken(ctx, "race-old-"+suffix, u.ID, "race-new-"+suffix, exp, time.Second); err != nil {
+			var err error
+			if rotatedVersion, err = tx.RotateRefreshToken(ctx, "race-old-"+suffix, u.ID, "race-new-"+suffix, exp, time.Second); err != nil {
 				close(rotated)
 				return err
 			}
@@ -289,6 +292,15 @@ func TestRevokeAllWaitsForRotation(t *testing.T) {
 	}
 	if active != 0 {
 		t.Errorf("%d refresh tokens still active after revoking every session, want 0", active)
+	}
+	// The refresh resolver compares this version with the user's current one
+	// before issuing an access token (#581): the revoke must have moved it.
+	after, err := s.UserByID(ctx, u.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rotatedVersion != u.TokenVersion || after.TokenVersion == rotatedVersion {
+		t.Errorf("rotation saw version %d (user had %d), now %d: want the start version, then a bump", rotatedVersion, u.TokenVersion, after.TokenVersion)
 	}
 }
 

@@ -148,6 +148,29 @@ func (r *Resolver) issueTokens(ctx context.Context, u *store.User) (*model.AuthP
 	return r.authPayload(u, refresh.Token)
 }
 
+// refreshResult is what RefreshToken does after a successful rotation.
+type refreshResult int
+
+const (
+	refreshIssue            refreshResult = iota // issue the access token
+	refreshSuspended                             // revoke everything, refuse
+	refreshRevokedMeanwhile                      // sessions were ended after the rotation: refuse
+)
+
+// refreshOutcome decides whether a rotated refresh may become an access
+// token: the user (read after the rotation) must not be suspended, and their
+// token version must still be the one the successor was saved under, else a
+// revoke committed in between and already ended the new session (#581).
+func refreshOutcome(rotatedVersion int, u *store.User) refreshResult {
+	if u.SuspendedAt != nil {
+		return refreshSuspended
+	}
+	if u.TokenVersion != rotatedVersion {
+		return refreshRevokedMeanwhile
+	}
+	return refreshIssue
+}
+
 // authPayload pairs a fresh access token with an already-recorded refresh token.
 func (r *Resolver) authPayload(u *store.User, refreshToken string) (*model.AuthPayload, error) {
 	access, err := r.Auth.IssueAccessToken(u.ID, u.Role, u.TokenVersion)

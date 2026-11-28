@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 80 — 2026-11-28 — audit fixes: cart state + a11y, refresh race, compose redeploys, CI on master (seven slices)
-PR: #TBD
+PR: #584
 
 No session PR open (only dependabot's), no owner answers (#552's only comment is a session's). No pickable slice, so three Sonnet
 audits (backend, frontend, cross-cutting) looked for real defects; seven were confirmed in the code and filed as #578–#583 (+ #581).

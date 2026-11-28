@@ -21,3 +21,13 @@ export function subscribeCart(listener: () => void): () => void {
 
 export const getCartSnapshot = (): CartData | null => snapshot;
 export const getServerCartSnapshot = (): CartData | null => null;
+
+/**
+ * Drops the snapshot when a different user replaces the signed-in one (the
+ * session remount key changed, #436): another tab signing in as someone else
+ * only sends "login", so the header and the coffee-page picker would
+ * otherwise keep counting the previous user's bags.
+ */
+export function forgetCartOnUserSwitch(prevKey: number, nextKey: number): void {
+  if (prevKey !== nextKey && snapshot !== null) setCartSnapshot(null);
+}

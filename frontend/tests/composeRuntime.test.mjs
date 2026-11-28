@@ -1,4 +1,4 @@
-// Redeploys keep the site up (#582).
+// Redeploys keep the site up (#582) and CI keeps every master result (#583).
 // Run with `npm test`.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -28,4 +28,8 @@ test("the API gets longer than its shutdown budget to stop", () => {
   assert.ok(m, "backend has no stop_grace_period");
   // cmd/server: 10 s for requests + sweeps + 3 s error-report flush.
   assert.ok(Number(m[1]) >= 15, `stop_grace_period ${m[1]}s is too short`);
+});
+
+test("CI cancels superseded runs only for pull requests", () => {
+  assert.match(read(".github/workflows/ci.yml"), /cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}/);
 });

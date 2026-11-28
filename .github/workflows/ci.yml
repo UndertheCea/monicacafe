@@ -8,9 +8,11 @@ on:
 permissions:
   contents: read
 
+# A newer push to a PR replaces its run; on master every merge commit gets a
+# finished result, so a quick second merge doesn't cancel the first (#583).
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   backend:

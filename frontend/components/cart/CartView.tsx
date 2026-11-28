@@ -24,6 +24,8 @@ export function CartView({ locale }: { locale: Locale }) {
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [attempt, setAttempt] = useState(0); // bumped by "Try again" (#437)
   const [busy, setBusy] = useState<string | null>(null);
+  // The total after the last saved change, for the polite status line (screen readers hear that it saved).
+  const [savedTotal, setSavedTotal] = useState<number | null>(null);
   const [problem, setProblem] = useState<{ line: string; p: Problem } | null>(null);
   // Unsaved quantity choices per line; saved with "Update", once (#374).
   const [drafts, setDrafts] = useState<Record<string, number>>({});
@@ -64,7 +66,13 @@ export function CartView({ locale }: { locale: Locale }) {
       </p>
     );
   }
-  if (status === "loading" || load.state === "loading") return <p className="text-muted">{t(locale, "cart.loading")}</p>;
+  if (status === "loading" || load.state === "loading") {
+    return (
+      <p role="status" className="text-muted">
+        {t(locale, "cart.loading")}
+      </p>
+    );
+  }
   if (load.state === "error") {
     return (
       <div className="space-y-3">
@@ -102,10 +110,12 @@ export function CartView({ locale }: { locale: Locale }) {
     if (busy !== null) return; // aria-disabled controls stay focusable, so guard here (#374)
     setBusy(line);
     setProblem(null);
+    setSavedTotal(null);
     try {
       const next = await run();
       setLoad({ state: "ready", cart: next });
       setCartSnapshot(next);
+      setSavedTotal(next.subtotalTwd);
     } catch (err) {
       const e = toApiError(err);
       setProblem({ line, p: e.code === "RATE_LIMITED" ? rateLimitMessage(e.retryAfter) : cartProblem(e.code, e.field, e.available, "set") });
@@ -268,6 +278,10 @@ export function CartView({ locale }: { locale: Locale }) {
         </span>
         <span className="text-lg font-bold text-ink">NT${formatTWD(cart.subtotalTwd)}</span>
       </div>
+      {/* Always mounted so the text is announced when it appears (#423); visually hidden: the total above already shows it. */}
+      <p role="status" className="sr-only">
+        {savedTotal !== null && t(locale, "cart.saved", { total: formatTWD(savedTotal) })}
+      </p>
       <p className="rounded-box bg-paper px-4 py-3 text-sm text-muted">{t(locale, "cart.checkoutSoon")}</p>
     </div>
   );

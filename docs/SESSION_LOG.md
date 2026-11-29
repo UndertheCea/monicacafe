@@ -15,6 +15,28 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 81 — 2026-11-29 — audit: urn:uuid: IDs refused before SQL (one slice)
+PR: #TBD
+
+No session PR open (only dependabot's), no owner answers (#552's only comment is a session's). No pickable slice, so three Sonnet
+audits (backend store / resolvers / auth; frontend pages + lib; ops scripts, compose, worker, CI) looked for real defects. The
+frontend and ops audits confirmed none; the backend one found one, verified here by a failing integration test before the fix.
+Shipping one slice rather than inventing busywork.
+
+### Shipped (one line per slice: area — what — key files)
+- #585 backend — `isUUID` refuses the `urn:uuid:` spelling (`uuid.Parse` takes it, Postgres' `uuid` type does not), so every ID
+  argument gets `BAD_USER_INPUT` with its field; `reorderShopCoffees` passes canonical IDs to `SetShopPositions` (it returned
+  `INTERNAL` for `urn:uuid:<own coffee>`). `TestIsUUID`, `TestCanonicalUUID` updated, reorder integration case "urn spelling".
+
+### Verification (what ran and passed; what was NOT tested and why)
+- Backend: gofmt, build, vet, `go test ./...`, `go test -race ./...` against `scripts/test_db.sh` on a local **PostgreSQL 16**
+  cluster (no Docker here; CI uses 17). The new reorder case failed with INTERNAL before the fix and passes after.
+- Frontend (unchanged): tsc, lint, `npm test`, `next build`; `check_brief.sh`, `docker compose config`.
+- Not run here: `docker compose up --build` + smoke / Playwright (no Docker daemon); CI `stack` covers them.
+
+### Decisions / deferred (anything the next session or the owner should know)
+- No new questions. The audits are finding little now: the remaining work is gated on owner answers (#199, #200, #205, #12, #201).
+
 ## Session 80 — 2026-11-28 — audit fixes: cart state + a11y, refresh race, compose redeploys, CI on master (seven slices)
 PR: #584
 

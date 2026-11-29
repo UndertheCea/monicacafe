@@ -8,7 +8,7 @@ The order of the work ahead, and why, is in [`docs/ROADMAP.md`](docs/ROADMAP.md)
 Rewrite "Status", "Last session" and "Current focus" every session; keep this file under 250 lines
 (`scripts/check_brief.sh` enforces it in CI).
 
-Last updated: 2026-11-28 (after Session 80)
+Last updated: 2026-11-29 (after Session 81)
 
 ---
 
@@ -78,9 +78,9 @@ in the seller's case (#111, #294); on the coffee page it is plain. Rules for any
 
 ## Last session
 
-**Session 80**: no pickable slice, so three audits found seven real defects (#578–#583 + #581): the cart snapshot is dropped when
-another user signs in, the header says "Cart" until the count loads, /cart announces loading and saves; a refresh racing sign-out
-everywhere is refused; nginx restarts with recreated upstreams, the API gets 20 s to stop; CI keeps every master run.
+**Session 81**: no pickable slice; three audits (backend, frontend, ops) confirmed one defect: ID arguments in the `urn:uuid:`
+spelling passed Go's check but failed in Postgres (`reorderShopCoffees` returned INTERNAL). Now refused as BAD_USER_INPUT (#585).
+The frontend and ops audits found nothing; further progress needs the owner's answers below (#199, #200, #205 first).
 
 ## Current focus
 
@@ -90,7 +90,7 @@ everywhere is refused; nginx restarts with recreated upstreams, the API gets 20 
    using `ReserveStock` in the order transaction and River for hold expiry. **#12** (commission) and **#201** (legal) gate
    payouts and launch.
 2. **Hosting waits on #199** (HTTPS compose #219, blocked; checklist in `docs/DEPLOY.md`). Then a `worker` service.
-3. No pickable slice left. Sessions 43, 45–80 audited / fixed the code; stage 1 waits on
+3. No pickable slice left. Sessions 43, 45–81 audited / fixed the code; stage 1 waits on
    #219, #223, #226. Orders wait on #205; they take stock with `ReserveLines` (refuses non-public coffees, #326) and give it back with `ReleaseHold` (River job).
 4. Production: `TRUSTED_PROXIES` to the real proxies only; never publish :3000 / :4000 / :9100 (the BFF trusts X-Real-IP);
    `DB_MAX_CONNS` × API instances below `max_connections`; map tile provider (#10); owner: secret scanning + a branch

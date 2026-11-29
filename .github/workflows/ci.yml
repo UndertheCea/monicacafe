@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:17.11-alpine
+        image: postgres:17.12-alpine
         env:
           POSTGRES_USER: monica
           POSTGRES_PASSWORD: monica_secret
@@ -41,7 +41,7 @@ jobs:
         working-directory: backend
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
@@ -80,7 +80,7 @@ jobs:
           docker run -d --name seaweedfs -p 8333:8333 \
             -e S3_BUCKET=media -e S3_ACCESS_KEY=monica_s3 -e S3_SECRET_KEY=monica_s3_secret \
             -v "$PWD/scripts/seaweedfs.sh:/seaweedfs.sh:ro" \
-            --entrypoint /bin/sh chrislusf/seaweedfs:4.53 /seaweedfs.sh start
+            --entrypoint /bin/sh chrislusf/seaweedfs:4.55 /seaweedfs.sh start
           for i in $(seq 60); do curl -sf http://localhost:8333/healthz >/dev/null && break; sleep 1; done
           docker exec -e S3_BUCKET=media -e SEAWEED_HOST=localhost seaweedfs /bin/sh /seaweedfs.sh init
       - name: gofmt
@@ -119,7 +119,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum

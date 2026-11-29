@@ -15,6 +15,32 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 83 — 2026-11-29 — dependency bumps dependabot left open (one slice)
+PR: #590
+
+No session PR was open (only dependabot's), and no question has been updated since 2026-11-27 (no owner answers). Nothing was
+pickable. Sessions 81–82's audits came back nearly empty, so instead of a fourth round this session took a real gap: six
+minor / patch dependabot PRs had sat open for weeks (sessions only merge their own PR), and #518 alone would have let compose
+and CI run different postgres / seaweedfs images. One slice; no busywork.
+
+### Shipped (one line per slice: area — what — key files)
+- #589 cross-cutting — tailwind-merge 3.7.1, axe-core 4.14.1, setup-go v7.1.0, pgx 5.13 + x/crypto / text / sync / sys,
+  node 26.13.1, postgres 17.12, meilisearch v1.58, seaweedfs 4.55, nginx 1.31.10 (from #314, #315, #516–#519); `ci.yml`
+  (postgres service, seaweedfs start) and `migrate.sh` now name compose's tags; `backup.Dockerfile` pins `alpine:3.24.4`.
+
+### Verification (what ran and passed; what was NOT tested and why)
+- Backend: gofmt, build, vet, `go mod verify`, `go test ./...`; `go test -race ./...` against `scripts/test_db.sh` on a local
+  **PostgreSQL 16** cluster (CI uses 17.12). Locally `graph` takes ~11 min under `-race` (53 s without), past `go test`'s
+  default 10-min timeout: pass `-timeout 30m` here. CI's run (same command) finishes in time.
+- Frontend: `npm ci`, tsc, lint, `npm test` (483), `next build`; `check_brief.sh`, `docker compose config`.
+- Not run here: image builds, `docker compose up` + smoke / Playwright (no Docker daemon, and the Alpine / Docker Hub hosts are
+  outside this session's network policy). CI `stack` builds every image, including the backup image (alpine 3.22 → 3.24,
+  `postgresql17-client`) that the restore drill uses.
+
+### Decisions / deferred (anything the next session or the owner should know)
+- The majors stay open as dependabot PRs: #252 (TypeScript 7) and #316 (graphql 17) each need their own slice and review.
+- No new questions; the remaining work is gated on owner answers (#199, #200, #205, #12, #201).
+
 ## Session 82 — 2026-11-29 — audit: DB limits for slug, flavour notes and photo lists (one slice)
 PR: #588
 

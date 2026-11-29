@@ -30,7 +30,7 @@
 # instead of blocking the site; a re-run retries it.
 # Waits up to MIGRATE_WAIT seconds (default 60) for the server to accept
 # connections. The password in DATABASE_URL is passed as PGPASSWORD, not on the
-# command line. POSIX sh: it runs in the postgres:17.11-alpine image.
+# command line. POSIX sh: it runs in the postgres:17.12-alpine image.
 set -eu
 
 dir="${MIGRATIONS_DIR:-$(cd "$(dirname "$0")/.." && pwd)/migrations}"

@@ -8,7 +8,7 @@ The order of the work ahead, and why, is in [`docs/ROADMAP.md`](docs/ROADMAP.md)
 Rewrite "Status", "Last session" and "Current focus" every session; keep this file under 250 lines
 (`scripts/check_brief.sh` enforces it in CI).
 
-Last updated: 2026-11-29 (after Session 82)
+Last updated: 2026-11-29 (after Session 83)
 
 ---
 
@@ -78,9 +78,8 @@ in the seller's case (#111, #294); on the coffee page it is plain. Rules for any
 
 ## Last session
 
-**Session 82**: no pickable slice; three audits (DB CHECKs vs Go / form limits, i18n + error copy, worker / sweeps) found no
-defect. The only gap was limits that only Go enforced: migration 031 adds DB CHECKs for the shop slug (3–48), flavour notes (≤ 10 × 1–30)
-and photo URLs (≤ 8 × 2048) (#587). Further progress needs the owner's answers below (#199, #200, #205 first).
+**Session 83**: no pickable slice, no owner answers. Landed the six minor / patch dependabot PRs (#314, #315, #516–#519) as #589,
+with CI's postgres / seaweedfs tags equal to compose's; the majors (#252, #316) stay open. Next needs #199, #200, #205.
 
 ## Current focus
 
@@ -90,7 +89,7 @@ and photo URLs (≤ 8 × 2048) (#587). Further progress needs the owner's answer
    using `ReserveStock` in the order transaction and River for hold expiry. **#12** (commission) and **#201** (legal) gate
    payouts and launch.
 2. **Hosting waits on #199** (HTTPS compose #219, blocked; checklist in `docs/DEPLOY.md`). Then a `worker` service.
-3. No pickable slice left. Sessions 43, 45–82 audited / fixed the code; stage 1 waits on
+3. No pickable slice left. Sessions 43, 45–83 audited / fixed the code; stage 1 waits on
    #219, #223, #226. Orders wait on #205; they take stock with `ReserveLines` (refuses non-public coffees, #326) and give it back with `ReleaseHold` (River job).
 4. Production: `TRUSTED_PROXIES` to the real proxies only; never publish :3000 / :4000 / :9100 (the BFF trusts X-Real-IP);
    `DB_MAX_CONNS` × API instances below `max_connections`; map tile provider (#10); owner: secret scanning + a branch

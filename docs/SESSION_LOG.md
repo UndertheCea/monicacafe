@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 83 — 2026-11-29 — dependency bumps dependabot left open (one slice)
-PR: #TBD
+PR: #590
 
 No session PR was open (only dependabot's), and no question has been updated since 2026-11-27 (no owner answers). Nothing was
 pickable. Sessions 81–82's audits came back nearly empty, so instead of a fourth round this session took a real gap: six

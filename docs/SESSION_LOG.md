@@ -30,7 +30,8 @@ and CI run different postgres / seaweedfs images. One slice; no busywork.
 
 ### Verification (what ran and passed; what was NOT tested and why)
 - Backend: gofmt, build, vet, `go mod verify`, `go test ./...`; `go test -race ./...` against `scripts/test_db.sh` on a local
-  **PostgreSQL 16** cluster (CI uses 17.12).
+  **PostgreSQL 16** cluster (CI uses 17.12). Locally `graph` takes ~11 min under `-race` (53 s without), past `go test`'s
+  default 10-min timeout: pass `-timeout 30m` here. CI's run (same command) finishes in time.
 - Frontend: `npm ci`, tsc, lint, `npm test` (483), `next build`; `check_brief.sh`, `docker compose config`.
 - Not run here: image builds, `docker compose up` + smoke / Playwright (no Docker daemon, and the Alpine / Docker Hub hosts are
   outside this session's network policy). CI `stack` builds every image, including the backup image (alpine 3.22 → 3.24,

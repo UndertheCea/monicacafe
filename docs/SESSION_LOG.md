@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 81 — 2026-11-29 — audit: urn:uuid: IDs refused before SQL (one slice)
-PR: #TBD
+PR: #586
 
 No session PR open (only dependabot's), no owner answers (#552's only comment is a session's). No pickable slice, so three Sonnet
 audits (backend store / resolvers / auth; frontend pages + lib; ops scripts, compose, worker, CI) looked for real defects. The

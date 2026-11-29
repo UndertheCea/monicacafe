@@ -15,6 +15,34 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 82 — 2026-11-29 — audit: DB limits for slug, flavour notes and photo lists (one slice)
+PR: #TBD
+
+No session PR was open (only dependabot's), and there were no owner answers (#552's only comment is a session's). With no
+pickable slice, three Sonnet audits covered areas the last sessions hadn't: DB CHECKs against the Go validators and the frontend
+form limits; i18n coverage and error-code copy; and the worker, River and periodic sweeps. None found a defect. The constraints
+audit did find three caps that only Go enforced, a gap against #217's rule that the DB holds every text limit, and that became
+the one slice. I shipped one slice rather than invent busywork.
+
+### Shipped (one line per slice: area — what — key files)
+- #587 backend — migration 031: `shops_slug_length` (3–48), `shops_logo_url_length` / `shops_banner_url_length` (≤ 2048),
+  `coffees_flavor_notes_limit` (≤ 10 notes, each 1–30) and `coffees_image_urls_limit` (≤ 8, each ≤ 2048). Per-element checks
+  go through an IMMUTABLE `text_items_within()`. Also a `migrate.sh` marker for 031, `health.ExpectedMigration` bumped, and a
+  table-driven `TestListAndSlugLimits` with each edge accepted and one step past it refused (23514 + constraint name).
+
+### Verification (what ran and passed; what was NOT tested and why)
+- Backend: gofmt, build, vet, `go test -race ./...` against `scripts/test_db.sh` on a local **PostgreSQL 16** cluster (CI uses
+  17). The new test failed on the 030 schema (10 refusals missing) and passes on 031.
+- Seed data: `seed_dev.sql`, `seed_reference.sql` (159 coffees, unchanged) and `reference_selftest.sql` load on 031;
+  `migrate_selftest.sh` (31 markers) passes; a `pg_dump` → `psql` restore of the seeded DB succeeds with the function-backed CHECKs.
+- Frontend (unchanged): tsc, lint, `npm test` (483), `next build`; `check_brief.sh`, `docker compose config`.
+- Not run here: `docker compose up --build` + smoke / Playwright (no Docker daemon); CI `stack` covers them, including the
+  encrypted restore drill.
+
+### Decisions / deferred (anything the next session or the owner should know)
+- No new questions. The audits keep coming back empty; the remaining work is gated on owner answers (#199, #200, #205, #12, #201).
+- Coffee slugs have no length CHECK: they're built from the 120-character name by `slugify` plus a suffix, and no API caps them.
+
 ## Session 81 — 2026-11-29 — audit: urn:uuid: IDs refused before SQL (one slice)
 PR: #586
 

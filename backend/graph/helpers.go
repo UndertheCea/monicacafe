@@ -337,6 +337,12 @@ func similarLimit(limit *int) int {
 // ─── Validation ───────────────────────────────────────────────────────────────
 
 func isUUID(s string) bool {
+	// uuid.Parse also takes "urn:uuid:<id>", which Postgres' uuid type
+	// refuses (22P02 → mapped to not-found, or INTERNAL where the raw list
+	// reaches SQL, #585). Accept only the spellings both sides read.
+	if len(s) >= 4 && strings.EqualFold(s[:4], "urn:") {
+		return false
+	}
 	_, err := uuid.Parse(s)
 	return err == nil
 }
@@ -348,6 +354,9 @@ func isUUID(s string) bool {
 // compare with stored IDs canonicalise first (#401). Invalid input comes back
 // unchanged.
 func canonicalUUID(s string) string {
+	if !isUUID(s) {
+		return s
+	}
 	u, err := uuid.Parse(s)
 	if err != nil {
 		return s

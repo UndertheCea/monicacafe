@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 82 — 2026-11-29 — audit: DB limits for slug, flavour notes and photo lists (one slice)
-PR: #TBD
+PR: #588
 
 No session PR was open (only dependabot's), and there were no owner answers (#552's only comment is a session's). With no
 pickable slice, three Sonnet audits covered areas the last sessions hadn't: DB CHECKs against the Go validators and the frontend

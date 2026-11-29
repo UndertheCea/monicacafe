@@ -84,6 +84,7 @@ func TestReorderShopCoffees(t *testing.T) {
 		{"duplicate", seller, shopID, []string{d, b, b}, graph.CodeBadInput},
 		{"another shop's coffee", seller, shopID, []string{d, b, foreign}, graph.CodeBadInput},
 		{"malformed id", seller, shopID, []string{d, b, "nope"}, graph.CodeBadInput},
+		{"urn spelling", seller, shopID, []string{d, b, "urn:uuid:" + a}, graph.CodeBadInput}, // was INTERNAL (#585)
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			tt.client.t = t

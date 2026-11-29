@@ -654,7 +654,11 @@ func (r *mutationResolver) ReorderShopCoffees(ctx context.Context, shopID string
 		if err := checkLineup(have, coffeeIds); err != nil {
 			return err
 		}
-		return tx.SetShopPositions(ctx, sh.ID, coffeeIds)
+		ids := make([]string, len(coffeeIds))
+		for i, id := range coffeeIds {
+			ids[i] = canonicalUUID(id) // the stored spelling reaches SQL (#585)
+		}
+		return tx.SetShopPositions(ctx, sh.ID, ids)
 	})
 	if err != nil {
 		return nil, err

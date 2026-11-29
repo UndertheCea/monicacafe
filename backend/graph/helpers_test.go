@@ -967,7 +967,7 @@ func TestCanonicalUUID(t *testing.T) {
 		{id, id},
 		{"0B7E3C1A-5F2D-4C8E-9A41-3D6F2B8C9E10", id},
 		{"{" + id + "}", id},
-		{"urn:uuid:" + id, id},
+		{"urn:uuid:" + id, "urn:uuid:" + id}, // refused by isUUID (#585)
 		{"0b7e3c1a5f2d4c8e9a413d6f2b8c9e10", id},
 		{"not-a-uuid", "not-a-uuid"},
 		{"", ""},
@@ -975,6 +975,33 @@ func TestCanonicalUUID(t *testing.T) {
 	for _, tc := range cases {
 		if got := canonicalUUID(tc.in); got != tc.want {
 			t.Errorf("canonicalUUID(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
+// TestIsUUID: only the spellings Postgres' uuid type also reads (#333, #585).
+func TestIsUUID(t *testing.T) {
+	const id = "0b7e3c1a-5f2d-4c8e-9a41-3d6f2b8c9e10"
+	cases := []struct {
+		in   string
+		want bool
+	}{
+		{id, true},
+		{"0B7E3C1A-5F2D-4C8E-9A41-3D6F2B8C9E10", true},
+		{"{" + id + "}", true},
+		{"0b7e3c1a5f2d4c8e9a413d6f2b8c9e10", true},
+		{"urn:uuid:" + id, false},
+		{"URN:UUID:" + id, false},
+		{"urn:", false},
+		{"not-a-uuid", false},
+		{"", false},
+	}
+	for _, tc := range cases {
+		if got := isUUID(tc.in); got != tc.want {
+			t.Errorf("isUUID(%q) = %v, want %v", tc.in, got, tc.want)
+		}
+		if err := requireUUID("id", tc.in); (err == nil) != tc.want {
+			t.Errorf("requireUUID(%q) = %v", tc.in, err)
 		}
 	}
 }

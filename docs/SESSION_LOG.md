@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 85 — 2026-11-30 — roadmap brought up to date (one slice)
-PR: #TBD
+PR: #597
 
 No session PR was open (only dependabot's #252), and no question has a new owner answer (the latest owner-account comments
 are sessions'). Nothing was pickable. Checked for real gaps: Go and npm direct dependencies are all at their latest; #252

@@ -1,8 +1,8 @@
 # Moni Cafe — Roadmap
 
-Written 2026-11-10 after a full review of the code, the running site and the deployment files. It says **what to
-build next, in what order, and why**. The work itself lives in GitHub Issues; this file only orders it. The
-current state is in [`PROJECT_BRIEF.md`](../PROJECT_BRIEF.md); the rules are in [`CLAUDE.md`](../CLAUDE.md).
+Written 2026-11-10 after a full review of the code, the running site and the deployment files; brought up to
+date 2026-11-30 (#596). It says **what to build next, in what order, and why**. The work itself lives in GitHub
+Issues; this file only orders it. The current state is in [`PROJECT_BRIEF.md`](../PROJECT_BRIEF.md); the rules are in [`CLAUDE.md`](../CLAUDE.md).
 
 Agents: pick work with the normal rules in `CLAUDE.md` (priority, then issue number). The order below matches the
 priority labels, so you don't need this file to pick a slice. Read it when you need to know how the pieces fit, or
@@ -10,25 +10,23 @@ when you open follow-up slices. Update the tables when a milestone's issues clos
 
 ## Where the project stands
 
-Stage 1 (discovery) is feature-complete as a demo: browsing, accounts, comments, saves, follows, seller dashboard,
-image uploads. What the review found is that it is **a good local demo and not yet a site that can be put on the
-internet**:
+**As of 2026-11-30 (after Session 84).** The 2026-11-10 review found a good local demo that couldn't go on the internet.
+Since then M1 (security), M2 (UI / UX) and M3 (operations) are done except HTTPS hosting (#219); moderation, reports
+and `/admin` (#224, #225) shipped; the Stage 2 groundwork (#237) and the cart (#21, #280, #291, #311) shipped too.
+What is left is gated on the owner, not on code:
 
-- **It can't be deployed.** No HTTPS, no domain, no production compose file, no backups, and schema changes can't
-  reach a database that already has data.
-- **A few real security holes**, the worst being that a production start accepts the signing keys published in this
-  repository (anyone could mint an admin token) and that one anonymous GraphQL query can run thousands of scans.
-- **Accounts are incomplete.** No password reset, no email verification, no way to report or remove bad content,
-  no admin screen, no terms or privacy pages.
-- **The UI is consistent but busier than the reference sites**, and the design tokens are mostly unused, so small
-  mismatches have crept in.
-- **Stage 2 has unmade business decisions** (money flow, invoices, returns, shipping) that shape its tables.
+- **Hosting (#199)** → #219 (HTTPS, production compose, image publishing).
+- **Email provider (#200)** → #223 (forgot password, email verification).
+- **Legal basics (#201)** → #226 (terms, privacy, contact) and most of Stage 2.
+- **Orders (#205)** and **commission (#12)** → every Stage 2 slice after the cart.
+
+With nothing pickable, sessions audit the code and keep dependencies current; each confirmed finding becomes a slice.
 
 ## Milestones
 
 Do them roughly in this order. M1 and M2 can run in parallel with M3; M4 needs the owner; M5 needs M1 + M4.
 
-### M1 — Safe to expose (security) · label `stage-1`
+### M1 — Safe to expose (security) · label `stage-1` · **done**
 
 | Order | Issue | What | Priority |
 |---|---|---|---|
@@ -47,7 +45,7 @@ another's shop, coffee, option, image or comment), parameterised SQL, JWT algori
 reuse detection, presigned uploads limited to three image types and the owner's key prefix, nonce'd CSP, httpOnly
 refresh cookie, generic login errors.
 
-### M2 — Clean and consistent (UI / UX) · label `stage-1`
+### M2 — Clean and consistent (UI / UX) · label `stage-1` · **done** (follow-ups wait on #203 / #204 / #552)
 
 | Order | Issue | What | Priority |
 |---|---|---|---|
@@ -67,7 +65,7 @@ Do #229 before #230, and both before any visual proposal from #203, so later cha
 block, a new shop header, a real footer. Open one slice per approved proposal.
 **Waiting on the owner (#204):** `/en/…` URLs and optional English fields for seller text.
 
-### M3 — Can run in production (operations) · label `stage-1`
+### M3 — Can run in production (operations) · label `stage-1` · **done except #219** (waits on #199)
 
 | Order | Issue | What | Needs |
 |---|---|---|---|
@@ -90,7 +88,7 @@ How the hard parts are meant to be set up (details in each issue):
 - **Scaling out later:** rate limits and the two background sweeps are per process. Before running a second API
   instance, move limits to Redis and guard sweeps with a Postgres advisory lock (#221 does the lock).
 
-### M4 — Trustworthy accounts and content · label `stage-1`
+### M4 — Trustworthy accounts and content · label `stage-1` · #224, #225 **done**; #223, #226 wait on the owner
 
 | Issue | What | Needs |
 |---|---|---|
@@ -99,17 +97,16 @@ How the hard parts are meant to be set up (details in each issue):
 | #225 | Report a comment / shop, `/admin` screen, no contact details in text | #224 |
 | #226 | Terms, privacy, about, contact pages; consent at registration | **#201** items 6–7 |
 
-### M5 — Stage 2: buying · label `stage-2`
+### M5 — Stage 2: buying · label `stage-2` · groundwork and cart **done**; orders wait on #205
 
-Stage 2 may start when the owner answers #197 (or every `stage-1` slice is closed). Recommended condition:
-**M1 complete and #209 / #220 done**, because taking payments on a site with the M1 holes or without backups is
-the one thing that must not happen.
+The owner opened Stage 2 on #197 while the blocked stage-1 slices wait. M1, #209 and #220 are done, so the
+recommended precondition (no payments without the security fixes and backups) holds.
 
 | Order | Issue / slice to open | What | Needs |
 |---|---|---|---|
-| 1 | #237 | Groundwork: atomic stock, soft deletes, strict money parsing, ECPay test vector, worker | #197 |
-| 2 | #21 | Cart tables and resolvers (Postgres, per #9) | #237 |
-| 3 | open after #205 | Cart UI: add to cart on the coffee page, cart drawer, quantity limits | #21 |
+| 1 | #237 | **Done.** Groundwork: atomic stock, soft deletes, strict money parsing, ECPay test vector, worker | #197 |
+| 2 | #21 | **Done.** Cart tables and resolvers (Postgres, per #9) | #237 |
+| 3 | #280, #291, #311 | **Done.** Cart UI: /cart, add to cart on the coffee page, header count, quantity limits | #21 |
 | 4 | open after #205 + #201 | Orders: one order per shop per checkout, item snapshots, status machine | **#205, #201** |
 | 5 | open after #12 + #201 | ECPay payment: create trade, server callback route (form-encoded, not GraphQL), idempotent on the trade number, amount check | **#12, #201** |
 | 6 | open after #205 | ECPay logistics: 超商取貨 + 宅配, label printing from the dashboard | **#205** |
@@ -139,7 +136,6 @@ collections, email notifications for followed shops.
 
 | Issue | Decision | Blocks | Default safe? |
 |---|---|---|---|
-| #197 | Start Stage 2 before the reference shops? | M5 | yes (wait) |
 | #199 | Hosting and domain | #219 | **no** |
 | #200 | Email provider; who must verify | #223 | **no** |
 | #201 | Company, money flow, invoices, returns, food rules, legal texts, contact | #226, most of M5 | **no** |
@@ -148,19 +144,23 @@ collections, email notifications for followed shops.
 | #204 | `/en` URLs; bilingual seller text | follow-up slices | yes (no change) |
 | #205 | Multi-shop checkout, shipping, stock holds, guest checkout | M5 | **no** |
 | #12 | Commission and payouts | M5 payments | **no** |
-| #298 → its question | Which ideas from the roaster UI/UX review, if any | UI slices from the review | yes (build none) |
+| #306 | Which ideas from the roaster UI/UX review, if any (#298's analysis) | UI slices from the review | yes (build none) |
+| #292 | Small Stage 2 rules: exact stock shown to everyone | cart / product stock display | **no** (other items built on defaults) |
+| #307 | Blends / several varieties per listing | blend listings | yes (one origin, "Mixed") |
+| #552 | Unslop polish A–H | UI polish slices | yes (E only, built) |
+| #93 | Seller closes shop / deletes account | self-service closing | yes (manual) |
 
 ### The roaster UI/UX review needs discussion first (owner, 2026-11-14)
 
-The owner's review of nine roaster sites (`ui-ux-review.md`, branch `platform-feature-sumry`, analysed in #298) is
+The owner's review of nine roaster sites (`ui-ux-review.md`, branch `platform-feature-sumry`, analysed in #298, asked in #306) is
 **input for a discussion, not a feature list**. Adding every idea in it would make Moni busier, which is the opposite
 of the goal: Moni should stay clean like POMA / La Cabra / SEY, and several ideas also conflict with past decisions:
 - cup meters (September) and "Flavour Mood" navigation bring back cross-shop taste comparison, removed in #166 / #189;
 - conversion features (Monogram's banners and testimonials) don't fit the white + black look;
 - per-coffee prices paid to farmers and green cost (Coffee Collective, Onyx) wait for Stage 2 decisions (#201 / #205).
 
-Rules for sessions: never build an idea from the review directly. #298 writes a short analysis and opens **one
-`question` issue**. Only the ideas the owner explicitly picks there become slices, and an unanswered pick counts as
+Rules for sessions: never build an idea from the review directly. #298 wrote a short analysis and opened **one
+`question` issue (#306)**. Only the ideas the owner explicitly picks there become slices, and an unanswered pick counts as
 "no" (the default is not to build). Pick a few at a time, try them, and keep the rest for later.
 
 ## Things nobody has considered yet
@@ -180,14 +180,13 @@ Not issues yet, because each needs a decision or is premature. Open a `question`
   coffee (Stage 3 mentions email only).
 - **Analytics and consent:** no page analytics today. Adding any tracker needs a consent decision and a CSP
   change; a cookieless, self-hosted tool avoids both.
-- **Data requests:** a buyer can delete their account; nobody can export their data, and sellers can't close a
-  shop themselves (#93 is still open).
+- **Data requests:** buyers can delete their account and download their data (#270); sellers can't close a
+  shop themselves (#93, default: manual).
 - **Abuse at scale:** CAPTCHA or proof-of-work on registration isn't planned; the rate limits in #213 are the
   only brake. Revisit if spam accounts appear.
 - **Image moderation:** uploaded photos are never reviewed. Reports (#225) cover it reactively.
-- **Search quality in Chinese:** keyword search is substring matching; 簡體 / 繁體 variants and synonyms
-  (耶加雪菲 / Yirgacheffe) only match when the seller wrote both.
+- **Search quality in Chinese:** keyword search is substring matching plus a curated synonym table (zh-TW ↔ English,
+  simplified → traditional, #269); words outside the table only match as written. Meilisearch (Stage 3) can do better.
 - **Disaster basics:** who holds the domain, the server login, the ECPay account and the backup key, and what
   happens if that person is unavailable. Write it down once #199 is answered.
-- **Reference shops (#170–#174):** still blocked by network access. If #197 is answered (b) or (c) they stop
-  holding anything up.
+- **Reference shops (#169–#174, #299–#303):** done; nine roasters' lists load in dev and the gap report runs in CI.

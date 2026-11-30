@@ -15,6 +15,27 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 86 — 2026-11-30 — golang-jwt v5.4.0 (one slice)
+PR: #599
+
+No session PR was open (only dependabot's #252), and no question has a new owner answer (#552's only comment is a session's).
+Nothing was pickable (#219, #223, #226 stay blocked on #199 / #200 / #201). Checked for real gaps: npm direct dependencies
+(frontend, e2e) are current; #252 still waits on typescript-eslint (8.x allows typescript < 6.1); compose / Dockerfile images are
+covered by dependabot. The one real gap: `golang-jwt/jwt/v5` v5.4.0, the only direct Go dependency behind its latest. One slice.
+
+### Shipped (one line per slice: area — what — key files)
+- #598 backend — `github.com/golang-jwt/jwt/v5` v5.3.1 → v5.4.0 (`backend/go.mod`, `go.sum`); no code change needed.
+
+### Verification (what ran and passed; what was NOT tested and why)
+- Backend gofmt / build / vet / `go test ./...`; integration tests against a local **PostgreSQL 16** test database
+  (`scripts/test_db.sh`, migrations 001–031): every package passed with `-race` except `graph`, which ran past Go's 10-minute
+  default under `-race` on this container's CPU and passed in 54 s without it; CI's `-race` run is the check of record.
+  `check_brief.sh`, `docker compose config --quiet`.
+- Not run: frontend checks, smoke / Playwright (no Docker here; frontend unchanged); CI runs them all.
+
+### Decisions / deferred (anything the next session or the owner should know)
+- No new questions; the remaining work is gated on owner answers (#199, #200, #201, #205, #12).
+
 ## Session 85 — 2026-11-30 — roadmap brought up to date (one slice)
 PR: #597
 

@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 86 — 2026-11-30 — golang-jwt v5.4.0 (one slice)
-PR: #PRNUM
+PR: #599
 
 No session PR was open (only dependabot's #252), and no question has a new owner answer (#552's only comment is a session's).
 Nothing was pickable (#219, #223, #226 stay blocked on #199 / #200 / #201). Checked for real gaps: npm direct dependencies

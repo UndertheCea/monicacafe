@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 84 — 2026-11-30 — frontend dependencies: own GraphQL client, TypeScript 6, @types (three slices)
-PR: #TBD
+PR: #595
 
 No session PR was open (only dependabot's #252, #316, #591), and no question has an owner answer (#552's only comment is a
 session's). Nothing was pickable. The real gap was the frontend's blocked dependency PRs: #316 (graphql 17) can never pass

@@ -8,7 +8,7 @@ The order of the work ahead, and why, is in [`docs/ROADMAP.md`](docs/ROADMAP.md)
 Rewrite "Status", "Last session" and "Current focus" every session; keep this file under 250 lines
 (`scripts/check_brief.sh` enforces it in CI).
 
-Last updated: 2026-11-30 (after Session 84)
+Last updated: 2026-11-30 (after Session 85)
 
 ---
 
@@ -78,9 +78,8 @@ in the seller's case (#111, #294); on the coffee page it is plain. Rules for any
 
 ## Last session
 
-**Session 84**: no pickable slice, no owner answers. Three dependency slices: the frontend's own fetch GraphQL client
-(`lib/gqlClient.ts`) replaces graphql-request, so `graphql` leaves too and #316 is moot (#592); TypeScript 6.0 (#593; 7, #252,
-waits on typescript-eslint); #591's @types bumps (#594). Next still needs #199, #200, #205.
+**Session 85**: no pickable slice, no owner answers; dependencies all current (#252 still waits on typescript-eslint). One slice:
+`docs/ROADMAP.md` brought up to date from its 2026-11-10 picture (#596). Next still needs #199, #200, #205.
 
 ## Current focus
 
@@ -90,7 +89,7 @@ waits on typescript-eslint); #591's @types bumps (#594). Next still needs #199, 
    using `ReserveStock` in the order transaction and River for hold expiry. **#12** (commission) and **#201** (legal) gate
    payouts and launch.
 2. **Hosting waits on #199** (HTTPS compose #219, blocked; checklist in `docs/DEPLOY.md`). Then a `worker` service.
-3. No pickable slice left. Sessions 43, 45–84 audited / fixed the code; stage 1 waits on
+3. No pickable slice left. Sessions 43, 45–85 audited / fixed the code; stage 1 waits on
    #219, #223, #226. Orders wait on #205; they take stock with `ReserveLines` (refuses non-public coffees, #326) and give it back with `ReleaseHold` (River job).
 4. Production: `TRUSTED_PROXIES` to the real proxies only; never publish :3000 / :4000 / :9100 (the BFF trusts X-Real-IP);
    `DB_MAX_CONNS` × API instances below `max_connections`; map tile provider (#10); owner: secret scanning + a branch

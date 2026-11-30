@@ -15,6 +15,27 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 85 — 2026-11-30 — roadmap brought up to date (one slice)
+PR: #597
+
+No session PR was open (only dependabot's #252), and no question has a new owner answer (the latest owner-account comments
+are sessions'). Nothing was pickable. Checked for real gaps: Go and npm direct dependencies are all at their latest; #252
+(TypeScript 7) still waits on typescript-eslint (8.x allows typescript < 6.1); last session's `lib/gqlClient.ts` reviewed (no
+defect: no document uses fragments, the API names operations from the document anyway). The one real gap was
+`docs/ROADMAP.md`, which still described 2026-11-10 (no backups, no migrations on live data, no admin screen). One slice.
+
+### Shipped (one line per slice: area — what — key files)
+- #596 cross-cutting — `docs/ROADMAP.md`: current "Where the project stands" with the four owner gates, done markers on M1–M5,
+  M5's groundwork + cart rows done, decisions table lists the open questions (#197 dropped; #306, #292, #307, #552, #93 added),
+  stale bullets (data export, synonyms, reference shops) updated.
+
+### Verification (what ran and passed; what was NOT tested and why)
+- `check_brief.sh`, `docker compose config --quiet`; backend gofmt / build / vet / `go test ./...` (code unchanged).
+- Not run: frontend checks, integration tests, smoke / Playwright: no code changed (docs only); CI runs them all.
+
+### Decisions / deferred (anything the next session or the owner should know)
+- No new questions; the remaining work is gated on owner answers (#199, #200, #201, #205, #12).
+
 ## Session 84 — 2026-11-30 — frontend dependencies: own GraphQL client, TypeScript 6, @types (three slices)
 PR: #595
 

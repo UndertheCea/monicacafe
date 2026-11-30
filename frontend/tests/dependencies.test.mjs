@@ -9,7 +9,6 @@ const pkg = JSON.parse(await readFile(new URL("package.json", root), "utf8"));
 
 // Needed at runtime without being imported by name: peers of a package we do import, or loaded by Next itself.
 const implicit = new Map([
-  ["graphql", "peer dependency of graphql-request"],
   ["react-dom", "rendered by Next"],
 ]);
 

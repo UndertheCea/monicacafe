@@ -1,4 +1,4 @@
-import { ClientError, GraphQLClient } from "graphql-request";
+import { GraphQLClient, GraphQLRequestError } from "./gqlClient";
 import { UNAVAILABLE, parseGraphQLErrors, rateLimitedFromStatus, unavailableFromStatus } from "./errors";
 
 import { timeoutFetch } from "./fetch-timeout";
@@ -9,7 +9,7 @@ import { browserGraphqlUrl, serverGraphqlUrl } from "./endpoint";
 // /graphql on the page's own origin, behind nginx (lib/endpoint.ts, #210).
 // The server-side clients use timeoutFetch (8 s, lib/fetch-timeout.ts, #529) so a hung
 // backend fails with UNAVAILABLE instead of hanging the render; a TimeoutError is not a
-// ClientError, so toApiError already maps it to UNAVAILABLE.
+// GraphQLRequestError, so toApiError already maps it to UNAVAILABLE.
 const env = {
   nodeEnv: process.env.NODE_ENV,
   publicUrl: process.env.NEXT_PUBLIC_GRAPHQL_URL,
@@ -95,9 +95,9 @@ export class ApiError extends Error {
 /** Normalise any thrown value into an ApiError (network errors → UNAVAILABLE). */
 export function toApiError(err: unknown): ApiError {
   if (err instanceof ApiError) return err;
-  if (err instanceof ClientError) {
+  if (err instanceof GraphQLRequestError) {
     // nginx's own 429 has no JSON body, so no `errors` to read (#214).
-    const limited = err.response.errors ? undefined : rateLimitedFromStatus(err.response.status, err.response.headers?.get("retry-after"));
+    const limited = err.response.errors ? undefined : rateLimitedFromStatus(err.response.status, err.response.headers.get("retry-after"));
     if (limited) return new ApiError(limited.code, limited.message, undefined, limited.retryAfter);
     // Likewise a 502 / 503 / 504 from the proxy is "can't reach the backend", not a bug (#527).
     const down = err.response.errors ? undefined : unavailableFromStatus(err.response.status);

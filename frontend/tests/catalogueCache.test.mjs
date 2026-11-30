@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { GraphQLClient } from "graphql-request";
+import { GraphQLClient } from "../lib/gqlClient.ts";
 import { catalogueCacheKey } from "../lib/catalogueCache.ts";
 
 test("catalogueCacheKey: same query + variables in any key order share a key", () => {

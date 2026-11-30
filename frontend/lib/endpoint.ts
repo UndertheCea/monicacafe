@@ -26,7 +26,7 @@ const clean = (v: string | undefined) => (v ?? "").trim();
  * The URL the browser posts GraphQL requests to: the override when one is set,
  * else /graphql on the page's own origin, except under `next dev`, which runs
  * without nginx in front and so talks to the API's port directly. `origin` is
- * window.location.origin; graphql-request needs an absolute URL.
+ * window.location.origin.
  */
 export function browserGraphqlUrl(env: EndpointEnv, origin: string): string {
   const override = clean(env.publicUrl);

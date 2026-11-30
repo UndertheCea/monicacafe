@@ -15,6 +15,36 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 84 — 2026-11-30 — frontend dependencies: own GraphQL client, TypeScript 6, @types (three slices)
+PR: #595
+
+No session PR was open (only dependabot's #252, #316, #591), and no question has an owner answer (#552's only comment is a
+session's). Nothing was pickable. The real gap was the frontend's blocked dependency PRs: #316 (graphql 17) can never pass
+because graphql-request@7.4.0, the latest, pins graphql 14–16; #252 (TypeScript 7) fails because typescript-eslint@8.74 allows
+typescript < 6.1. Three slices, opened as issues and shipped; no busywork beyond them.
+
+### Shipped (one line per slice: area — what — key files)
+- #592 frontend — `lib/gqlClient.ts`: POST `{query, variables, operationName}` (name read by a regex, so metrics / Sentry keep it),
+  a 200 with `errors` throws (#361), non-2xx throws `GraphQLRequestError` with status / headers / parsed errors (none for nginx's
+  HTML 429 / 502), a non-JSON 200 and network / timeout errors read as UNAVAILABLE. `toApiError` matches the new class;
+  `graphql` + `graphql-request` removed; `tests/gqlClient.test.mjs` (8 cases). Classes use plain fields, not parameter properties,
+  because `npm test` loads `.ts` with Node's type stripping.
+- #593 frontend — TypeScript 6.0.3 (bridge to 7); no tsconfig deprecations reported.
+- #594 frontend — @types/leaflet 1.9.23, @types/node 26.6.11, @types/react 19.3.3 (dependabot #591).
+
+### Verification (what ran and passed; what was NOT tested and why)
+- Frontend: `npm ci`, tsc, lint, `npm test` (491), `next build` after each slice.
+- Live: the new client against the real Go API (local **PostgreSQL 16**, migrations 001–031, `seed_dev.sql`): data, a 400
+  validation error, a coded 200 error (UNAUTHENTICATED), RATE_LIMITED with `retryAfter` (register limit 2/h), a refused
+  connection (TypeError → UNAVAILABLE); `/metrics` labelled the operation by the name the client sent.
+- Backend (unchanged): gofmt, build, vet, `go test ./...`; `check_brief.sh`.
+- Not run here: `docker compose up` + smoke / Playwright (no Docker daemon); CI `stack` runs them, including the browser
+  journeys that sign in, add to cart and comment through the new client.
+
+### Decisions / deferred (anything the next session or the owner should know)
+- #316 closed as not needed (no `graphql` package any more). #252 stays open until typescript-eslint allows TypeScript 7.
+- No new questions; the remaining work is gated on owner answers (#199, #200, #205, #12, #201).
+
 ## Session 83 — 2026-11-29 — dependency bumps dependabot left open (one slice)
 PR: #590
 

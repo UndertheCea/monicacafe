@@ -31,7 +31,7 @@ export async function serverQuery<TData, TVars extends Record<string, unknown>>(
  * request carries nothing per-visitor it counts against this server's own
  * address in the API's per-IP limit, which is fine at one request per minute.
  *
- * The parsed answer is cached, not the HTTP response: graphql-request throws on
+ * The parsed answer is cached, not the HTTP response: the client throws on
  * a body with `errors` (sent as HTTP 200), and a thrown call is never stored,
  * so one failed query doesn't break the page for everyone for a minute (#361).
  */

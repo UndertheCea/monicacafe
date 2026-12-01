@@ -8,7 +8,7 @@ The order of the work ahead, and why, is in [`docs/ROADMAP.md`](docs/ROADMAP.md)
 Rewrite "Status", "Last session" and "Current focus" every session; keep this file under 250 lines
 (`scripts/check_brief.sh` enforces it in CI).
 
-Last updated: 2026-11-30 (after Session 86)
+Last updated: 2026-12-01 (after Session 87)
 
 ---
 
@@ -73,20 +73,21 @@ in the seller's case (#111, #294); on the coffee page it is plain. Rules for any
 | Refresh cookie `__Host-` + Secure and Origin check from `SITE_URL`; CSP `report-to` + `upgrade-insecure-requests` | Done (#215) |
 | Text hygiene: control / format characters refused, DB length CHECKs, daily upload budget per shop, paged orphan sweep; photo metadata (EXIF / GPS) stripped in the browser (#285) | Done (#217, #285) |
 | Exposure: nginx on 127.0.0.1 unless `HTTP_BIND`, `REAL_IP_FROM`, production refuses dev CORS / http SITE_URL / seed / default S3 keys (#287); ≤ 20 root fields, scan costs, control chars refused before SQL (#283) | Done |
-| **Stage 2 groundwork (#237)**: `money.TWD` refuses fractions / negatives / > NT$10M (#276); `ReserveStock` / `ReleaseStock` + `expectedStock` → `STOCK_CHANGED` on seller edits (#277); `variants.updated_at`, archive instead of delete when referenced (#278, migration 020); River worker (#279, migration 021) in the image + compose profile `worker` (#290); stock-only writes don't touch the coffee (#290, migration 026); `ReserveLines` / `ReleaseHold` on `stock_holds` (#310, migration 027); ECPay `CheckMacValue` matches the documented example (#378) | Done |
+| **Stage 2 groundwork (#237)**: `money.TWD` refuses fractions / negatives / > NT$10M (#276); `ReserveStock` / `ReleaseStock` + `expectedStock` → `STOCK_CHANGED` on seller edits (#277); `variants.updated_at`, archive instead of delete when referenced (#278, migration 020); River worker (#279, migration 021) in the image + compose profile `worker` (#290); stock-only writes don't touch the coffee (#290, migration 026); `ReserveLines` / `ReleaseHold` on `stock_holds` (#310, migration 027); ECPay `CheckMacValue` matches the documented example (#378); ECPay merchant config, signed checkout request, verified notification (#601–#603) | Done |
 | **Cart (#21, #280, #291, #311)**: `cart_items` (migration 022), add / update / remove / `acceptCartPrice`, price kept until accepted, no own-shop buys (`OWN_SHOP`), NT$1 minimum, "only N left" (`available`), 90-day expiry; /cart, header cart count, option + qty kept through login, e2e journey + axe | Done (+ #318–#322); checkout next |
 
 ## Last session
 
-**Session 86**: no pickable slice, no owner answers; npm dependencies current (#252 still waits on typescript-eslint). One slice:
-`golang-jwt/jwt/v5` v5.3.1 → v5.4.0 (#598), integration tests green. Next still needs #199, #200, #205.
+**Session 87**: no pickable slice, no owner answers. Four slices: eslint 10.16 / tailwind-merge 3.7.2 (#600); ECPay groundwork that
+#205 doesn't change: `ECPAY_*` settings, production refuses the test merchant (#601), signed AioCheckOut form (#602), verified
+payment notification (#603). Integration tests green. Next still needs #199, #200, #205.
 
 ## Current focus
 
 1. **Orders need #205 answered** (no safe default): one checkout split per shop or one shop per checkout, shipping fee, delivery
    methods, when stock is taken, guest checkout, roast-to-order. Then: `orders` / `order_items` (snapshots, `ON DELETE
    RESTRICT` on variants) / `payments` (unique `merchant_trade_no`) / `payment_events` (idempotent on ECPay's trade number),
-   using `ReserveStock` in the order transaction and River for hold expiry. **#12** (commission) and **#201** (legal) gate
+   using `ReserveStock` in the order transaction and River for hold expiry; pay with `ecpay.CheckoutForm` / `ParseNotification`. **#12** (commission) and **#201** (legal) gate
    payouts and launch.
 2. **Hosting waits on #199** (HTTPS compose #219, blocked; checklist in `docs/DEPLOY.md`). Then a `worker` service.
 3. No pickable slice left. Sessions 43, 45–86 audited / fixed the code; stage 1 waits on

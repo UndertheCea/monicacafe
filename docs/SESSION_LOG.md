@@ -15,6 +15,36 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 87 — 2026-12-01 — ECPay groundwork that #205 doesn't change, frontend bumps (four slices)
+PR: #PRNUM
+
+No session PR was open (only dependabot's #252), and no question has a new owner answer (#552's only owner-account comment is a
+session's). Nothing was pickable (#219, #223, #226 blocked on #199 / #200 / #201). Real gaps found and opened as slices: eslint /
+tailwind-merge patch releases, and the ECPay pieces every order design needs whatever #205 decides (the platform is one ECPay
+merchant either way): merchant settings, the signed checkout request, the verified payment notification.
+
+### Shipped (one line per slice: area — what — key files)
+- #600 frontend — eslint 10.15 → 10.16 (lockfile; range stays `^10`), tailwind-merge 3.7.1 → 3.7.2 (`frontend/package*.json`).
+- #601 cross-cutting — `ECPAY_MERCHANT_ID` / `ECPAY_HASH_KEY` / `ECPAY_HASH_IV` (all or none = payments off) + `ECPAY_ENV`
+  (stage / production) in `config.Load`, compose and `.env.example`; `Config.ECPay()`; production refuses ECPay's published test
+  merchants (any of their IDs / keys / IVs) and the stage env (`ecpay/merchant.go`, `config.go`).
+- #602 backend — `ecpay.NewTradeNo` (20 chars from `crypto/rand.Text`) and `Merchant.CheckoutForm`: amount NT$1–Max, trade number,
+  line names joined by `#` (`#` in a name → `＃`, cut at 400 characters with `…`), TradeDesc ≤ 200, https Return / ClientBack URLs,
+  date in Taipei time, ChoosePayment ALL, signed (`ecpay/checkout.go`).
+- #603 backend — `Merchant.ParseNotification(url.Values)`: CheckMacValue, our MerchantID, no repeated fields, TradeAmt as
+  `money.TWD`, PaymentDate in Taipei; `Paid` = RtnCode 1 and not `SimulatePaid`; `ecpay.AckOK` (`ecpay/notify.go`).
+
+### Verification (what ran and passed; what was NOT tested and why)
+- Backend gofmt / build / vet; `go test -race ./...` with the integration tests against a local **PostgreSQL 16** test database
+  (`scripts/test_db.sh`, migrations 001–031): all green. Frontend `tsc`, lint, `npm test` (491 pass), `next build`;
+  `check_brief.sh`; compose file parsed as YAML.
+- Not run: `docker compose config`, smoke, Playwright (no Docker in this container); CI's `stack` job runs them. The ECPay code was
+  not run against ECPay's stage servers (no handler posts to them yet); the signature matches ECPay's documented example (#378).
+
+### Decisions / deferred (anything the next session or the owner should know)
+- Payments are off unless all three ECPay values are set; the sandbox merchant is documented (commented) in `.env.example`.
+- The checkout page, the ReturnURL handler and the `payments` / `payment_events` tables still wait on #205. No new questions.
+
 ## Session 86 — 2026-11-30 — golang-jwt v5.4.0 (one slice)
 PR: #599
 

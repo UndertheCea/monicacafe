@@ -61,9 +61,9 @@ checkout page and the callback routes still wait on #205.
   refuses anything but absolute `https://` URLs of at most 200 characters. They are built from `SITE_URL`, so ECPay
   must reach that host through the TLS proxy (no IP allow-list that leaves ECPay out). Answers other than `1|OK` make
   ECPay retry a notification; a lost one is recovered with the trade query (`QueryTradeInfo`, #605).
-- **Rotating the HashKey / IV.** ECPay issues new values in the console and switches at once, so set the new values
-  and restart the API (and worker) right after; notifications signed with the old pair during the gap are refused and
-  ECPay retries them. Trades already created keep working.
+- **Rotating the HashKey / IV.** When ECPay issues a new pair, set it and restart the API (and worker) straight away:
+  the API holds one pair, so anything signed with the other one in between is refused (ECPay retries refused
+  notifications, and a lost one can be queried, #605).
 - **Try it on stage first.** In development set the commented test merchant in `.env.example` with `ECPAY_ENV=stage`;
   ECPay's stage servers accept its test cards and never move money.
 

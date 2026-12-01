@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 87 — 2026-12-01 — ECPay groundwork that #205 doesn't change, frontend bumps (four slices)
-PR: #PRNUM
+PR: #604
 
 No session PR was open (only dependabot's #252), and no question has a new owner answer (#552's only owner-account comment is a
 session's). Nothing was pickable (#219, #223, #226 blocked on #199 / #200 / #201). Real gaps found and opened as slices: eslint /

@@ -1,5 +1,6 @@
-// Package ecpay implements ECPay (綠界) request signing. Stdlib only.
-// Stage 2: the checkout and the payment callback (not built yet) sign and verify with it.
+// Package ecpay implements ECPay (綠界) signing, the AioCheckOut request
+// (#602) and the payment notification (#603). The checkout page and the
+// callback handler that use them wait on #205.
 package ecpay
 
 import (

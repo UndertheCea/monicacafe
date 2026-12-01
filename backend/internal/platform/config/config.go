@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/underthecea/monicacafe/backend/internal/errreport"
+	"github.com/underthecea/monicacafe/backend/internal/payments/ecpay"
 	"github.com/underthecea/monicacafe/backend/internal/ratelimit"
 )
 
@@ -117,6 +118,13 @@ type Config struct {
 	// SentryRelease tags events with the build (e.g. a git SHA).
 	SentryDSN     string
 	SentryRelease string
+
+	// ECPay (綠界) merchant (#601): all three of ID / HashKey / HashIV, or
+	// none (payments off). ECPayEnv is "stage" or "production"; parsed by ECPay.
+	ECPayMerchantID string
+	ECPayHashKey    string
+	ECPayHashIV     string
+	ECPayEnv        string
 }
 
 func get(k, d string) string {
@@ -199,7 +207,42 @@ func Load() Config {
 		MetricsAddr:   getOrEmpty("METRICS_ADDR", "127.0.0.1:9100"),
 		SentryDSN:     get("SENTRY_DSN", ""),
 		SentryRelease: get("SENTRY_RELEASE", ""),
+
+		ECPayMerchantID: get("ECPAY_MERCHANT_ID", ""),
+		ECPayHashKey:    get("ECPAY_HASH_KEY", ""),
+		ECPayHashIV:     get("ECPAY_HASH_IV", ""),
+		ECPayEnv:        get("ECPAY_ENV", "stage"),
 	}
+}
+
+// ECPay returns the payment merchant. enabled is false when ID, HashKey and
+// HashIV are all empty; setting only some of them is an error, as is a value
+// ECPay would never issue or an ECPAY_ENV other than stage / production.
+func (c Config) ECPay() (m ecpay.Merchant, enabled bool, err error) {
+	raw := c.ECPayEnv
+	if strings.TrimSpace(raw) == "" {
+		raw = string(ecpay.Stage) // Load's default
+	}
+	env, err := ecpay.ParseEnv(raw)
+	if err != nil {
+		return ecpay.Merchant{}, false, fmt.Errorf("config: %w", err)
+	}
+	m = ecpay.Merchant{
+		ID:      strings.TrimSpace(c.ECPayMerchantID),
+		HashKey: strings.TrimSpace(c.ECPayHashKey),
+		HashIV:  strings.TrimSpace(c.ECPayHashIV),
+		Env:     env,
+	}
+	if m.ID == "" && m.HashKey == "" && m.HashIV == "" {
+		return ecpay.Merchant{Env: env}, false, nil
+	}
+	if m.ID == "" || m.HashKey == "" || m.HashIV == "" {
+		return ecpay.Merchant{}, false, errors.New("config: set all of ECPAY_MERCHANT_ID, ECPAY_HASH_KEY and ECPAY_HASH_IV, or none (payments off)")
+	}
+	if err := m.Check(); err != nil {
+		return ecpay.Merchant{}, false, fmt.Errorf("config: %w", err)
+	}
+	return m, true, nil
 }
 
 // CORSOrigins splits the comma-separated CORS_ORIGIN value into a clean list,
@@ -564,8 +607,20 @@ func (c Config) Validate() error {
 	if _, err := errreport.ParseDSN(c.SentryDSN); err != nil {
 		return err
 	}
+	merchant, payments, err := c.ECPay()
+	if err != nil {
+		return err
+	}
 	if c.AppEnv != "production" {
 		return nil
+	}
+	// ECPay's test merchants are published, so anyone could forge a "paid"
+	// notification for them; the stage servers never move real money (#601).
+	if payments && merchant.IsSandbox() {
+		return errors.New("config: ECPAY_MERCHANT_ID / ECPAY_HASH_KEY / ECPAY_HASH_IV are ECPay's published test merchant; set your own merchant for production")
+	}
+	if payments && merchant.Env != ecpay.Production {
+		return errors.New("config: ECPAY_ENV must be production when APP_ENV=production and an ECPay merchant is set")
 	}
 	for _, s := range []struct{ env, val string }{
 		{"JWT_ACCESS_SECRET", c.JWTAccessSecret},

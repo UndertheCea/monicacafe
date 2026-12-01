@@ -77,6 +77,12 @@ x-backend-env: &backend-env
     METRICS_ADDR: ${METRICS_ADDR-:9100}
     SENTRY_DSN: ${SENTRY_DSN:-}
     SENTRY_RELEASE: ${SENTRY_RELEASE:-}
+    # ECPay (綠界) merchant, Stage 2 (#601): empty = payments off; production
+    # refuses ECPay's published test merchant and ECPAY_ENV=stage.
+    ECPAY_MERCHANT_ID: ${ECPAY_MERCHANT_ID:-}
+    ECPAY_HASH_KEY: ${ECPAY_HASH_KEY:-}
+    ECPAY_HASH_IV: ${ECPAY_HASH_IV:-}
+    ECPAY_ENV: ${ECPAY_ENV:-stage}
 
 services:
   postgres:

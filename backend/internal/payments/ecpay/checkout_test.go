@@ -85,6 +85,12 @@ func TestCheckoutFormFields(t *testing.T) {
 		{"order result URL", func(c *Checkout) { c.OrderResultURL = "https://monicafe.tw/orders/result" }, "OrderResultURL", "https://monicafe.tw/orders/result", ""},
 		{"http payment info URL", func(c *Checkout) { c.PaymentInfoURL = "http://monicafe.tw/i" }, "", "", "PaymentInfoURL"},
 		{"relative order result URL", func(c *Checkout) { c.OrderResultURL = "/orders" }, "", "", "OrderResultURL"},
+		{"return URL on port 8443", func(c *Checkout) { c.ReturnURL = "https://monicafe.tw:8443/n" }, "", "", "ReturnURL"},
+		{"return URL on port 443", func(c *Checkout) { c.ReturnURL = "https://monicafe.tw:443/n" }, "ReturnURL", "https://monicafe.tw:443/n", ""},
+		{"payment info URL on port 8080", func(c *Checkout) { c.PaymentInfoURL = "https://monicafe.tw:8080/i" }, "", "", "PaymentInfoURL"},
+		{"payment info URL on port 443", func(c *Checkout) { c.PaymentInfoURL = "https://monicafe.tw:443/i" }, "PaymentInfoURL", "https://monicafe.tw:443/i", ""},
+		{"client back URL on another port", func(c *Checkout) { c.ClientBackURL = "https://monicafe.tw:8443/orders" }, "ClientBackURL", "https://monicafe.tw:8443/orders", ""},
+		{"order result URL on another port", func(c *Checkout) { c.OrderResultURL = "https://monicafe.tw:8443/r" }, "OrderResultURL", "https://monicafe.tw:8443/r", ""},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

@@ -1434,7 +1434,15 @@ func (r *mutationResolver) DeleteComment(ctx context.Context, id string, reason 
 		if why, err = moderationReason(why); err != nil {
 			return false, err
 		}
-		if err := r.Store.AdminDeleteComment(ctx, c.UserID, id, why); err != nil && !errors.Is(err, store.ErrNotFound) {
+		err := r.Store.InTx(ctx, func(tx *store.Store) error {
+			if err := tx.AdminDeleteComment(ctx, c.UserID, id, why); err != nil {
+				return err
+			}
+			// The deletion settles the reports on the comment (#610).
+			_, err := tx.ActionReportsOn(ctx, c.UserID, store.AuditComment, id)
+			return err
+		})
+		if err != nil && !errors.Is(err, store.ErrNotFound) {
 			return false, err
 		}
 		return true, nil

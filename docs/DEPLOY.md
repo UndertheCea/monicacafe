@@ -1,7 +1,7 @@
 # Deploying Moni Cafe
 
 Hosting is not settled yet (see `PROJECT_BRIEF.md`, question #199); this file collects the operational notes that
-hold on any host. For now it covers the pre-exposure checklist and monitoring.
+hold on any host. For now it covers the pre-exposure checklist, payments and monitoring.
 
 ## Before you expose it
 
@@ -38,6 +38,34 @@ then, work through this list before anything listens on a public address.
    (`--profile prod`) restores (`docs/BACKUP.md`).
 7. **Background jobs (optional).** `docker compose --profile worker up -d` also starts the River worker (same image and
    environment as the API; healthy when the database answers). Off by default.
+8. **Payments (optional, Stage 2).** Leave the three `ECPAY_*` values empty until checkout ships; then see
+   [Payments (ECPay)](#payments-ecpay) below.
+
+## Payments (ECPay)
+
+The platform is one ECPay (綠界) merchant; every shop's sales are paid to it (#205 decides how orders are split, #12 the
+payouts). The code that signs and verifies ECPay's messages is in `backend/internal/payments/ecpay` (#601–#606); the
+checkout page and the callback routes still wait on #205.
+
+- **Settings.** `ECPAY_MERCHANT_ID` (特店編號, digits), `ECPAY_HASH_KEY` and `ECPAY_HASH_IV` (16 letters / digits each)
+  come from ECPay's merchant console (廠商後台 › 系統開發管理 › 系統介接設定). Set all three or none: none means
+  payments are off, a partial set refuses to start. `ECPAY_ENV` is `stage` (ECPay's test servers,
+  `payment-stage.ecpay.com.tw`) or `production` (`payment.ecpay.com.tw`).
+- **What production refuses.** With `APP_ENV=production` and a merchant set, the API refuses ECPay's published test
+  merchants (any of their IDs, HashKeys or HashIVs, listed commented out in `.env.example`) and `ECPAY_ENV=stage`. The
+  test credentials are public, so anyone could sign a "paid" notification for them.
+- **Treat the HashKey / IV as secrets.** They sign every checkout and are the only proof a notification came from
+  ECPay. Keep them out of the repo and logs, like the JWT secrets.
+- **Callbacks must be public https.** ECPay posts the payment result to the ReturnURL and ATM / CVS payment numbers to
+  the PaymentInfoURL from its own servers, and sends the buyer back through ClientBackURL / OrderResultURL; the code
+  refuses anything but absolute `https://` URLs of at most 200 characters. They are built from `SITE_URL`, so ECPay
+  must reach that host through the TLS proxy (no IP allow-list that leaves ECPay out). Answers other than `1|OK` make
+  ECPay retry a notification; a lost one is recovered with the trade query (`QueryTradeInfo`, #605).
+- **Rotating the HashKey / IV.** ECPay issues new values in the console and switches at once, so set the new values
+  and restart the API (and worker) right after; notifications signed with the old pair during the gap are refused and
+  ECPay retries them. Trades already created keep working.
+- **Try it on stage first.** In development set the commented test merchant in `.env.example` with `ECPAY_ENV=stage`;
+  ECPay's stage servers accept its test cards and never move money.
 
 ## Monitoring
 

@@ -15,6 +15,36 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 88 — 2026-12-01 — ECPay trade query, ATM / CVS payment info, deploy notes (three slices)
+PR: #TBD
+
+No session PR was open (only dependabot's #252), and no question has a new owner answer. Nothing was pickable (#219, #223,
+#226 blocked on #199 / #200 / #201). Go and npm direct dependencies are current (TypeScript 7 still waits on typescript-eslint,
+8.74 allows < 6.1). Real gaps found and opened as slices: two more ECPay pieces every order design needs whatever #205 decides,
+and the deploy guide, which didn't mention the `ECPAY_*` settings.
+
+### Shipped (one line per slice: area — what — key files)
+- #605 backend — `Merchant.QueryTrade`: signed QueryTradeInfo/V5 request (MerchantID, MerchantTradeNo, TimeStamp), 15 s timeout,
+  64 KB reply cap; reply verified (CheckMacValue, our merchant, that trade), TradeStatus → unpaid / paid / failed, amount and
+  dates parsed; form helpers shared with `ParseNotification` (`ecpay/query.go`, `notify.go`).
+- #606 backend — `Merchant.ParsePaymentInfo`: the PaymentInfoURL 取號結果 for ATM (bank code + virtual account, deadline = end of
+  that day), CVS code and barcodes, issued only on RtnCode 2 / 10100073; `Checkout.PaymentInfoURL` / `OrderResultURL` (https,
+  signed when set) (`ecpay/paymentinfo.go`, `checkout.go`).
+- #607 cross-cutting — `docs/DEPLOY.md`: checklist line + "Payments (ECPay)" (settings, what production refuses, public https
+  callbacks from `SITE_URL`, HashKey / IV rotation).
+
+### Verification (what ran and passed; what was NOT tested and why)
+- Backend gofmt / build / vet / `go test ./...`; the `ecpay` package with `-race` (QueryTrade against an `httptest` server).
+  `check_brief.sh`.
+- Not run: integration tests, frontend checks, smoke / Playwright (no Docker here; nothing outside `internal/payments/ecpay`
+  and docs changed); CI runs them all. ECPay's developer site isn't reachable from this container, so the QueryTradeInfo and
+  PaymentInfo field names / codes follow ECPay's documented API from memory, not a live call; check them against the stage
+  servers when the callback routes are built.
+
+### Decisions / deferred (anything the next session or the owner should know)
+- A paid trade from QueryTradeInfo without a PaymentDate is refused (retry later) rather than trusted.
+- The checkout page, ReturnURL / PaymentInfoURL routes and the `payments` tables still wait on #205. No new questions.
+
 ## Session 87 — 2026-12-01 — ECPay groundwork that #205 doesn't change, frontend bumps (four slices)
 PR: #604
 

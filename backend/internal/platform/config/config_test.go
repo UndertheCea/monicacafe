@@ -36,6 +36,10 @@ func goodProd() Config {
 		SiteURL:          "https://monicafe.tw",
 		TrustedProxies:   "127.0.0.0/8,::1/128,172.30.89.0/24",
 		SeedDemoData:     "false",
+		ECPayMerchantID:  "3912345",
+		ECPayHashKey:     "Ab12Cd34Ef56Gh78",
+		ECPayHashIV:      "Zy98Xw76Vu54Ts32",
+		ECPayEnv:         "production",
 	}
 }
 
@@ -170,6 +174,8 @@ func TestPublishedSecretsRefusedInProduction(t *testing.T) {
 		"DATABASE_URL":  func(c *Config, v string) { c.DatabaseURL = v },
 		"S3_SECRET_KEY": func(c *Config, v string) { c.S3SecretKey = v },
 		"MEILI_KEY":     func(c *Config, v string) { c.MeiliKey = v },
+		// Only the key changes, so a refusal proves the key itself is known.
+		"ECPAY_HASH_KEY": func(c *Config, v string) { c.ECPayHashKey = v },
 	}
 	// S3_ACCESS_KEY is an account id, not a secret (it travels in every presigned URL).
 	secretLike := regexp.MustCompile(`(SECRET|PASSWORD|_KEY)$`)
@@ -610,5 +616,88 @@ func TestReservedBucketsCoverFrontendRoutes(t *testing.T) {
 	}
 	if n == 0 {
 		t.Fatal("no route directories found in frontend/app")
+	}
+}
+
+// ECPay merchant settings (#601): all or nothing, well-formed, and in
+// production never ECPay's published test merchant or its stage servers.
+func TestECPaySettings(t *testing.T) {
+	dev := func(mut func(*Config)) Config {
+		c := Config{AppEnv: "development", ECPayEnv: "stage"}
+		mut(&c)
+		return c
+	}
+	sandbox := func(c *Config) {
+		c.ECPayMerchantID, c.ECPayHashKey, c.ECPayHashIV = "3002607", "pwFHCqoQZGmho4w6", "EkRm7iFT261dpevs"
+	}
+	tests := []struct {
+		name        string
+		cfg         Config
+		wantEnabled bool
+		wantErr     string // substring; "" = valid
+	}{
+		{"unset: payments off", dev(func(c *Config) {}), false, ""},
+		{"empty env reads as stage", dev(func(c *Config) { c.ECPayEnv = "" }), false, ""},
+		{"sandbox merchant in development", dev(sandbox), true, ""},
+		{"surrounding spaces trimmed", dev(func(c *Config) { sandbox(c); c.ECPayMerchantID = " 3002607 " }), true, ""},
+		{"env case-insensitive", dev(func(c *Config) { sandbox(c); c.ECPayEnv = "Stage" }), true, ""},
+		{"unknown env", dev(func(c *Config) { c.ECPayEnv = "sandbox" }), false, "ECPAY_ENV must be"},
+		{"only the ID", dev(func(c *Config) { c.ECPayMerchantID = "3002607" }), false, "all of ECPAY_MERCHANT_ID"},
+		{"IV missing", dev(func(c *Config) { sandbox(c); c.ECPayHashIV = "" }), false, "all of ECPAY_MERCHANT_ID"},
+		{"non-numeric ID", dev(func(c *Config) { sandbox(c); c.ECPayMerchantID = "MC3002607" }), false, "ECPAY_MERCHANT_ID must be"},
+		{"short key", dev(func(c *Config) { sandbox(c); c.ECPayHashKey = "pwFHCqoQ" }), false, "ECPAY_HASH_KEY must be"},
+		{"IV with a symbol", dev(func(c *Config) { sandbox(c); c.ECPayHashIV = "EkRm7iFT261dpev!" }), false, "ECPAY_HASH_IV must be"},
+		{"own merchant in production", goodProd(), true, ""},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			_, enabled, err := tc.cfg.ECPay()
+			if tc.wantErr == "" {
+				if err != nil {
+					t.Fatalf("ECPay() error = %v", err)
+				}
+				if enabled != tc.wantEnabled {
+					t.Fatalf("enabled = %v, want %v", enabled, tc.wantEnabled)
+				}
+				if err := tc.cfg.Validate(); err != nil {
+					t.Fatalf("Validate() = %v", err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+				t.Fatalf("ECPay() error = %v, want it to mention %q", err, tc.wantErr)
+			}
+			if err := tc.cfg.Validate(); err == nil {
+				t.Fatal("Validate() accepted it")
+			}
+		})
+	}
+
+	prod := []struct {
+		name    string
+		mut     func(*Config)
+		wantErr string
+	}{
+		{"payments off", func(c *Config) { c.ECPayMerchantID, c.ECPayHashKey, c.ECPayHashIV = "", "", "" }, ""},
+		{"payments off on the stage env", func(c *Config) {
+			c.ECPayMerchantID, c.ECPayHashKey, c.ECPayHashIV, c.ECPayEnv = "", "", "", "stage"
+		}, ""},
+		{"stage env", func(c *Config) { c.ECPayEnv = "stage" }, "ECPAY_ENV must be production"},
+		{"published test merchant", func(c *Config) { sandbox(c) }, "published test merchant"},
+		{"published merchant ID only", func(c *Config) { c.ECPayMerchantID = "2000132" }, "published test merchant"},
+		{"published IV only", func(c *Config) { c.ECPayHashIV = "h1ONHk4P4yqbl5LK" }, "published test merchant"},
+	}
+	for _, tc := range prod {
+		t.Run("production/"+tc.name, func(t *testing.T) {
+			c := goodProd()
+			tc.mut(&c)
+			err := c.Validate()
+			if tc.wantErr == "" && err != nil {
+				t.Fatalf("Validate() = %v", err)
+			}
+			if tc.wantErr != "" && (err == nil || !strings.Contains(err.Error(), tc.wantErr)) {
+				t.Fatalf("Validate() = %v, want it to mention %q", err, tc.wantErr)
+			}
+		})
 	}
 }

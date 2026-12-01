@@ -15,6 +15,33 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 89 — 2026-12-01 — audit: ECPay callback ports, reports closed by direct takedowns (two slices)
+PR: #TBD
+
+No session PR was open (only dependabot's #252: TypeScript 7 still waits on typescript-eslint, which allows < 6.1), and no
+question has a new owner answer. Nothing was pickable (#219, #223, #226 blocked on #199 / #200 / #201). Four audits (ECPay package
++ config, cart backend + frontend, sweeps / River worker, moderation / reports / `/admin`) found no wrong results; two real gaps
+became slices. Go and npm direct dependencies are current (Playwright 1.65.2 is left to dependabot).
+
+### Shipped (one line per slice: area — what — key files)
+- #609 backend — `CheckoutForm` refuses a ReturnURL / PaymentInfoURL with an explicit port other than 443 (ECPay posts server
+  callbacks to 80 / 443 only); browser redirects keep any port; `docs/DEPLOY.md` says so (`ecpay/checkout.go`).
+- #610 backend — deleting someone's comment, `adminUnpublishCoffee` and `suspendShop` close the target's OPEN reports as ACTIONED
+  in the takedown's transaction (`store.ActionReportsOn`, `graph/moderation.go`, `schema.resolvers.go`); new integration test
+  `takedown_reports_integration_test.go`.
+
+### Verification (what ran and passed; what was NOT tested and why)
+- Backend gofmt / build / vet; `go test -race ./...` with the integration tests against a local **PostgreSQL 16** test database
+  (`scripts/test_db.sh`, migrations 001–031). Frontend `tsc`, lint, `npm test` (491 pass), `next build`; `check_brief.sh`.
+- Not run: `docker compose config`, smoke, Playwright (no Docker in this container); CI's `stack` job runs them. The port rule
+  follows ECPay's documentation from memory (developer site not reachable from here).
+
+### Decisions / deferred (anything the next session or the owner should know)
+- Closing reports on a direct takedown writes no extra audit row: the takedown's own row (DELETE_COMMENT / UNPUBLISH_COFFEE /
+  SUSPEND_SHOP) records it, and `handled_by` names the admin. Reinstating a shop or restoring a coffee reopens nothing.
+- Seen, not changed: a comment its author deletes leaves its reports open ("target gone", dismissable); `adminUnpublishCoffee` on an
+  archived coffee answers "already taken down". No new questions.
+
 ## Session 88 — 2026-12-01 — ECPay trade query, ATM / CVS payment info, deploy notes (three slices)
 PR: #608
 

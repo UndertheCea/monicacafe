@@ -8,7 +8,7 @@ The order of the work ahead, and why, is in [`docs/ROADMAP.md`](docs/ROADMAP.md)
 Rewrite "Status", "Last session" and "Current focus" every session; keep this file under 250 lines
 (`scripts/check_brief.sh` enforces it in CI).
 
-Last updated: 2026-12-01 (after Session 88)
+Last updated: 2026-12-01 (after Session 89)
 
 ---
 
@@ -78,8 +78,8 @@ in the seller's case (#111, #294); on the coffee page it is plain. Rules for any
 
 ## Last session
 
-**Session 88**: no pickable slice, no owner answers. Three slices: ECPay `QueryTrade` for lost notifications (#605),
-`ParsePaymentInfo` for ATM / CVS numbers (#606), ECPay section in `docs/DEPLOY.md` (#607). Not checked against ECPay's live servers.
+**Session 89**: no pickable slice, no owner answers. Audits of ECPay, cart, sweeps / worker and moderation; two fixes: ECPay
+server callbacks only on port 443 (#609), direct admin takedowns close the target's open reports (#610).
 
 ## Current focus
 
@@ -90,7 +90,7 @@ in the seller's case (#111, #294); on the coffee page it is plain. Rules for any
    `ParsePaymentInfo`, reconcile with `QueryTrade`. **#12** (commission) and **#201** (legal) gate
    payouts and launch.
 2. **Hosting waits on #199** (HTTPS compose #219, blocked; checklist in `docs/DEPLOY.md`). Then a `worker` service.
-3. No pickable slice left. Sessions 43, 45–86 audited / fixed the code; stage 1 waits on
+3. No pickable slice left. Sessions 43, 45–89 audited / fixed the code; stage 1 waits on
    #219, #223, #226. Orders wait on #205; they take stock with `ReserveLines` (refuses non-public coffees, #326) and give it back with `ReleaseHold` (River job).
 4. Production: `TRUSTED_PROXIES` to the real proxies only; never publish :3000 / :4000 / :9100 (the BFF trusts X-Real-IP);
    `DB_MAX_CONNS` × API instances below `max_connections`; map tile provider (#10); owner: secret scanning + a branch
@@ -235,7 +235,7 @@ Open questions for the owner (answer by commenting on the issue):
   15 s, then each minute). A form whose session ends stays mounted, disabled, under an inline sign-in. The `mc_s` hint
   cookie (readable, no secret) lets signed-out visitors skip the refresh call (#234).
 - **Reports go to `/admin`; contact details refused only in new text (#225)**: one open report per person per target;
-  "take down" reuses #224's suspend / unpublish / delete. `ContainsContactInfo` checks every seller text field, comments
+  "take down" reuses #224's suspend / unpublish / delete; a direct takedown closes the target's reports too (#610). `ContainsContactInfo` checks every seller text field, comments
   and display names when written or changed, never stored rows. Filters only raise the cost (#286); the report is the backstop.
 - **Cart rules on #292's safe defaults (#291)**: NT$1 minimum, no buying from your own shop, lines deleted 90 days after their
   last change (hourly sweep), 20 bags per line, options ≥ NT$1 (stored NT$0 rows read sold out, #358). The price snapshot changes only on `acceptCartPrice`. **Stock is taken per

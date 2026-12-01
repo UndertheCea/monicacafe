@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 88 — 2026-12-01 — ECPay trade query, ATM / CVS payment info, deploy notes (three slices)
-PR: #TBD
+PR: #608
 
 No session PR was open (only dependabot's #252), and no question has a new owner answer. Nothing was pickable (#219, #223,
 #226 blocked on #199 / #200 / #201). Go and npm direct dependencies are current (TypeScript 7 still waits on typescript-eslint,

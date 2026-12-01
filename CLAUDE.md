@@ -83,7 +83,7 @@ backend ──► PostgreSQL 17 (all data) · Redis 7 (profile `cache`, reserved
 | `backend/internal/ratelimit`, `internal/middleware` | In-memory token buckets (auth, comments, uploads, password); client IP via `TRUSTED_PROXIES` |
 | `backend/internal/search` | Search-word synonyms (zh-TW ↔ English, simplified → traditional) used by the coffee keyword search |
 | `backend/internal/storage` | S3 SigV4 presigned uploads, which image URLs belong to the bucket |
-| `backend/internal/payments/ecpay` | ECPay (Stage 2): CheckMacValue, merchant settings (`ECPAY_*`), signed AioCheckOut form, verified payment notification; no handler yet (#205) |
+| `backend/internal/payments/ecpay` | ECPay (Stage 2): CheckMacValue, merchant settings (`ECPAY_*`), signed AioCheckOut form, verified payment notification + ATM / CVS payment info, trade status query; no handler yet (#205) |
 | `migrations/NNN_*.sql` | Plain SQL; `scripts/migrate.sh` applies the ones not in `schema_migrations` (compose service `migrate`, every start; `initdb.sh` on an empty volume, then `scripts/seed_dev.sql`). Never edit a migration that has shipped: add a new one |
 | `frontend/app/` | App Router pages; `api/auth/[action]` is the auth backend-for-frontend |
 | `frontend/lib/` | `api.ts` (typed queries), `graphql.ts` (client), `i18n/`, `auth/`, `dashboard/`, `csp.ts` |

@@ -42,12 +42,9 @@ func notificationErr(format string, a ...any) error {
 // a missing or wrong CheckMacValue, another merchant's ID, a repeated field
 // (which value was signed would be ambiguous) and malformed numbers or dates.
 func (m Merchant) ParseNotification(form url.Values) (Notification, error) {
-	p := make(map[string]string, len(form))
-	for k, vs := range form {
-		if len(vs) != 1 {
-			return Notification{}, notificationErr("field %s sent %d times", k, len(vs))
-		}
-		p[k] = vs[0]
+	p, err := singleValues(form)
+	if err != nil {
+		return Notification{}, notificationErr("%v", err)
 	}
 	if p["CheckMacValue"] == "" || !Verify(p, m.HashKey, m.HashIV) {
 		return Notification{}, notificationErr("CheckMacValue does not match")
@@ -72,17 +69,13 @@ func (m Merchant) ParseNotification(form url.Values) (Notification, error) {
 		return Notification{}, notificationErr("RtnCode %q is not a number", p["RtnCode"])
 	}
 	n.RtnCode = code
-	amt, err := strconv.ParseInt(p["TradeAmt"], 10, 64)
-	if err != nil || amt < 0 || amt > int64(money.Max) {
-		return Notification{}, notificationErr("TradeAmt %q is not a whole NT$ amount", p["TradeAmt"])
+	amt, err := parseAmount(p["TradeAmt"])
+	if err != nil {
+		return Notification{}, notificationErr("%v", err)
 	}
-	n.Amount = money.TWD(amt)
-	if d := p["PaymentDate"]; d != "" {
-		t, err := time.ParseInLocation(dateLayout, d, tz.Taipei)
-		if err != nil {
-			return Notification{}, notificationErr("PaymentDate %q is not yyyy/MM/dd HH:mm:ss", d)
-		}
-		n.PaymentDate = t
+	n.Amount = amt
+	if n.PaymentDate, err = parseDate("PaymentDate", p["PaymentDate"]); err != nil {
+		return Notification{}, notificationErr("%v", err)
 	}
 	switch p["SimulatePaid"] {
 	case "", "0":
@@ -93,4 +86,38 @@ func (m Merchant) ParseNotification(form url.Values) (Notification, error) {
 	}
 	n.Paid = n.RtnCode == 1 && !n.Simulated
 	return n, nil
+}
+
+// singleValues flattens a form, refusing a field sent more than once: which
+// value was signed would be ambiguous.
+func singleValues(form url.Values) (map[string]string, error) {
+	p := make(map[string]string, len(form))
+	for k, vs := range form {
+		if len(vs) != 1 {
+			return nil, fmt.Errorf("field %s sent %d times", k, len(vs))
+		}
+		p[k] = vs[0]
+	}
+	return p, nil
+}
+
+// parseAmount reads a whole NT$ amount (TradeAmt).
+func parseAmount(raw string) (money.TWD, error) {
+	amt, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil || amt < 0 || amt > int64(money.Max) {
+		return 0, fmt.Errorf("TradeAmt %q is not a whole NT$ amount", raw)
+	}
+	return money.TWD(amt), nil
+}
+
+// parseDate reads ECPay's yyyy/MM/dd HH:mm:ss in Taipei time; "" is the zero time.
+func parseDate(field, raw string) (time.Time, error) {
+	if raw == "" {
+		return time.Time{}, nil
+	}
+	t, err := time.ParseInLocation(dateLayout, raw, tz.Taipei)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("%s %q is not yyyy/MM/dd HH:mm:ss", field, raw)
+	}
+	return t, nil
 }

@@ -1,6 +1,6 @@
 // Package ecpay implements ECPay (綠界) signing, the AioCheckOut request
-// (#602), the payment notification (#603) and the trade status query
-// (#605). The checkout page and the callback handler that use them wait on
+// (#602), the payment notification (#603), the trade status query (#605)
+// and the ATM / CVS payment-info notification (#606). The checkout page and the callback handler that use them wait on
 // #205.
 package ecpay
 

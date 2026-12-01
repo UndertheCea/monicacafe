@@ -80,6 +80,11 @@ func TestCheckoutFormFields(t *testing.T) {
 		{"return URL with credentials", func(c *Checkout) { c.ReturnURL = "https://a:b@monicafe.tw/n" }, "", "", "ReturnURL"},
 		{"return URL too long", func(c *Checkout) { c.ReturnURL = "https://monicafe.tw/" + strings.Repeat("a", 190) }, "", "", "ReturnURL"},
 		{"http client back URL", func(c *Checkout) { c.ClientBackURL = "http://monicafe.tw/" }, "", "", "ClientBackURL"},
+		{"payment info URL", func(c *Checkout) { c.PaymentInfoURL = "https://monicafe.tw/ecpay/info" }, "PaymentInfoURL", "https://monicafe.tw/ecpay/info", ""},
+		{"no payment info URL", func(c *Checkout) {}, "PaymentInfoURL", "", ""},
+		{"order result URL", func(c *Checkout) { c.OrderResultURL = "https://monicafe.tw/orders/result" }, "OrderResultURL", "https://monicafe.tw/orders/result", ""},
+		{"http payment info URL", func(c *Checkout) { c.PaymentInfoURL = "http://monicafe.tw/i" }, "", "", "PaymentInfoURL"},
+		{"relative order result URL", func(c *Checkout) { c.OrderResultURL = "/orders" }, "", "", "OrderResultURL"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

@@ -46,6 +46,11 @@ type Checkout struct {
 	// ClientBackURL (optional) is where ECPay's "back to shop" button goes.
 	ReturnURL     string
 	ClientBackURL string
+	// PaymentInfoURL (optional) receives the ATM account / CVS code / barcode
+	// ECPay issues when the buyer picks an offline method (#606);
+	// OrderResultURL (optional) is where the buyer's browser posts the result.
+	PaymentInfoURL string
+	OrderResultURL string
 }
 
 // ErrCheckout wraps every reason CheckoutForm refuses a request.
@@ -97,11 +102,18 @@ func (m Merchant) CheckoutForm(c Checkout) (map[string]string, error) {
 		"ChoosePayment":     "ALL",
 		"EncryptType":       "1",
 	}
-	if c.ClientBackURL != "" {
-		if err := httpsURL("ClientBackURL", c.ClientBackURL); err != nil {
+	for _, o := range []struct{ field, url string }{
+		{"ClientBackURL", c.ClientBackURL},
+		{"PaymentInfoURL", c.PaymentInfoURL},
+		{"OrderResultURL", c.OrderResultURL},
+	} {
+		if o.url == "" {
+			continue
+		}
+		if err := httpsURL(o.field, o.url); err != nil {
 			return nil, err
 		}
-		p["ClientBackURL"] = c.ClientBackURL
+		p[o.field] = o.url
 	}
 	p["CheckMacValue"] = CheckMacValue(p, m.HashKey, m.HashIV)
 	return p, nil

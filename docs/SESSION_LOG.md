@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 89 — 2026-12-01 — audit: ECPay callback ports, reports closed by direct takedowns (two slices)
-PR: #TBD
+PR: #611
 
 No session PR was open (only dependabot's #252: TypeScript 7 still waits on typescript-eslint, which allows < 6.1), and no
 question has a new owner answer. Nothing was pickable (#219, #223, #226 blocked on #199 / #200 / #201). Four audits (ECPay package

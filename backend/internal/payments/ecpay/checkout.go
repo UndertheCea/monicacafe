@@ -87,7 +87,7 @@ func (m Merchant) CheckoutForm(c Checkout) (map[string]string, error) {
 	if err := plainText("Description", desc, maxTradeDesc); err != nil {
 		return nil, err
 	}
-	if err := httpsURL("ReturnURL", c.ReturnURL); err != nil {
+	if err := callbackURL("ReturnURL", c.ReturnURL); err != nil {
 		return nil, err
 	}
 	p := map[string]string{
@@ -102,15 +102,18 @@ func (m Merchant) CheckoutForm(c Checkout) (map[string]string, error) {
 		"ChoosePayment":     "ALL",
 		"EncryptType":       "1",
 	}
-	for _, o := range []struct{ field, url string }{
-		{"ClientBackURL", c.ClientBackURL},
-		{"PaymentInfoURL", c.PaymentInfoURL},
-		{"OrderResultURL", c.OrderResultURL},
+	for _, o := range []struct {
+		field, url string
+		check      func(field, raw string) error
+	}{
+		{"ClientBackURL", c.ClientBackURL, httpsURL},
+		{"PaymentInfoURL", c.PaymentInfoURL, callbackURL},
+		{"OrderResultURL", c.OrderResultURL, httpsURL},
 	} {
 		if o.url == "" {
 			continue
 		}
-		if err := httpsURL(o.field, o.url); err != nil {
+		if err := o.check(o.field, o.url); err != nil {
 			return nil, err
 		}
 		p[o.field] = o.url
@@ -172,6 +175,20 @@ func httpsURL(field, raw string) error {
 	u, err := url.Parse(raw)
 	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil {
 		return checkoutErr("%s must be an absolute https:// URL", field)
+	}
+	return nil
+}
+
+// callbackURL is httpsURL for the server-to-server notifications (ReturnURL,
+// PaymentInfoURL): ECPay posts them only to ports 80 / 443, so with https any
+// other explicit port would never be reached (#609). Browser redirects
+// (ClientBackURL, OrderResultURL) may use any port.
+func callbackURL(field, raw string) error {
+	if err := httpsURL(field, raw); err != nil {
+		return err
+	}
+	if u, _ := url.Parse(raw); u.Port() != "" && u.Port() != "443" {
+		return checkoutErr("%s must use port 443: ECPay doesn't post to port %s", field, u.Port())
 	}
 	return nil
 }

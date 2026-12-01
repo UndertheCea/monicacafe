@@ -58,7 +58,8 @@ checkout page and the callback routes still wait on #205.
   ECPay. Keep them out of the repo and logs, like the JWT secrets.
 - **Callbacks must be public https.** ECPay posts the payment result to the ReturnURL and ATM / CVS payment numbers to
   the PaymentInfoURL from its own servers, and sends the buyer back through ClientBackURL / OrderResultURL; the code
-  refuses anything but absolute `https://` URLs of at most 200 characters. They are built from `SITE_URL`, so ECPay
+  refuses anything but absolute `https://` URLs of at most 200 characters, and the two server callbacks only on port 443
+  (ECPay posts to 80 / 443 only, #609). They are built from `SITE_URL`, so ECPay
   must reach that host through the TLS proxy (no IP allow-list that leaves ECPay out). Answers other than `1|OK` make
   ECPay retry a notification; a lost one is recovered with the trade query (`QueryTradeInfo`, #605).
 - **Rotating the HashKey / IV.** When ECPay issues a new pair, set it and restart the API (and worker) straight away:

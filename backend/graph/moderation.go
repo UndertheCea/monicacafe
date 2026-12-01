@@ -191,7 +191,16 @@ func (r *Resolver) setShopSuspended(ctx context.Context, id, reason string, susp
 	if reason, err = moderationReason(reason); err != nil {
 		return nil, err
 	}
-	sh, err := r.Store.SetShopSuspended(ctx, c.UserID, id, suspended, reason)
+	var sh *store.Shop
+	err = r.Store.InTx(ctx, func(tx *store.Store) error {
+		var err error
+		if sh, err = tx.SetShopSuspended(ctx, c.UserID, id, suspended, reason); err != nil || !suspended {
+			return err
+		}
+		// A suspension settles the reports on the shop (#610).
+		_, err = tx.ActionReportsOn(ctx, c.UserID, store.AuditShop, id)
+		return err
+	})
 	if errors.Is(err, store.ErrNotFound) {
 		return nil, errNotFound("shop")
 	}
@@ -212,7 +221,16 @@ func (r *Resolver) adminUnpublishCoffee(ctx context.Context, id, reason string) 
 	if reason, err = moderationReason(reason); err != nil {
 		return nil, err
 	}
-	co, err := r.Store.AdminUnpublishCoffee(ctx, c.UserID, id, reason)
+	var co *store.Coffee
+	err = r.Store.InTx(ctx, func(tx *store.Store) error {
+		var err error
+		if co, err = tx.AdminUnpublishCoffee(ctx, c.UserID, id, reason); err != nil {
+			return err
+		}
+		// A takedown settles the reports on the coffee (#610).
+		_, err = tx.ActionReportsOn(ctx, c.UserID, store.AuditCoffee, id)
+		return err
+	})
 	if errors.Is(err, store.ErrNotFound) {
 		return nil, errNotFound("coffee")
 	}

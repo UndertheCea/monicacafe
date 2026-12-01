@@ -137,3 +137,18 @@ func (s *Store) ResolveReport(ctx context.Context, actorID, reportID, status, re
 	}
 	return out, closed, nil
 }
+
+// ActionReportsOn closes every open report on one target as ACTIONED by
+// actorID. Admin takedowns made directly (not through resolveReport) call it in
+// the takedown's transaction, so /admin doesn't keep listing reports whose
+// target is already gone (#610). Returns how many it closed.
+func (s *Store) ActionReportsOn(ctx context.Context, actorID, targetType, targetID string) (int, error) {
+	tag, err := s.db.Exec(ctx, `
+		UPDATE reports SET status = $3, handled_by = $4, handled_at = now()
+		WHERE target_type = $1 AND target_id = $2 AND status = 'OPEN'`,
+		targetType, targetID, ReportActioned, actorID)
+	if err != nil {
+		return 0, mapErr(err)
+	}
+	return int(tag.RowsAffected()), nil
+}

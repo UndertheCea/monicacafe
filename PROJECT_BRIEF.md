@@ -78,9 +78,8 @@ in the seller's case (#111, #294); on the coffee page it is plain. Rules for any
 
 ## Last session
 
-**Session 91**: no pickable slice, no owner answers. Six audits → seven fixes: refresh timer from the token's lifetime (clock skew, #622),
-hint cleared without a refresh cookie (#623), search cap after NFKC (#621), CSP allows an S3 provider's upload origin (#625), nginx limits
-IPv6 per /64 (#626), `scripts/rewrite_media_urls.sql` for a new media base (#624), Postgres upgrade / restore docs (#620).
+**Session 91**: no pickable slice, no owner answers. Six audits → seven fixes: refresh timer vs clock skew (#622), hint cookie (#623),
+search cap after NFKC (#621), CSP + S3 upload origin (#625), nginx IPv6 /64 limits (#626), media URL rewrite (#624), restore docs (#620).
 
 ## Current focus
 

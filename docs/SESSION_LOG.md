@@ -15,6 +15,41 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 91 — 2026-12-02 — audit: auth clock skew, S3 upload origin in the CSP, IPv6 limits in nginx (seven slices)
+PR: #TBD
+
+No session PR was open (only dependabot's #252: TypeScript 7 still waits on typescript-eslint), and no question has a new owner
+answer. Nothing was pickable (#219, #223, #226 blocked on #199 / #200 / #201). Six audits (auth + BFF, comments / saves / account,
+image uploads, listings / search / SEO, scripts / CI / backups, rate limits / client IP / CSP); comments and account came back
+clean. Go and npm direct dependencies are current. Real gaps became slices.
+
+### Shipped (one line per slice: area — what — key files)
+- #620 cross-cutting — DEPLOY.md's Postgres upgrade restored into a migrated volume (restore.sh refuses); now empties `public`
+  first; BACKUP.md's empty-schema command reads `$POSTGRES_USER` / `$POSTGRES_DB` like CI.
+- #621 frontend — `parseSearchParam` NFKC-normalises before the 100-character cap, so `㍻` / `ﷺ` pastes no longer get
+  BAD_USER_INPUT and the error page (`coffeeQuery.ts`).
+- #622 frontend — the BFF sends `expiresInMs` and AuthProvider sets `expiresAt` on the browser's clock (`localExpiry`); a clock
+  14+ min fast refreshed every 5 s per tab (`route.ts`, `AuthProvider.tsx`, `token.ts`).
+- #623 frontend — `/api/auth/refresh` without the refresh cookie clears `mc_s` too (it kept calling refresh for 7 days).
+- #624 cross-cutting — `scripts/rewrite_media_urls.sql` (+ CI self-test on a copy of the seeded DB) moves saved image URLs to a
+  new `MEDIA_PUBLIC_URL`; without it galleries can't be saved and old links fall outside `img-src`; DEPLOY.md section.
+- #625 frontend — compose passes `S3_ENDPOINT` as `UPLOAD_URL`; the CSP adds its origin to `connect-src` (and `img-src` when
+  `MEDIA_URL` is empty), so a bucket on an S3 provider's host can take uploads (`csp.ts`, `proxy.ts`).
+- #626 cross-cutting — nginx `limit_req` keys on a `map` giving IPv6 clients their /64 in one canonical spelling (IPv4 as is);
+  test runs the regexes over 20,000 addresses printed like `ngx_inet6_ntop` (`nginx.conf`, `nginxLimitKey.test.mjs`).
+
+### Verification (what ran and passed; what was NOT tested and why)
+- Backend gofmt / build / vet / `go test ./...` with the integration tests against a local **PostgreSQL 16** test database.
+  Frontend `tsc`, lint, `npm test` (508 pass), `next build`; `docker compose config`; `check_brief.sh`. The media rewrite
+  self-test ran locally (and was checked to fail on a broken prefix match).
+- Not run: smoke, Playwright, `nginx -t` (no Docker daemon here); CI's `stack` job starts nginx with the new map. #625 with a
+  real separate-origin bucket is untested (no such provider here); #622 is covered by helper / source tests, not a browser.
+
+### Decisions / deferred (anything the next session or the owner should know)
+- A media base change is handled by rewriting stored URLs, not by loosening `checkMediaURL`: old URLs would fail the CSP anyway.
+- Seen, not changed: nginx's 429 has no Retry-After (frontend handles it, #214); `/api/*` responses lack nosniff (JSON only).
+  No new questions.
+
 ## Session 90 — 2026-12-02 — audit: stale option stock, mid-save typing, production S3 / DB URLs (seven slices)
 PR: #619
 

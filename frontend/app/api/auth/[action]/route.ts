@@ -148,7 +148,8 @@ export async function POST(req: NextRequest, { params }: Ctx) {
     }
     case "refresh": {
       const token = readRefreshToken((n) => req.cookies.get(n)?.value, siteUrl());
-      if (!token) return fail(401, "UNAUTHENTICATED", "no session");
+      // No refresh cookie: drop the hint too, or every page load keeps trying (#623).
+      if (!token) return clearCookie(fail(401, "UNAUTHENTICATED", "no session"));
       try {
         const r = await query(REFRESH, { token }, client);
         return ok(r.refreshToken);

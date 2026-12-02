@@ -242,3 +242,10 @@ test("nextSessionKey remounts only when a different user replaces a signed-in on
   assert.deepEqual(nextSessionKey(a, "B"), { userId: "B", key: 1 }); // another tab signed in as B
   assert.deepEqual(nextSessionKey(out, "B"), { userId: "B", key: 1 });
 });
+
+test("a refresh without the refresh cookie clears the session hint too (#623)", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const src = await readFile(new URL("../app/api/auth/[action]/route.ts", import.meta.url), "utf8");
+  const refresh = src.slice(src.indexOf('case "refresh"'), src.indexOf('case "password"'));
+  assert.match(refresh, /if \(!token\) return clearCookie\(fail\(401/);
+});

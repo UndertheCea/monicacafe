@@ -59,6 +59,20 @@ export function jwtExpiryMs(token: string): number | null {
 }
 
 /**
+ * The access token's expiry on the browser's own clock (#622): the BFF sends the
+ * remaining lifetime it measured on the server's clock, and adding that to the
+ * moment the reply arrived means a browser clock that runs fast or slow doesn't
+ * see every fresh token as already expired (and refresh every 5 s) or as good for
+ * hours. Falls back to the absolute `expiresAt` when no usable lifetime came back;
+ * a lifetime is capped at 15 minutes, the access token's longest.
+ */
+export function localExpiry(p: { expiresAt: number; expiresInMs?: unknown }, now: number): number {
+  const ms = p.expiresInMs;
+  if (typeof ms !== "number" || !Number.isFinite(ms)) return p.expiresAt;
+  return now + Math.min(Math.max(ms, 0), 15 * 60_000);
+}
+
+/**
  * How long to wait before refreshing an access token that expires at
  * `expiresAt`: one minute early, never less than 5 s, and capped so a bogus
  * far-future expiry still refreshes within 15 minutes.

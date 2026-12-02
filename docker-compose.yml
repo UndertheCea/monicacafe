@@ -354,6 +354,10 @@ services:
       # Only set when a CDN serves images from another origin (the CSP must
       # allow it); same value as the API's MEDIA_PUBLIC_URL. Read per request.
       MEDIA_URL: ${MEDIA_PUBLIC_URL:-}
+      # Where browsers PUT uploads (the API's S3_ENDPOINT; presigned URLs are
+      # signed for it), so the CSP allows an S3 provider's origin (#625).
+      # Empty = same origin (the dev default: nginx serves the bucket).
+      UPLOAD_URL: ${S3_ENDPOINT:-}
       # Server components fetch over the compose network, not through nginx.
       GRAPHQL_URL_INTERNAL: http://backend:4000/graphql
       # Public origin for sitemap.xml / robots.txt.

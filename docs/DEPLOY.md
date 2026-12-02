@@ -167,8 +167,24 @@ start on the old data directory, and CI (which starts from an empty volume) woul
 2. In one change, bump both `postgres:` images in `docker-compose.yml`, the CI service image in
    `.github/workflows/ci.yml` and `postgresqlNN-client` in `scripts/backup.Dockerfile` (`pg_dump` refuses a newer server).
 3. Stop the stack, keep the old volume (rename it, don't delete it), start `postgres` on a new empty volume with
-   `SEED_DEMO_DATA=false`, then restore the backup with `scripts/restore.sh` and start the rest.
+   `SEED_DEMO_DATA=false`. `initdb.sh` applies the migrations on first start and `restore.sh` restores only into an
+   empty database, so empty `public` first (`docs/BACKUP.md`, Restore step 2), then restore the backup with
+   `scripts/restore.sh` (step 3) and start the rest.
 4. Delete the old volume only after a few days of normal running.
+
+## Changing the media URL (e.g. putting a CDN in front)
+
+Every saved image URL is the media base (`MEDIA_PUBLIC_URL`, or `S3_ENDPOINT/S3_BUCKET` when that is empty) plus the
+object key. After changing the base, the old URLs would fall outside the CSP's `img-src`, and sellers couldn't save their
+galleries (the API accepts only URLs under the current base). Point the saved URLs at the new base in the same deploy:
+
+```bash
+docker compose exec -T postgres sh -c 'psql -X -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+  -v old=https://monicafe.tw/media -v new=https://cdn.monicafe.tw/media -f -' < scripts/rewrite_media_urls.sql
+```
+
+Only the prefix changes (keys, the bucket and the orphan sweep are untouched); it runs in one transaction, prints how many
+shops and coffees changed, and a second run changes nothing. The frontend's catalogue cache catches up within 60 s.
 
 ## Stripping metadata from existing images (one-off, before launch)
 

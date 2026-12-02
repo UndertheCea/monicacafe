@@ -11,8 +11,13 @@ export interface CspOptions {
   dev: boolean;
   /** Browser-side GraphQL endpoint ("/graphql" or NEXT_PUBLIC_GRAPHQL_URL). */
   graphqlUrl: string;
-  /** Where uploaded images are served from and PUT to (MEDIA_URL, read per request; empty = same origin). */
+  /** Where uploaded images are served from (MEDIA_URL = the API's MEDIA_PUBLIC_URL, read per request; empty = same origin). */
   mediaUrl: string;
+  /**
+   * Where browsers PUT presigned uploads (UPLOAD_URL = the API's S3_ENDPOINT, read per request; empty = same origin).
+   * With MEDIA_URL empty the API also saves images under it (S3_ENDPOINT/S3_BUCKET/…), so images load from it too (#625).
+   */
+  uploadUrl?: string;
   /** SITE_URL: when https, adds upgrade-insecure-requests. */
   siteUrl?: string;
 }
@@ -34,8 +39,9 @@ export function originOf(url: string): string | null {
 
 const uniq = (xs: (string | null)[]) => [...new Set(xs.filter((x): x is string => !!x))];
 
-export function buildCsp({ nonce, dev, graphqlUrl, mediaUrl, siteUrl }: CspOptions): string {
-  const media = originOf(mediaUrl);
+export function buildCsp({ nonce, dev, graphqlUrl, mediaUrl, uploadUrl, siteUrl }: CspOptions): string {
+  const upload = originOf(uploadUrl ?? "");
+  const media = originOf(mediaUrl) ?? (mediaUrl.trim() === "" ? upload : null);
   const api = originOf(graphqlUrl);
   const directives: Record<string, string[]> = {
     "default-src": ["'self'"],
@@ -47,7 +53,7 @@ export function buildCsp({ nonce, dev, graphqlUrl, mediaUrl, siteUrl }: CspOptio
     "img-src": uniq(["'self'", "data:", "blob:", media, MAP_TILE_ORIGIN]),
     "font-src": ["'self'"],
     // GraphQL, the /api/auth route handlers (same origin) and presigned uploads.
-    "connect-src": uniq(["'self'", api, media, ...(dev ? ["ws:", "wss:"] : [])]),
+    "connect-src": uniq(["'self'", api, media, upload, ...(dev ? ["ws:", "wss:"] : [])]),
     "frame-ancestors": ["'none'"],
     "form-action": ["'self'"],
     "base-uri": ["'self'"],

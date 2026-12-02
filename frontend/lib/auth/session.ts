@@ -12,8 +12,13 @@ export interface SessionUser {
 /** What /api/auth/* returns to the browser on success. */
 export interface SessionPayload {
   accessToken: string;
-  /** Access-token expiry, ms since epoch. */
+  /**
+   * Access-token expiry, ms since epoch. From the BFF it is the server's clock;
+   * AuthProvider rewrites it onto the browser's with `localExpiry` (#622).
+   */
   expiresAt: number;
+  /** How long the access token has left, measured on the server when the reply was sent (#622). */
+  expiresInMs: number;
   user: SessionUser;
 }
 

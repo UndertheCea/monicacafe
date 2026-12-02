@@ -58,8 +58,8 @@ aws s3 ls s3://$BACKUP_S3_BUCKET/monicacafe/                      # add --endpoi
 aws s3 cp s3://$BACKUP_S3_BUCKET/monicacafe/monicacafe_….dump.age .
 
 # 2. stop what writes to the database, and empty it
-docker compose stop nginx frontend backend
-docker compose exec postgres psql -U monica -d monicacafe -c 'DROP SCHEMA public CASCADE; CREATE SCHEMA public;'
+docker compose stop nginx frontend backend        # and `docker compose --profile worker stop worker` if you run it
+docker compose exec -T postgres sh -c 'psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;"'
 
 # 3. restore (decrypts, refuses a non-empty database, all-or-nothing, runs migrate.sh afterwards)
 DATABASE_URL=postgres://… BACKUP_AGE_IDENTITY=./moni-backup.key ./scripts/restore.sh monicacafe_….dump.age

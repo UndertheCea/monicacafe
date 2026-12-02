@@ -8,7 +8,7 @@ The order of the work ahead, and why, is in [`docs/ROADMAP.md`](docs/ROADMAP.md)
 Rewrite "Status", "Last session" and "Current focus" every session; keep this file under 250 lines
 (`scripts/check_brief.sh` enforces it in CI).
 
-Last updated: 2026-12-02 (after Session 90)
+Last updated: 2026-12-02 (after Session 91)
 
 ---
 
@@ -78,8 +78,8 @@ in the seller's case (#111, #294); on the coffee page it is plain. Rules for any
 
 ## Last session
 
-**Session 90**: no pickable slice, no owner answers. Five audits → seven fixes: option rows follow reloaded stock (#616),
-mid-save typing kept (#617), Publish focus (#618), zh-TW password hint (#613), production S3 / DB URL checks (#614, #615), patches (#612).
+**Session 91**: no pickable slice, no owner answers. Six audits → seven fixes: refresh timer vs clock skew (#622), hint cookie (#623),
+search cap after NFKC (#621), CSP + S3 upload origin (#625), nginx IPv6 /64 limits (#626), media URL rewrite (#624), restore docs (#620).
 
 ## Current focus
 
@@ -90,7 +90,7 @@ mid-save typing kept (#617), Publish focus (#618), zh-TW password hint (#613), p
    `ParsePaymentInfo`, reconcile with `QueryTrade`. **#12** (commission) and **#201** (legal) gate
    payouts and launch.
 2. **Hosting waits on #199** (HTTPS compose #219, blocked; checklist in `docs/DEPLOY.md`). Then a `worker` service.
-3. No pickable slice left. Sessions 43, 45–90 audited / fixed the code; stage 1 waits on
+3. No pickable slice left. Sessions 43, 45–91 audited / fixed the code; stage 1 waits on
    #219, #223, #226. Orders wait on #205; they take stock with `ReserveLines` (refuses non-public coffees, #326) and give it back with `ReleaseHold` (River job).
 4. Production: `TRUSTED_PROXIES` to the real proxies only; never publish :3000 / :4000 / :9100 (the BFF trusts X-Real-IP);
    `DB_MAX_CONNS` × API instances below `max_connections`; map tile provider (#10); owner: secret scanning + a branch

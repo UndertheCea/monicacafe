@@ -72,6 +72,10 @@ jobs:
           psql -v ON_ERROR_STOP=1 "$db" -f scripts/remove_reference_shops.sql
           left=$(psql "$db" -XAtc "SELECT (SELECT count(*) FROM users WHERE email LIKE 'reference+%') + (SELECT count(*) FROM shops WHERE slug LIKE 'ref-%') + (to_regclass('reference_catalogue') IS NOT NULL)::int")
           test "$left" = "0" || { echo "remove_reference_shops.sql left $left things behind"; exit 1; }
+      # Moving saved image URLs to a new media base (#624), on a copy of the seeded database.
+      - name: Media URL rewrite self-test
+        working-directory: .
+        run: DATABASE_URL="postgres://monica:monica_secret@localhost:5432/monicacafe" ./scripts/rewrite_media_urls_selftest.sh
       # Same image + script as docker-compose.yml, so the upload integration
       # test PUTs a real file with a presigned URL and reads it back anonymously.
       - name: Start SeaweedFS (S3) + create the image bucket

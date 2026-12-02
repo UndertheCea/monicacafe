@@ -7,7 +7,7 @@
 import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, authedClient, toApiError, unavailable, type TypedDocument } from "@/lib/graphql";
 import type { SessionErrorBody, SessionPayload, SessionUser } from "@/lib/auth/session";
-import { createAuthEpoch, hasSessionHint, nextSessionKey, type SessionKey, refreshDelayMs, refreshOutcome, refreshRetryDelayMs } from "@/lib/auth/token";
+import { createAuthEpoch, hasSessionHint, nextSessionKey, type SessionKey, localExpiry, refreshDelayMs, refreshOutcome, refreshRetryDelayMs } from "@/lib/auth/token";
 import { rateLimitedFromStatus, retryAfterSeconds } from "@/lib/errors";
 import { forgetCartOnUserSwitch } from "@/lib/cartStore";
 
@@ -72,7 +72,7 @@ function refreshSession(): Promise<SessionPayload | null> {
       const outcome = refreshOutcome(res.status);
       if (outcome === "signedOut") return null;
       if (outcome === "retry") throw await asError(res);
-      return (await res.json()) as SessionPayload;
+      return readSession(res);
     };
     // lib.dom types locks.request as Promise<Promise<T>>; withRefreshLock's .then flattens it.
     const p: Promise<SessionPayload | null> = withRefreshLock(run);
@@ -83,6 +83,12 @@ function refreshSession(): Promise<SessionPayload | null> {
     return tracked;
   }
   return inflight;
+}
+
+/** A session reply from /api/auth/*, its expiry moved onto this browser's clock (#622). */
+async function readSession(res: Response): Promise<SessionPayload> {
+  const p = (await res.json()) as SessionPayload;
+  return { ...p, expiresAt: localExpiry(p, Date.now()) };
 }
 
 async function asError(res: Response): Promise<ApiError> {
@@ -109,7 +115,7 @@ async function postAuth(action: "login" | "register", body: Record<string, strin
     throw unavailable();
   }
   if (!res.ok) throw await asError(res);
-  return (await res.json()) as SessionPayload;
+  return readSession(res);
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -338,7 +344,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         res = await send(token);
       }
       if (!res.ok) throw await asError(res);
-      const next = (await res.json()) as SessionPayload;
+      const next = await readSession(res);
       epoch.bump();
       apply(next);
       // Other tabs pick up the rotated cookie.

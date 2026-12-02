@@ -76,9 +76,12 @@ function clearLegacyCookie(res: NextResponse, currentName: string) {
 }
 
 function ok(p: { accessToken: string; refreshToken: string; user: SessionPayload["user"] }) {
+  const now = Date.now();
+  const expiresAt = jwtExpiryMs(p.accessToken) ?? now + 15 * 60_000;
   const body: SessionPayload = {
     accessToken: p.accessToken,
-    expiresAt: jwtExpiryMs(p.accessToken) ?? Date.now() + 15 * 60_000,
+    expiresAt,
+    expiresInMs: Math.max(expiresAt - now, 0),
     user: p.user,
   };
   const res = NextResponse.json(body, { headers: { "Cache-Control": "no-store" } });
@@ -148,7 +151,8 @@ export async function POST(req: NextRequest, { params }: Ctx) {
     }
     case "refresh": {
       const token = readRefreshToken((n) => req.cookies.get(n)?.value, siteUrl());
-      if (!token) return fail(401, "UNAUTHENTICATED", "no session");
+      // No refresh cookie: drop the hint too, or every page load keeps trying (#623).
+      if (!token) return clearCookie(fail(401, "UNAUTHENTICATED", "no session"));
       try {
         const r = await query(REFRESH, { token }, client);
         return ok(r.refreshToken);

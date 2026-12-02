@@ -74,3 +74,22 @@ export function variantSaveErrorKey(code: string): MessageKey {
   if (code === "CONFLICT") return "cf.error.duplicate";
   return "cf.error.generic";
 }
+
+/**
+ * What an option row's text box shows after the stored value changed under it
+ * (a reload after adding / deleting an option or STOCK_CHANGED, #616): the new
+ * stored value while the box still holds the previous one, otherwise what the
+ * seller typed. A row kept its mount-time text before, so an untouched row
+ * turned dirty and saved the old stock against the new expectedStock, undoing
+ * bags an order took.
+ */
+export function followStored(text: string, prevStored: number, nextStored: number): string {
+  if (prevStored === nextStored) return text;
+  return sameAsStored(parseWhole(text, 0, Number.MAX_SAFE_INTEGER), text, prevStored) ? String(nextStored) : text;
+}
+
+/** Message for a failed "add option": the 11th option (another tab added one) says so. */
+export function addVariantErrorKey(code: string, field: string | undefined): MessageKey {
+  if (code === "BAD_USER_INPUT" && field === "variants") return "cf.error.tooManyVariants";
+  return variantSaveErrorKey(code);
+}

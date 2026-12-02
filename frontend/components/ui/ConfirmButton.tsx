@@ -20,6 +20,7 @@ export function ConfirmButton({
   size = "sm",
   variant = "quiet",
   className,
+  rowToggle = false,
 }: {
   /** The resting button's label ("刪除", "下架"). */
   children: ReactNode;
@@ -33,6 +34,8 @@ export function ConfirmButton({
   size?: ButtonSize;
   variant?: "quiet" | "secondary" | "danger";
   className?: string;
+  /** Mark the resting button `data-row-toggle` so `focusRowToggle` can find it after the swap (#618). */
+  rowToggle?: boolean;
 }) {
   const [confirming, setConfirming] = useState(false);
   const group = useRef<HTMLSpanElement>(null);
@@ -69,6 +72,7 @@ export function ConfirmButton({
         disabled={disabled}
         pending={busy}
         className={className}
+        data-row-toggle={rowToggle || undefined}
         onClick={() => setConfirming(true)}
       >
         {children}

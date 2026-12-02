@@ -36,6 +36,7 @@ func goodProd() Config {
 		SiteURL:          "https://monicafe.tw",
 		TrustedProxies:   "127.0.0.0/8,::1/128,172.30.89.0/24",
 		SeedDemoData:     "false",
+		S3Endpoint:       "https://monicafe.tw",
 		ECPayMerchantID:  "3912345",
 		ECPayHashKey:     "Ab12Cd34Ef56Gh78",
 		ECPayHashIV:      "Zy98Xw76Vu54Ts32",
@@ -117,6 +118,45 @@ func TestValidate(t *testing.T) {
 		{"SEED_DEMO_DATA unset", func(c *Config) { c.SeedDemoData = "" }, ""},
 		{"BACKUP_ALLOW_PLAINTEXT true", func(c *Config) { c.BackupAllowPlaintext = "true" }, "BACKUP_ALLOW_PLAINTEXT"},
 		{"BACKUP_ALLOW_PLAINTEXT false", func(c *Config) { c.BackupAllowPlaintext = "false" }, ""},
+		// Uploads and saved image links use these (#615).
+		{"S3_ENDPOINT code default", func(c *Config) { c.S3Endpoint = "http://localhost" }, "S3_ENDPOINT"},
+		{"S3_ENDPOINT compose default", func(c *Config) { c.S3Endpoint = "http://localhost:80" }, "S3_ENDPOINT"},
+		{"S3_ENDPOINT unset", func(c *Config) { c.S3Endpoint = "" }, "S3_ENDPOINT"},
+		{"S3_ENDPOINT http", func(c *Config) { c.S3Endpoint = "http://monicafe.tw" }, "S3_ENDPOINT"},
+		{"S3_ENDPOINT https localhost", func(c *Config) { c.S3Endpoint = "https://127.0.0.1:8443" }, "S3_ENDPOINT"},
+		{"S3_ENDPOINT a provider", func(c *Config) { c.S3Endpoint = "https://s3.ap-northeast-1.amazonaws.com" }, ""},
+		{"S3_ENDPOINT localhost with uploads off", func(c *Config) {
+			c.S3Endpoint = "http://localhost"
+			c.S3AccessKey, c.S3SecretKey = "", ""
+		}, ""},
+		{"MEDIA_PUBLIC_URL CDN", func(c *Config) { c.MediaPublicURL = "https://cdn.monicafe.tw/media" }, ""},
+		{"MEDIA_PUBLIC_URL http", func(c *Config) { c.MediaPublicURL = "http://cdn.monicafe.tw/media" }, "MEDIA_PUBLIC_URL"},
+		{"MEDIA_PUBLIC_URL localhost", func(c *Config) { c.MediaPublicURL = "https://localhost/media" }, "MEDIA_PUBLIC_URL"},
+		{"MEDIA_PUBLIC_URL path only", func(c *Config) { c.MediaPublicURL = "/media" }, "MEDIA_PUBLIC_URL"},
+		{"S3_INTERNAL_ENDPOINT stays private", func(c *Config) { c.S3InternalEndpoint = "http://seaweedfs:8333" }, ""},
+		// A password compose pastes unescaped into the URL (#614).
+		{"DATABASE_URL password with a slash", func(c *Config) {
+			c.DatabaseURL = "postgres://monica:Zq8v/Lr2nXw5@postgres:5432/monicacafe"
+		}, "POSTGRES_PASSWORD"},
+		{"DATABASE_URL password with a slash after digits", func(c *Config) {
+			c.DatabaseURL = "postgres://monica:5432/Lr2nXw5@postgres:5432/monicacafe"
+		}, "POSTGRES_PASSWORD"},
+		{"DATABASE_URL password with ? and #", func(c *Config) {
+			c.DatabaseURL = "postgresql://monica:Zq8v?Lr#2n@postgres:5432/monicacafe"
+		}, "POSTGRES_PASSWORD"},
+		{"DATABASE_URL password with a bad % escape", func(c *Config) {
+			c.DatabaseURL = "postgres://monica:Zq8v%zzLr2n@postgres:5432/monicacafe"
+		}, "POSTGRES_PASSWORD"},
+		{"DATABASE_URL base64 + and = are fine", func(c *Config) {
+			c.DatabaseURL = "postgres://monica:Zq8v+Lr2n=@postgres:5432/monicacafe"
+		}, ""},
+		{"DATABASE_URL percent-encoded slash", func(c *Config) {
+			c.DatabaseURL = "postgres://monica:Zq8v%2FLr2n@postgres:5432/monicacafe"
+		}, ""},
+		{"DATABASE_URL without a user", func(c *Config) { c.DatabaseURL = "postgres://db.internal:5432/monicacafe" }, ""},
+		{"development refuses a broken DATABASE_URL too", func(c *Config) {
+			*c = Config{AppEnv: "development", DatabaseURL: "postgres://monica:ab/cd@localhost:5432/monicacafe"}
+		}, "POSTGRES_PASSWORD"},
 		{"development ignores all of these", func(c *Config) {
 			*c = Config{AppEnv: "development", CORSOrigin: "http://localhost", SiteURL: "http://localhost", SeedDemoData: "true",
 				BackupAllowPlaintext: "true", S3AccessKey: "monica_s3", S3Bucket: "media", TrustedProxies: DefaultTrustedProxies}
@@ -561,6 +601,7 @@ func TestEnvExampleExposureSettingsRefusedInProduction(t *testing.T) {
 		"SITE_URL":               func(c *Config, v string) { c.SiteURL = v },
 		"S3_ACCESS_KEY":          func(c *Config, v string) { c.S3AccessKey = v },
 		"SEED_DEMO_DATA":         func(c *Config, v string) { c.SeedDemoData = v },
+		"S3_ENDPOINT":            func(c *Config, v string) { c.S3Endpoint = v }, // empty: compose's http://localhost
 		"MEILI_KEY":              func(c *Config, v string) { c.MeiliKey = v },
 		"POSTGRES_PASSWORD":      func(c *Config, v string) { c.DatabaseURL = "postgres://monica:" + v + "@db.internal:5432/monicacafe" },
 		"BACKUP_ALLOW_PLAINTEXT": func(c *Config, v string) { c.BackupAllowPlaintext = "true" }, // example is false; prove true is refused

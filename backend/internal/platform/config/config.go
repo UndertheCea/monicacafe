@@ -524,6 +524,26 @@ func dsnPassword(dsn string) string {
 	return pw
 }
 
+// checkDatabaseURL refuses a URL-form DATABASE_URL whose password broke it
+// (#614). Compose pastes POSTGRES_PASSWORD into postgres://user:PASSWORD@host
+// unescaped, so a base64 password with '/', '?', '#' or '%' moves the '@' into
+// the path (or fails to parse) and every service fails on first start with a
+// confusing host / port error. The DSN is never echoed: it holds the password.
+// Keyword-form DSNs ("host=… password=…") are left to pgx.
+func checkDatabaseURL(dsn string) error {
+	dsn = strings.TrimSpace(dsn)
+	lower := strings.ToLower(dsn)
+	if !strings.HasPrefix(lower, "postgres://") && !strings.HasPrefix(lower, "postgresql://") {
+		return nil
+	}
+	u, err := url.Parse(dsn)
+	if err == nil && (u.User != nil || !strings.Contains(dsn, "@")) {
+		return nil
+	}
+	return errors.New("config: DATABASE_URL is not a valid postgres:// URL; if POSTGRES_PASSWORD contains / ? # % or spaces, " +
+		"generate one with only letters and digits (openssl rand -hex 32), or percent-encode it in DATABASE_URL")
+}
+
 // DatabaseTarget is "host/database" from DATABASE_URL, for logs: the DSN
 // itself carries the password and must never be logged.
 func (c Config) DatabaseTarget() string {
@@ -578,6 +598,9 @@ func (c Config) Validate() error {
 		return fmt.Errorf("config: APP_ENV must be one of %s, got %q", strings.Join(AppEnvs, " / "), c.AppEnv)
 	}
 	if err := c.checkS3Bucket(); err != nil {
+		return err
+	}
+	if err := checkDatabaseURL(c.DatabaseURL); err != nil {
 		return err
 	}
 	if _, _, err := c.MediaCleanup(); err != nil {
@@ -709,6 +732,9 @@ func (c Config) validateExposure() error {
 	if err := httpsOrigin("SITE_URL", strings.TrimSpace(c.SiteURL)); err != nil {
 		return err
 	}
+	if err := c.checkMediaOrigins(); err != nil {
+		return err
+	}
 	// TRUSTED_PROXIES: the built-in fallback trusts every private range, so
 	// "unset" is refused; so is trusting the whole internet.
 	tp := strings.TrimSpace(c.TrustedProxies)
@@ -725,6 +751,35 @@ func (c Config) validateExposure() error {
 	}
 	if truthy(c.BackupAllowPlaintext) {
 		return errors.New("config: BACKUP_ALLOW_PLAINTEXT must be false in production: set BACKUP_AGE_RECIPIENT so dumps are encrypted")
+	}
+	return nil
+}
+
+// checkMediaOrigins: with uploads on, browsers PUT to S3_ENDPOINT (presigned
+// URLs are signed for that host) and image URLs are saved under
+// MEDIA_PUBLIC_URL, or S3_ENDPOINT/S3_BUCKET when that is empty. An http:// or
+// localhost value (the dev default) breaks every upload and leaves the saved
+// image links pointing at localhost for good (#615). S3_INTERNAL_ENDPOINT is the
+// API's own path to the store and may stay private http.
+func (c Config) checkMediaOrigins() error {
+	if c.S3AccessKey == "" {
+		return nil
+	}
+	check := func(env, raw string) error {
+		u, err := url.Parse(raw)
+		if err != nil || u.Host == "" {
+			return fmt.Errorf("config: %s must be an https:// URL in production, got %q", env, raw)
+		}
+		if u.Scheme != "https" || localHost(u.Hostname()) {
+			return fmt.Errorf("config: %s must be https:// on your public host in production (uploads and saved image links use it), got %q", env, raw)
+		}
+		return nil
+	}
+	if err := check("S3_ENDPOINT", strings.TrimSpace(c.S3Endpoint)); err != nil {
+		return err
+	}
+	if m := strings.TrimSpace(c.MediaPublicURL); m != "" {
+		return check("MEDIA_PUBLIC_URL", m)
 	}
 	return nil
 }

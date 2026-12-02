@@ -30,6 +30,7 @@ import { FormSummary, fieldMessage } from "@/components/FormSummary";
 import type { CoffeeFieldKey } from "./coffeeFormErrors";
 import { brewLongKey } from "@/lib/brew";
 import { query, toApiError } from "@/lib/graphql";
+import { mergeSavedDraft } from "@/lib/dashboard/draftMerge";
 import { dashWriteError } from "@/lib/dashboard/writeError";
 import { capChars } from "@/lib/textInput";
 import { pick, t, type Locale, type MessageKey } from "@/lib/i18n/dict";
@@ -172,6 +173,7 @@ export function CoffeeDetailsForm({
       return fe.failField(field, detailsMessage(problem));
     }
     if (!dirty || busy) return; // the button is aria-disabled, not disabled, so focus stays on it (#423)
+    const sentDraft = draft;
     setBusy(true);
     setSaveMsg(null);
     fe.clear();
@@ -179,7 +181,8 @@ export function CoffeeDetailsForm({
       const r = await request(UPDATE_COFFEE, { id: coffee.id, input: patch });
       onSaved(r.updateCoffee);
       const s = detailsOf(r.updateCoffee);
-      setDraft({ ...s, notes: s.flavorNotes.join(", ") });
+      // Typing done while the request was in flight stays (#617).
+      setDraft((cur) => mergeSavedDraft(cur, sentDraft, { ...s, notes: s.flavorNotes.join(", ") }));
       setSaveMsg("cf.saved");
     } catch (err) {
       const { code, field, retryAfter } = toApiError(err);

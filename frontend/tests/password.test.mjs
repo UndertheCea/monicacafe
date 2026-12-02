@@ -22,3 +22,14 @@ test("passwordLengthOk matches the API's length rule", () => {
   ];
   for (const [pw, want] of cases) assert.equal(passwordLengthOk(pw), want, JSON.stringify(pw));
 });
+
+// The hint and error describe the API's rule in both locales: any characters,
+// counted in bytes. zh-TW once said 英數 (letters and digits only, #613).
+test("password hint and error don't limit the character set", async () => {
+  const { DICTS } = await import("../lib/i18n/dict.ts");
+  for (const key of ["auth.passwordHint", "auth.error.password"]) {
+    assert.match(DICTS["zh-TW"][key], /8–72 個字元/, key);
+    assert.doesNotMatch(DICTS["zh-TW"][key], /英數|英文|數字/, key);
+    assert.match(DICTS.en[key], /8–72 characters/, key);
+  }
+});

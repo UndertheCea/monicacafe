@@ -25,12 +25,16 @@ then, work through this list before anything listens on a public address.
      printed in `.env.example` (or containing `dev-` / `change`). Empty S3 / Meilisearch keys mean "not used".
    - `CORS_ORIGIN`: set, every origin `https://` and not localhost.
    - `SITE_URL`: set, `https://`, not localhost. (An `http://` value leaves the refresh cookie without `Secure`.)
+   - With uploads on (`S3_ACCESS_KEY` set): `S3_ENDPOINT` set to the public `https://` origin browsers upload to (e.g.
+     `https://monicafe.tw` when nginx serves the bucket), and `MEDIA_PUBLIC_URL`, if set, `https://` too. The dev default
+     `http://localhost` would sign every upload for localhost and save image links that never work.
    - `TRUSTED_PROXIES`: set explicitly. Empty, the API's built-in default (every private range) and `0.0.0.0/0` are
      refused. The compose default (loopback plus `COMPOSE_SUBNET`, i.e. nginx and the Next server) is right for the
      compose stack; do not add the TLS proxy there, nginx has already resolved the client address (step 2).
    - `SEED_DEMO_DATA=false` and `BACKUP_ALLOW_PLAINTEXT=false` (set `BACKUP_AGE_RECIPIENT`, see `docs/BACKUP.md`).
-4. **Change `POSTGRES_PASSWORD` before the first start.** Postgres only reads it when the volume is created; changing
-   it later needs `ALTER USER` as well.
+4. **Change `POSTGRES_PASSWORD` before the first start**, with letters and digits only (`openssl rand -hex 32`): compose
+   puts it into `DATABASE_URL` unescaped, so a base64 `/`, `?`, `#` or `%` breaks the URL (the API says so and stops).
+   Postgres only reads it when the volume is created; changing it later needs `ALTER USER` as well.
 5. **Keep the other ports private.** The API (`BACKEND_PORT`), Next server (`FRONTEND_PORT`) and Postgres are bound to
    `127.0.0.1`, and `/metrics` is on the internal port only. Don't change those binds, and firewall everything except
    the proxy's port.

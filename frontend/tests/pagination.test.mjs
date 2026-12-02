@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { beyondEnd, clampPage, MAX_PAGE, pagerShortcuts, pastLastPage, showPager } from "../lib/pagination.ts";
-import { WELCOME_KEY, rememberWelcome, takeWelcome } from "../lib/welcome.ts";
+import { WELCOME_KEY, rememberWelcome, sessionStore, takeWelcome } from "../lib/welcome.ts";
 
 test("pagerShortcuts shows first / last only past 3 pages and only when prev / next doesn't reach them", () => {
   const cases = [
@@ -45,6 +45,18 @@ test("the welcome name is remembered once and cleared when read", () => {
   };
   rememberWelcome(broken, "Mei");
   assert.equal(takeWelcome(broken), null);
+});
+
+test("a blocked sessionStorage getter doesn't throw out of sign-up (#637)", () => {
+  const blocked = {
+    get sessionStorage() {
+      throw new DOMException("denied", "SecurityError");
+    },
+  };
+  assert.equal(sessionStore(blocked), undefined);
+  assert.doesNotThrow(() => rememberWelcome(sessionStore(blocked), "Mei"));
+  const s = memory();
+  assert.equal(sessionStore({ sessionStorage: s }), s);
 });
 
 test("pastLastPage is true only for a page beyond the last one of a non-empty list", () => {

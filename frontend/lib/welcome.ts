@@ -5,6 +5,18 @@ export const WELCOME_KEY = "moni.welcome";
 
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
+/**
+ * `window.sessionStorage`, or undefined when the browser blocks it: with site data blocked the getter
+ * itself throws a SecurityError, which must not escape the sign-up path (#637).
+ */
+export function sessionStore(win: { sessionStorage: Store }): Store | undefined {
+  try {
+    return win.sessionStorage;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Remembers the new member's name for the next page. Storage can be blocked: failures are ignored. */
 export function rememberWelcome(store: Store | undefined, name: string): void {
   const n = name.trim();

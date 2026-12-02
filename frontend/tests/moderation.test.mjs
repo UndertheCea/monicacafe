@@ -11,6 +11,7 @@ import {
   REPORT_REASONS,
   adminError,
   adminErrorKey,
+  isStaleRefusal,
   appendRows,
   auditActionKey,
   auditTargetKey,
@@ -259,4 +260,17 @@ test("adminError keeps the wait when the admin acted too often (#533)", () => {
   assert.deepEqual(adminError("RATE_LIMITED"), { key: "error.rateLimitedMin.one", vars: { n: 1 } });
   assert.deepEqual(adminError("NOT_FOUND"), { key: "admin.error.gone" });
   assert.deepEqual(adminError("BAD_USER_INPUT", "reason", "a\u200bb"), { key: "form.error.badChars" });
+});
+
+test("isStaleRefusal is true when another admin changed the row first (#636)", () => {
+  const cases = [
+    ["NOT_FOUND", undefined, true],
+    ["BAD_USER_INPUT", undefined, true],
+    ["BAD_USER_INPUT", "id", true],
+    ["BAD_USER_INPUT", "reason", false],
+    ["FORBIDDEN", undefined, false],
+    ["RATE_LIMITED", undefined, false],
+    ["INTERNAL", undefined, false],
+  ];
+  for (const [code, field, want] of cases) assert.equal(isStaleRefusal(code, field), want, `${code} ${field}`);
 });

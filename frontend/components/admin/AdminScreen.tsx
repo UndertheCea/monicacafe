@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { focusAfterRemoval, focusLoadedRow } from "@/components/focusAfterRemoval";
 import { firstNewRow } from "@/lib/loadMore";
-import { ReasonPrompt } from "@/components/admin/ReasonPrompt";
+import { ReasonPrompt, ReloadOnStale } from "@/components/admin/ReasonPrompt";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { nextLoadKey, submitSearch } from "@/lib/retry";
 import { FormError, Notice } from "@/components/dashboard/ui";
@@ -76,6 +76,7 @@ function AdminSections({ locale }: { locale: Locale }) {
   const [auditVersion, setAuditVersion] = useState(0);
   const onModerated = useCallback(() => setAuditVersion(nextReloadVersion), []);
   return (
+    <ReloadOnStale.Provider value={onModerated}>
     <div className="space-y-8">
       <ReportsSection locale={locale} onModerated={onModerated} version={auditVersion} />
       <UsersSection locale={locale} onModerated={onModerated} version={auditVersion} />
@@ -83,6 +84,7 @@ function AdminSections({ locale }: { locale: Locale }) {
       <TakenDownSection locale={locale} onModerated={onModerated} version={auditVersion} />
       <AuditSection locale={locale} version={auditVersion} />
     </div>
+    </ReloadOnStale.Provider>
   );
 }
 

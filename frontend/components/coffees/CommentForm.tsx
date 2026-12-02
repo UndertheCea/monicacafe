@@ -179,7 +179,11 @@ export function DeleteCommentButton({
         startTransition(() => router.refresh());
         return;
       }
-      setFailed(outcome === "rateLimited" ? rateLimitMessage(e.retryAfter) : { key: "comments.deleteError" });
+      setFailed(
+        outcome === "rateLimited"
+          ? rateLimitMessage(e.retryAfter)
+          : { key: outcome === "reported" ? "comments.deleteReported" : "comments.deleteError" },
+      );
       setBusy(false);
     }
   }

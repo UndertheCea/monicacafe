@@ -1,10 +1,13 @@
 "use client";
 
-import { useId, useState } from "react";
+import { createContext, useContext, useId, useState } from "react";
 import { Button, Field, Input } from "@/components/ui";
 import { toApiError } from "@/lib/graphql";
 import { t, type Locale, type MessageKey } from "@/lib/i18n/dict";
-import { MODERATION_REASON_MAX, adminError, moderationReasonProblem } from "@/lib/moderation";
+import { MODERATION_REASON_MAX, adminError, isStaleRefusal, moderationReasonProblem } from "@/lib/moderation";
+
+/** Reloads the admin lists; a prompt calls it when its action was refused because the row changed (#636). */
+export const ReloadOnStale = createContext<() => void>(() => {});
 
 /** A reason field with Confirm / Cancel, shown under the row being acted on. */
 export function ReasonPrompt({
@@ -19,6 +22,7 @@ export function ReasonPrompt({
   onCancel: () => void;
 }) {
   const id = useId();
+  const reloadLists = useContext(ReloadOnStale);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ key: MessageKey; vars?: Record<string, number> } | null>(null);
@@ -37,6 +41,7 @@ export function ReasonPrompt({
       await onConfirm(reason.trim());
     } catch (err) {
       const e2 = toApiError(err);
+      if (isStaleRefusal(e2.code, e2.field)) reloadLists(); // show the row as it is now; the message stays
       setError(adminError(e2.code, e2.field, reason.trim(), e2.retryAfter));
       setBusy(false);
     }

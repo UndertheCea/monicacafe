@@ -3,7 +3,7 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { t, type Locale } from "@/lib/i18n/dict";
-import { takeWelcome } from "@/lib/welcome";
+import { sessionStore, takeWelcome } from "@/lib/welcome";
 
 /**
  * A one-time "Welcome, name" line after registering. AuthForm leaves the name in
@@ -17,7 +17,7 @@ export function WelcomeNotice({ locale }: { locale: Locale }) {
   useEffect(() => {
     if (pathname === "/register" || pathname === "/login") return; // still on the form
     const id = window.setTimeout(() => {
-      const n = takeWelcome(window.sessionStorage);
+      const n = takeWelcome(sessionStore(window));
       if (n) setName(n);
     }, 0);
     return () => window.clearTimeout(id);

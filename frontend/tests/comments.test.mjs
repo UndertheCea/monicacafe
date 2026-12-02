@@ -162,6 +162,7 @@ test("deleteOutcome", () => {
   const cases = [
     ["NOT_FOUND", "gone"],
     ["RATE_LIMITED", "rateLimited"],
+    ["CONFLICT", "reported"],
     ["FORBIDDEN", "failed"],
     ["UNAVAILABLE", "failed"],
     ["INTERNAL_SERVER_ERROR", "failed"],

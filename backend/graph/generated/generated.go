@@ -2262,7 +2262,8 @@ type Mutation {
   updateComment(id: ID!, body: String!): Comment!
   # The author, or an admin. An admin deleting someone else's comment is
   # recorded in the audit log and needs a reason (1–500 characters, #421);
-  # authors deleting their own comment send none.
+  # authors deleting their own comment send none, and get CONFLICT (field
+  # "reports") while a report on it is open (#630).
   deleteComment(id: ID!, reason: String): Boolean!
 
   # Saved coffees (signed in). Only published coffees can be saved (a draft is
@@ -2368,6 +2369,9 @@ enum AuditAction {
   # A report was closed (#225): dismissed, or acted on.
   DISMISS_REPORT
   ACTION_REPORT
+  # An admin changed someone else's shop, coffee or options through a seller
+  # mutation; the reason names the mutation (#632).
+  ADMIN_EDIT
 }
 
 enum AuditTargetType {

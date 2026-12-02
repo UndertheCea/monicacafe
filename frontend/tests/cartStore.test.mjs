@@ -1,7 +1,7 @@
 // The shared cart snapshot (lib/cartStore.ts). Run with `npm test`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { forgetCartOnUserSwitch, getCartSnapshot, setCartSnapshot, subscribeCart } from "../lib/cartStore.ts";
+import { forgetCartOnUserSwitch, getCartSnapshot, getCartVersion, setCartSnapshot, setCartSnapshotIfCurrent, subscribeCart } from "../lib/cartStore.ts";
 
 const cartOfA = { itemCount: 3, items: [] };
 
@@ -30,4 +30,16 @@ test("forgetCartOnUserSwitch doesn't notify when there is nothing to drop", () =
   forgetCartOnUserSwitch(0, 1);
   off();
   assert.equal(calls, 0);
+});
+
+test("a fetched cart is dropped when a newer write landed first (#634)", () => {
+  const added = { itemCount: 4, items: [] };
+  const stale = { itemCount: 3, items: [] };
+  setCartSnapshot(null);
+  const since = getCartVersion();
+  setCartSnapshot(added); // the buyer adds before the first fetch replies
+  assert.equal(setCartSnapshotIfCurrent(stale, since), false);
+  assert.equal(getCartSnapshot(), added);
+  assert.equal(setCartSnapshotIfCurrent(stale, getCartVersion()), true);
+  assert.equal(getCartSnapshot(), stale);
 });

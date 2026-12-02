@@ -1447,7 +1447,11 @@ func (r *mutationResolver) DeleteComment(ctx context.Context, id string, reason 
 		}
 		return true, nil
 	}
-	if err := r.Store.DeleteComment(ctx, id); err != nil && !errors.Is(err, store.ErrNotFound) {
+	err = r.Store.DeleteOwnComment(ctx, id)
+	if errors.Is(err, store.ErrCommentReported) {
+		return false, errConflict("reports", "a report on this comment is waiting for an admin; try again later")
+	}
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
 		return false, err
 	}
 	return true, nil

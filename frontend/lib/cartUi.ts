@@ -44,3 +44,28 @@ export function focusTargetAfterRemove(
   if (rest.length === 0) return { kind: "heading" };
   return { kind: "line", id: rest[Math.min(i < 0 ? 0 : i, rest.length - 1)] };
 }
+
+/**
+ * Where focus goes when a refused write made the page reload and the line is
+ * gone (#635): the usual remove target. Null when the line is still listed
+ * (its own controls keep focus).
+ */
+export function focusAfterReload(
+  before: string[],
+  lineId: string,
+  after: string[],
+): ReturnType<typeof focusTargetAfterRemove> | null {
+  return after.includes(lineId) ? null : focusTargetAfterRemove(before, lineId);
+}
+
+/**
+ * The text of the cart page's always-mounted status line (#635): the saved
+ * total after a change, or that the cart is now empty once the last line is gone.
+ */
+export function cartStatus(
+  itemCount: number,
+  savedTotal: number | null,
+): { key: "cart.nowEmpty" } | { key: "cart.saved"; total: number } | null {
+  if (savedTotal === null) return null;
+  return itemCount === 0 ? { key: "cart.nowEmpty" } : { key: "cart.saved", total: savedTotal };
+}

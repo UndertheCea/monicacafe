@@ -5,11 +5,23 @@
 import type { CartData } from "./cart";
 
 let snapshot: CartData | null = null;
+let version = 0; // bumped by every write, so a slow fetch can tell it was overtaken (#634)
 const listeners = new Set<() => void>();
 
 export function setCartSnapshot(cart: CartData | null): void {
   snapshot = cart;
+  version++;
   for (const l of listeners) l();
+}
+
+/** The write count now; take it before a fetch and hand it to setCartSnapshotIfCurrent() with the reply (#634). */
+export const getCartVersion = (): number => version;
+
+/** Stores a fetched cart only if nothing wrote the snapshot since `since` was read: the snapshot only moves forward (#634). */
+export function setCartSnapshotIfCurrent(cart: CartData | null, since: number): boolean {
+  if (since !== version) return false;
+  setCartSnapshot(cart);
+  return true;
 }
 
 export function subscribeCart(listener: () => void): () => void {

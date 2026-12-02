@@ -254,6 +254,7 @@ const (
 	AuditActionRevokeAdmin     AuditAction = "REVOKE_ADMIN"
 	AuditActionDismissReport   AuditAction = "DISMISS_REPORT"
 	AuditActionActionReport    AuditAction = "ACTION_REPORT"
+	AuditActionAdminEdit       AuditAction = "ADMIN_EDIT"
 )
 
 var AllAuditAction = []AuditAction{
@@ -270,11 +271,12 @@ var AllAuditAction = []AuditAction{
 	AuditActionRevokeAdmin,
 	AuditActionDismissReport,
 	AuditActionActionReport,
+	AuditActionAdminEdit,
 }
 
 func (e AuditAction) IsValid() bool {
 	switch e {
-	case AuditActionSuspendUser, AuditActionUnsuspendUser, AuditActionSuspendShop, AuditActionUnsuspendShop, AuditActionUnpublishCoffee, AuditActionRestoreCoffee, AuditActionDeleteComment, AuditActionDeleteAccount, AuditActionChangePassword, AuditActionGrantAdmin, AuditActionRevokeAdmin, AuditActionDismissReport, AuditActionActionReport:
+	case AuditActionSuspendUser, AuditActionUnsuspendUser, AuditActionSuspendShop, AuditActionUnsuspendShop, AuditActionUnpublishCoffee, AuditActionRestoreCoffee, AuditActionDeleteComment, AuditActionDeleteAccount, AuditActionChangePassword, AuditActionGrantAdmin, AuditActionRevokeAdmin, AuditActionDismissReport, AuditActionActionReport, AuditActionAdminEdit:
 		return true
 	}
 	return false

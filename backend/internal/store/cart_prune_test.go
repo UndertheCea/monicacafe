@@ -3,9 +3,11 @@ package store_test
 import (
 	"context"
 	"fmt"
+	"os"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/underthecea/monicacafe/backend/internal/store"
 )
 
@@ -130,5 +132,79 @@ func TestPruneStaleCartLinesRefusesTinyMaxAge(t *testing.T) {
 				t.Fatalf("PruneStaleCartLines(%v) = %d, %v; want 0 and an error", tc.maxAge, n, err)
 			}
 		})
+	}
+}
+
+// TestPruneSkipsLineUpdatedMeanwhile (#628): a stale line that a buyer
+// refreshes while the prune waits on its row lock survives. The DELETE's
+// subquery picks the line from its snapshot; only a condition on the outer
+// statement is re-checked against the committed update.
+func TestPruneSkipsLineUpdatedMeanwhile(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+	v, cleanup := committedVariant(t, s, 50)
+	defer cleanup()
+	db := s.RawDB()
+	u, err := s.CreateUser(ctx, fmt.Sprintf("prune-race-%d@example.test", time.Now().UnixNano()), "x", "p")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _, _ = db.Exec(ctx, `DELETE FROM users WHERE id = $1`, u.ID) }()
+	if err := s.SetCartLine(ctx, u.ID, v.ID, 1, 450); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx, `UPDATE cart_items SET updated_at = now() - interval '100 days' WHERE user_id = $1`,
+		u.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	conn, err := pgx.Connect(ctx, os.Getenv("TEST_DATABASE_URL"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close(ctx)
+	tx, err := conn.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	// The buyer's write, holding the row lock until it commits.
+	if _, err := tx.Exec(ctx, `UPDATE cart_items SET quantity = 2, updated_at = now() WHERE user_id = $1`, u.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	done := make(chan error, 1)
+	go func() {
+		_, err := s.PruneStaleCartLines(ctx, store.CartLineMaxAge, 1000)
+		done <- err
+	}()
+	// Wait until the prune is blocked on the buyer's row lock.
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		var waiting bool
+		if err := db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_stat_activity
+			WHERE wait_event_type = 'Lock' AND query LIKE '%DELETE FROM cart_items%')`).Scan(&waiting); err != nil {
+			t.Fatal(err)
+		}
+		if waiting {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("prune never waited on the row lock")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	lines, err := s.CartLines(ctx, u.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(lines) != 1 || lines[0].Quantity != 2 {
+		t.Fatalf("lines after prune = %+v, want the refreshed line with quantity 2", lines)
 	}
 }

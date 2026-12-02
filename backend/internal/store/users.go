@@ -113,6 +113,16 @@ func (s *Store) DeleteUser(ctx context.Context, userID string) error {
 		if err := tx.Audit(ctx, AuditEntry{ActorID: &userID, Action: AuditDeleteAccount, TargetType: AuditUser, TargetID: userID}); err != nil {
 			return err
 		}
+		// Their reported comments go with them, so the reports are settled
+		// rather than left open on nothing in /admin (#630). An account
+		// deletion can't be held up by a report: anyone could file one.
+		if _, err := tx.db.Exec(ctx, `
+			UPDATE reports SET status = $2, handled_by = $1, handled_at = now()
+			WHERE status = 'OPEN' AND target_type = $3
+			  AND target_id IN (SELECT id FROM comments WHERE user_id = $1)`,
+			userID, ReportActioned, AuditComment); err != nil {
+			return mapErr(err)
+		}
 		if _, err := tx.db.Exec(ctx, `DELETE FROM comments WHERE user_id = $1`, userID); err != nil {
 			return mapErr(err)
 		}

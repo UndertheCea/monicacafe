@@ -15,6 +15,42 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 92 — 2026-12-02 — audit: cart prune race, reported comments, admin edits audited (ten slices)
+PR: #638
+
+No session PR was open (only dependabot's #252), and no question has a new owner answer. Nothing was pickable (#219, #223, #226
+blocked on #199 / #200 / #201). Four audits (cart + holds backend, cart / admin / map frontend, moderation + reports + export,
+home / shops / account / i18n frontend); map, i18n parity, export and admin authorisation came back clean. Real gaps became slices;
+the five frontend ones were built by a Sonnet sub-agent in a worktree and reviewed here.
+
+### Shipped (one line per slice: area — what — key files)
+- #628 backend — the 90-day cart prune deleted a line a buyer refreshed while the DELETE waited on its row lock (only the outer
+  WHERE is re-checked); the age test is now on the outer statement; concurrent integration test (`store/cart.go`).
+- #629 backend — `ReserveLines` sent the raw id (`urn:uuid:…` → Postgres 22P02 → NOT_FOUND); `holdOrder` returns canonical ids.
+- #630 backend + frontend — the author can't delete a comment with an open report (CONFLICT, field `reports`; row says why);
+  account deletion settles those reports instead of leaving them on nothing (`DeleteOwnComment`, `DeleteUser`, `CommentForm`).
+- #631 backend — `suspendUser`'s shop cascade now closes the shop's open reports like `suspendShop` (#610).
+- #632 cross-cutting — admin writes to someone else's shop through seller mutations record `ADMIN_EDIT` (reason = mutation name) in
+  the write's transaction (`shopWrite`, `LockShopForWrite` returns the owner); new `AuditAction` value + /admin labels.
+- #633 frontend — Add to cart says "sold out" (not "already in your cart") when an add finds no stock; the message takes focus.
+- #634 frontend — `cartStore` has a write version; the mount-time cart fetches in AddToCart / CartLink can't overwrite a newer add.
+- #635 frontend — /cart keeps focus after "Accept new price" and after a refused write drops the line; the status line is always
+  mounted and says the cart is empty after the last removal (`cartUi.ts`).
+- #636 frontend — a moderation action refused because the row changed (NOT_FOUND / state BAD_USER_INPUT) reloads the /admin lists.
+- #637 frontend — sign-up with site data blocked: reading `sessionStorage` threw after the account was created; `sessionStore()`.
+
+### Verification (what ran and passed; what was NOT tested and why)
+- Backend gofmt / build / vet / `go test ./...` with the integration tests against a local **PostgreSQL 16** test database; the
+  #628 test failed before the fix. Frontend `tsc`, lint, `npm test` (514 pass), `next build`; `docker compose config`;
+  `check_brief.sh`.
+- Not run: smoke, Playwright (no Docker daemon); CI's `stack` job runs them. The focus / live-region changes are covered by
+  helper and source tests, not a screen reader.
+
+### Decisions / deferred (anything the next session or the owner should know)
+- Reported comments follow the coffee rule (#282): kept for the admin. Account deletion is never blocked by a report (anyone can
+  file one), so it settles them. Seen, not changed: /account hash links don't scroll after auth loads; /shops canonical drops
+  `sort`; CartView's own mount fetch still writes unconditionally (it renders from its own load). No new questions.
+
 ## Session 91 — 2026-12-02 — audit: auth clock skew, S3 upload origin in the CSP, IPv6 limits in nginx (seven slices)
 PR: #627
 

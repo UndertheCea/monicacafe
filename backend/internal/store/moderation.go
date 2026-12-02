@@ -23,6 +23,9 @@ const (
 	AuditChangePassword  = "CHANGE_PASSWORD"
 	AuditGrantAdmin      = "GRANT_ADMIN"
 	AuditRevokeAdmin     = "REVOKE_ADMIN"
+	// An admin changed someone else's shop, coffee or options through a
+	// seller mutation (#632); the reason names the mutation.
+	AuditAdminEdit = "ADMIN_EDIT"
 )
 
 // Audit target types, as the audit_log CHECK constraint allows them.
@@ -135,6 +138,11 @@ func (s *Store) SetUserSuspended(ctx context.Context, actorID, userID string, su
 			default:
 				if err := tx.Audit(ctx, AuditEntry{ActorID: &actorID, Action: AuditSuspendShop, TargetType: AuditShop,
 					TargetID: shopID, Reason: truncateRunes("owner suspended: "+reason, 500)}); err != nil {
+					return err
+				}
+				// Like suspendShop, the suspension settles the shop's
+				// reports (#610, #631).
+				if _, err := tx.ActionReportsOn(ctx, actorID, AuditShop, shopID); err != nil {
 					return err
 				}
 			}

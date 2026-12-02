@@ -11,6 +11,7 @@ import {
   showsCartHint,
   lineQuantityChoices,
   bagsLeft,
+  noneLeftKey,
   cartBadgeText,
   cartErrorKey,
   cartLoginHref,
@@ -254,4 +255,9 @@ test("cartLinkLabel never says 0 bags before the count is known", async () => {
     assert.equal(t("en", l.key, l.vars), c.en);
     assert.equal(t("zh-TW", l.key, l.vars), c.zh);
   }
+});
+
+test("noneLeftKey says sold out unless the cart holds the option (#633)", () => {
+  assert.equal(noneLeftKey(0), "cart.error.soldOut");
+  assert.equal(noneLeftKey(2), "cart.allInCart");
 });

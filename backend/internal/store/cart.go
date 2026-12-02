@@ -197,9 +197,14 @@ func (s *Store) PruneStaleCartLines(ctx context.Context, maxAge time.Duration, b
 	interval := fmt.Sprintf("%d seconds", int64(maxAge.Seconds()))
 	var total int64
 	for {
+		// The age test is repeated on the outer statement (#628): the
+		// subquery picks ids from its snapshot, and when a buyer's write to
+		// one of them commits while this waits on the row lock, Postgres
+		// re-checks only the outer WHERE against the new row.
 		tag, err := s.db.Exec(ctx, `
 			DELETE FROM cart_items WHERE id IN (
-				SELECT id FROM cart_items WHERE updated_at < now() - $1::interval LIMIT $2)`,
+				SELECT id FROM cart_items WHERE updated_at < now() - $1::interval LIMIT $2)
+			  AND updated_at < now() - $1::interval`,
 			interval, batch)
 		if err != nil {
 			return total, mapErr(err)

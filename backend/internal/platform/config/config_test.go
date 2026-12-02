@@ -134,6 +134,29 @@ func TestValidate(t *testing.T) {
 		{"MEDIA_PUBLIC_URL localhost", func(c *Config) { c.MediaPublicURL = "https://localhost/media" }, "MEDIA_PUBLIC_URL"},
 		{"MEDIA_PUBLIC_URL path only", func(c *Config) { c.MediaPublicURL = "/media" }, "MEDIA_PUBLIC_URL"},
 		{"S3_INTERNAL_ENDPOINT stays private", func(c *Config) { c.S3InternalEndpoint = "http://seaweedfs:8333" }, ""},
+		// A password compose pastes unescaped into the URL (#614).
+		{"DATABASE_URL password with a slash", func(c *Config) {
+			c.DatabaseURL = "postgres://monica:Zq8v/Lr2nXw5@postgres:5432/monicacafe"
+		}, "POSTGRES_PASSWORD"},
+		{"DATABASE_URL password with a slash after digits", func(c *Config) {
+			c.DatabaseURL = "postgres://monica:5432/Lr2nXw5@postgres:5432/monicacafe"
+		}, "POSTGRES_PASSWORD"},
+		{"DATABASE_URL password with ? and #", func(c *Config) {
+			c.DatabaseURL = "postgresql://monica:Zq8v?Lr#2n@postgres:5432/monicacafe"
+		}, "POSTGRES_PASSWORD"},
+		{"DATABASE_URL password with a bad % escape", func(c *Config) {
+			c.DatabaseURL = "postgres://monica:Zq8v%zzLr2n@postgres:5432/monicacafe"
+		}, "POSTGRES_PASSWORD"},
+		{"DATABASE_URL base64 + and = are fine", func(c *Config) {
+			c.DatabaseURL = "postgres://monica:Zq8v+Lr2n=@postgres:5432/monicacafe"
+		}, ""},
+		{"DATABASE_URL percent-encoded slash", func(c *Config) {
+			c.DatabaseURL = "postgres://monica:Zq8v%2FLr2n@postgres:5432/monicacafe"
+		}, ""},
+		{"DATABASE_URL without a user", func(c *Config) { c.DatabaseURL = "postgres://db.internal:5432/monicacafe" }, ""},
+		{"development refuses a broken DATABASE_URL too", func(c *Config) {
+			*c = Config{AppEnv: "development", DatabaseURL: "postgres://monica:ab/cd@localhost:5432/monicacafe"}
+		}, "POSTGRES_PASSWORD"},
 		{"development ignores all of these", func(c *Config) {
 			*c = Config{AppEnv: "development", CORSOrigin: "http://localhost", SiteURL: "http://localhost", SeedDemoData: "true",
 				BackupAllowPlaintext: "true", S3AccessKey: "monica_s3", S3Bucket: "media", TrustedProxies: DefaultTrustedProxies}

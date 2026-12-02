@@ -524,6 +524,26 @@ func dsnPassword(dsn string) string {
 	return pw
 }
 
+// checkDatabaseURL refuses a URL-form DATABASE_URL whose password broke it
+// (#614). Compose pastes POSTGRES_PASSWORD into postgres://user:PASSWORD@host
+// unescaped, so a base64 password with '/', '?', '#' or '%' moves the '@' into
+// the path (or fails to parse) and every service fails on first start with a
+// confusing host / port error. The DSN is never echoed: it holds the password.
+// Keyword-form DSNs ("host=… password=…") are left to pgx.
+func checkDatabaseURL(dsn string) error {
+	dsn = strings.TrimSpace(dsn)
+	lower := strings.ToLower(dsn)
+	if !strings.HasPrefix(lower, "postgres://") && !strings.HasPrefix(lower, "postgresql://") {
+		return nil
+	}
+	u, err := url.Parse(dsn)
+	if err == nil && (u.User != nil || !strings.Contains(dsn, "@")) {
+		return nil
+	}
+	return errors.New("config: DATABASE_URL is not a valid postgres:// URL; if POSTGRES_PASSWORD contains / ? # % or spaces, " +
+		"generate one with only letters and digits (openssl rand -hex 32), or percent-encode it in DATABASE_URL")
+}
+
 // DatabaseTarget is "host/database" from DATABASE_URL, for logs: the DSN
 // itself carries the password and must never be logged.
 func (c Config) DatabaseTarget() string {
@@ -578,6 +598,9 @@ func (c Config) Validate() error {
 		return fmt.Errorf("config: APP_ENV must be one of %s, got %q", strings.Join(AppEnvs, " / "), c.AppEnv)
 	}
 	if err := c.checkS3Bucket(); err != nil {
+		return err
+	}
+	if err := checkDatabaseURL(c.DatabaseURL); err != nil {
 		return err
 	}
 	if _, _, err := c.MediaCleanup(); err != nil {

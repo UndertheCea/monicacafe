@@ -28,17 +28,19 @@ var ErrDuplicateLine = errors.New("store: an option appears twice in one order")
 // opposite cart order can't deadlock (#310). Ids are compared in canonical
 // form, so "ABC…", "abc…" and "{abc…}" are one option (#421). Bad lines are
 // refused up front; an id that isn't a UUID can't name an option, so it is
-// ErrInsufficientStock like a missing one.
-func holdOrder(lines []StockLine) ([]int, error) {
+// ErrInsufficientStock like a missing one. It also returns each line's
+// canonical id: Go accepts forms Postgres doesn't ("urn:uuid:…"), so the SQL
+// gets the canonical one (#629).
+func holdOrder(lines []StockLine) ([]int, []string, error) {
 	idx := make([]int, len(lines))
 	keys := make([]string, len(lines))
 	for i := range lines {
 		if lines[i].Quantity <= 0 || lines[i].Quantity > MaxHoldQuantity {
-			return nil, fmt.Errorf("store: hold %d units", lines[i].Quantity)
+			return nil, nil, fmt.Errorf("store: hold %d units", lines[i].Quantity)
 		}
 		id, err := uuid.Parse(lines[i].VariantID)
 		if err != nil {
-			return nil, ErrInsufficientStock
+			return nil, nil, ErrInsufficientStock
 		}
 		keys[i] = id.String()
 		idx[i] = i
@@ -46,10 +48,10 @@ func holdOrder(lines []StockLine) ([]int, error) {
 	sort.Slice(idx, func(a, b int) bool { return keys[idx[a]] < keys[idx[b]] })
 	for k := 1; k < len(idx); k++ {
 		if keys[idx[k]] == keys[idx[k-1]] {
-			return nil, ErrDuplicateLine
+			return nil, nil, ErrDuplicateLine
 		}
 	}
-	return idx, nil
+	return idx, keys, nil
 }
 
 // ReserveLines takes the stock for a whole order and records one hold per
@@ -58,7 +60,7 @@ func holdOrder(lines []StockLine) ([]int, error) {
 // ErrInsufficientStock and nothing is taken: inside a transaction the caller
 // must roll back (it is all-or-nothing anyway when called outside one).
 func (s *Store) ReserveLines(ctx context.Context, lines []StockLine) ([]string, error) {
-	order, err := holdOrder(lines)
+	order, keys, err := holdOrder(lines)
 	if err != nil {
 		return nil, err
 	}
@@ -66,11 +68,11 @@ func (s *Store) ReserveLines(ctx context.Context, lines []StockLine) ([]string, 
 	err = s.InTx(ctx, func(tx *Store) error {
 		for _, i := range order {
 			l := lines[i]
-			if err := tx.ReserveStock(ctx, l.VariantID, l.Quantity); err != nil {
+			if err := tx.ReserveStock(ctx, keys[i], l.Quantity); err != nil {
 				return err
 			}
 			if err := tx.db.QueryRow(ctx, `INSERT INTO stock_holds (variant_id, quantity)
-				VALUES ($1, $2) RETURNING id`, l.VariantID, l.Quantity).Scan(&ids[i]); err != nil {
+				VALUES ($1, $2) RETURNING id`, keys[i], l.Quantity).Scan(&ids[i]); err != nil {
 				return mapErr(err)
 			}
 		}

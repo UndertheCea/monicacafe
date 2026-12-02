@@ -4,6 +4,8 @@ import (
 	"errors"
 	"reflect"
 	"testing"
+
+	"github.com/google/uuid"
 )
 
 func TestHoldOrder(t *testing.T) {
@@ -13,6 +15,7 @@ func TestHoldOrder(t *testing.T) {
 		"c":   "0c000000-0000-4000-8000-000000000000",
 		"A":   "0A000000-0000-4000-8000-000000000000",
 		"{b}": "{0b000000-0000-4000-8000-000000000000}",
+		"urn": "urn:uuid:0C000000-0000-4000-8000-000000000000",
 		"bad": "not-a-uuid",
 	}
 	l := func(id string, q int) StockLine { return StockLine{VariantID: ids[id], Quantity: q} }
@@ -30,6 +33,8 @@ func TestHoldOrder(t *testing.T) {
 		{"duplicate in another case", []StockLine{l("a", 1), l("A", 1)}, nil, ErrDuplicateLine},
 		{"duplicate braced", []StockLine{l("{b}", 1), l("b", 1)}, nil, ErrDuplicateLine},
 		{"mixed case sorts by value", []StockLine{l("b", 1), l("A", 1)}, []int{1, 0}, nil},
+		{"urn form sorts by value", []StockLine{l("urn", 1), l("a", 1)}, []int{1, 0}, nil},
+		{"duplicate urn form", []StockLine{l("c", 1), l("urn", 1)}, nil, ErrDuplicateLine},
 		{"not a uuid", []StockLine{l("a", 1), l("bad", 1)}, nil, ErrInsufficientStock},
 		{"zero bags", []StockLine{l("a", 0)}, nil, errAnyHold},
 		{"negative bags", []StockLine{l("a", 1), l("b", -1)}, nil, errAnyHold},
@@ -38,7 +43,7 @@ func TestHoldOrder(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := holdOrder(tc.lines)
+			got, keys, err := holdOrder(tc.lines)
 			switch {
 			case tc.wantErr == errAnyHold:
 				if err == nil {
@@ -51,6 +56,12 @@ func TestHoldOrder(t *testing.T) {
 			default:
 				if err != nil || !reflect.DeepEqual(got, tc.want) {
 					t.Fatalf("got %v, %v; want %v", got, err, tc.want)
+				}
+				// Every key is the canonical form Postgres accepts (#629).
+				for i, k := range keys {
+					if id, perr := uuid.Parse(k); perr != nil || id.String() != k {
+						t.Fatalf("key %d = %q, want a canonical UUID", i, k)
+					}
 				}
 			}
 		})

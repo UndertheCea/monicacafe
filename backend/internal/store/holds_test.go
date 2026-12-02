@@ -3,6 +3,7 @@ package store_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"testing"
 
@@ -69,6 +70,23 @@ func TestReserveLinesAndRelease(t *testing.T) {
 		if ga, gb := stockOf(t, s, a.ID), stockOf(t, s, b.ID); ga != st.wantA || gb != st.wantB {
 			t.Fatalf("%s: a=%d b=%d; want %d / %d", st.name, ga, gb, st.wantA, st.wantB)
 		}
+	}
+
+	// An id in a form Go parses but Postgres doesn't ("urn:uuid:", upper
+	// case) still takes stock, and the hold records the canonical id (#629).
+	holds, err = s.ReserveLines(ctx, []store.StockLine{{VariantID: "urn:uuid:" + strings.ToUpper(b.ID), Quantity: 1}})
+	if err != nil {
+		t.Fatalf("urn form: %v", err)
+	}
+	var heldID string
+	if err := s.RawDB().QueryRow(ctx, `SELECT variant_id::text FROM stock_holds WHERE id = $1`, holds[0]).Scan(&heldID); err != nil {
+		t.Fatal(err)
+	}
+	if heldID != b.ID || stockOf(t, s, b.ID) != 1 {
+		t.Fatalf("urn form: hold on %s, b=%d; want %s / 1", heldID, stockOf(t, s, b.ID), b.ID)
+	}
+	if _, err := s.ReleaseHold(ctx, holds[0]); err != nil {
+		t.Fatal(err)
 	}
 
 	// Concurrent duplicate releases of one hold return the bags once.

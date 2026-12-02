@@ -25,6 +25,9 @@ then, work through this list before anything listens on a public address.
      printed in `.env.example` (or containing `dev-` / `change`). Empty S3 / Meilisearch keys mean "not used".
    - `CORS_ORIGIN`: set, every origin `https://` and not localhost.
    - `SITE_URL`: set, `https://`, not localhost. (An `http://` value leaves the refresh cookie without `Secure`.)
+   - With uploads on (`S3_ACCESS_KEY` set): `S3_ENDPOINT` set to the public `https://` origin browsers upload to (e.g.
+     `https://monicafe.tw` when nginx serves the bucket), and `MEDIA_PUBLIC_URL`, if set, `https://` too. The dev default
+     `http://localhost` would sign every upload for localhost and save image links that never work.
    - `TRUSTED_PROXIES`: set explicitly. Empty, the API's built-in default (every private range) and `0.0.0.0/0` are
      refused. The compose default (loopback plus `COMPOSE_SUBNET`, i.e. nginx and the Next server) is right for the
      compose stack; do not add the TLS proxy there, nginx has already resolved the client address (step 2).

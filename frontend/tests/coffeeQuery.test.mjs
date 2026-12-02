@@ -73,6 +73,17 @@ test("parseSearchParam trims, collapses and caps the search", () => {
   assert.equal(parseSearchParam("a".repeat(99) + " bcd"), "a".repeat(99));
 });
 
+test("parseSearchParam caps after NFKC, like the API (#621)", () => {
+  const expanded = parseSearchParam("㍻" + "a".repeat(99));
+  assert.ok([...expanded].length <= SEARCH_MAX_CHARS);
+  assert.ok(expanded.startsWith("平成"));
+  assert.ok([...parseSearchParam("ﷺ".repeat(10))].length <= SEARCH_MAX_CHARS);
+  assert.ok([...parseSearchParam("㎏".repeat(80))].length <= SEARCH_MAX_CHARS);
+  assert.equal(parseSearchParam("ｃｏｆｆｅｅ"), "coffee");
+  // Control characters still separate words after normalising.
+  assert.equal(parseSearchParam("ｇｕｊｉ\u0000ｌｏｔ"), "guji lot");
+});
+
 test("searchHref builds the header search target", () => {
   assert.equal(searchHref(undefined), "/coffees");
   assert.equal(searchHref("   "), "/coffees");

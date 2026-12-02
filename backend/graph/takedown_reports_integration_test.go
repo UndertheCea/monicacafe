@@ -94,3 +94,44 @@ func TestDirectTakedownsCloseReports(t *testing.T) {
 		t.Fatalf("after reinstating: open = %d, actioned = %d", open, actioned)
 	}
 }
+
+// TestSuspendUserClosesShopReports (#631): suspending a seller suspends their
+// shop too, and that settles the shop's open reports like suspendShop does.
+// Requires TEST_DATABASE_URL.
+func TestSuspendUserClosesShopReports(t *testing.T) {
+	url, pool := newTestServer(t)
+	ctx := context.Background()
+	run := fmt.Sprintf("%d", time.Now().UnixNano())
+	adminEmail := "suadmin+" + run + "@example.com"
+	admin, adminAuth := register(t, url, adminEmail)
+	seller, sellerAuth := register(t, url, "suseller+"+run+"@example.com")
+	reporter, _ := register(t, url, "sureporter+"+run+"@example.com")
+	if _, err := pool.Exec(ctx, `UPDATE users SET role = 'ADMIN' WHERE id = $1`, adminAuth.User.ID); err != nil {
+		t.Fatal(err)
+	}
+	var relogin struct{ Login authPayload }
+	admin.mustDo(`mutation($in: LoginInput!) { login(input: $in) { accessToken } }`,
+		map[string]any{"in": map[string]any{"email": adminEmail, "password": "correct-horse-battery"}}, &relogin)
+	admin.token = relogin.Login.AccessToken
+
+	var shop struct{ CreateShop struct{ ID string } }
+	seller.mustDo(`mutation($in: CreateShopInput!) { createShop(input: $in) { id } }`,
+		map[string]any{"in": map[string]any{"slug": "su-" + run, "name": "停權測試 " + run, "description": "", "city": "台南市"}}, &shop)
+	shopID := shop.CreateShop.ID
+	publishTestCoffee(t, pool, shopID)
+	reporter.mustDo(`mutation($tt: ReportTargetType!, $id: ID!) { report(targetType: $tt, targetId: $id, reason: SPAM) }`,
+		map[string]any{"tt": "SHOP", "id": shopID}, nil)
+
+	admin.mustDo(`mutation($id: ID!) { suspendUser(id: $id, reason: "spam") { id } }`,
+		map[string]any{"id": sellerAuth.User.ID}, nil)
+	var open, actioned int
+	if err := pool.QueryRow(ctx, `
+		SELECT count(*) FILTER (WHERE status = 'OPEN'),
+		       count(*) FILTER (WHERE status = 'ACTIONED' AND handled_by = $2)
+		FROM reports WHERE target_id = $1`, shopID, adminAuth.User.ID).Scan(&open, &actioned); err != nil {
+		t.Fatal(err)
+	}
+	if open != 0 || actioned != 1 {
+		t.Fatalf("shop reports after suspending the owner: open = %d, actioned = %d; want 0, 1", open, actioned)
+	}
+}

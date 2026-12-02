@@ -137,6 +137,11 @@ func (s *Store) SetUserSuspended(ctx context.Context, actorID, userID string, su
 					TargetID: shopID, Reason: truncateRunes("owner suspended: "+reason, 500)}); err != nil {
 					return err
 				}
+				// Like suspendShop, the suspension settles the shop's
+				// reports (#610, #631).
+				if _, err := tx.ActionReportsOn(ctx, actorID, AuditShop, shopID); err != nil {
+					return err
+				}
 			}
 		}
 		return tx.Audit(ctx, AuditEntry{ActorID: &actorID, Action: action, TargetType: AuditUser, TargetID: userID, Reason: reason})

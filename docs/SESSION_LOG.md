@@ -15,6 +15,42 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 90 — 2026-12-02 — audit: stale option stock, mid-save typing, production S3 / DB URLs (seven slices)
+PR: #PRNUM
+
+No session PR was open (only dependabot's #252: TypeScript 7 still waits on typescript-eslint), and no question has a new owner
+answer. Nothing was pickable (#219, #223, #226 blocked on #199 / #200 / #201). Five audits (public shop / coffee reads, frontend
+i18n + rule 10, ops / compose / config, seller write mutations, seller dashboard); public reads and seller-write authorisation
+came back clean. Real gaps became slices.
+
+### Shipped (one line per slice: area — what — key files)
+- #612 cross-cutting — tailwind-merge 3.7.3 (frontend), Playwright 1.65.2 (e2e).
+- #613 frontend — zh-TW password hint / error said 英數 (letters and digits only); the API takes any characters. Dead `brew.OMNI`
+  key removed; test in `password.test.mjs`.
+- #614 cross-cutting — `Validate` refuses a postgres:// DATABASE_URL a password broke ('/', '?', '#', bad '%'), naming
+  POSTGRES_PASSWORD without echoing it; `.env.example` + DEPLOY.md: generate it with `openssl rand -hex 32` (`config.go`).
+- #615 backend — production with uploads on refuses an http / localhost `S3_ENDPOINT` or `MEDIA_PUBLIC_URL` (the dev default
+  signed uploads for localhost and saved dead image links); `S3_INTERNAL_ENDPOINT` stays free (`checkMediaOrigins`).
+- #616 frontend — option rows kept mount-time stock after a reload, so an untouched row went dirty and a save sent the old
+  stock with the new `expectedStock`, restoring sold bags; boxes now follow the stored value unless edited (`followStored`);
+  an 11th option says "at most 10" and reloads (`VariantManager.tsx`, `variantSave.ts`).
+- #617 frontend — coffee details save replaced the draft with the server copy, losing typing done in flight
+  (`mergeSavedDraft`, `draftMerge.ts`).
+- #618 frontend — Publish used native `disabled` and never refocused the row; now `pending` + `focusRowToggle`, ConfirmButton
+  `rowToggle` (`Dashboard.tsx`, `ConfirmButton.tsx`).
+
+### Verification (what ran and passed; what was NOT tested and why)
+- Backend gofmt / build / vet / `go test ./...` with the integration tests against a local **PostgreSQL 16** test database
+  (`scripts/test_db.sh`). Frontend `tsc`, lint, `npm test` (499 pass), `next build`; `check_brief.sh`.
+- Not run: `docker compose config`, smoke, Playwright (no Docker here); CI's `stack` job runs them. The dashboard fixes are
+  covered by pure-helper / source tests, not a browser run. #618's source test landed in #617's commit (fails at that commit
+  alone, passes at the head).
+
+### Decisions / deferred (anything the next session or the owner should know)
+- Seen, not changed: `duplicateCoffee` copies a pre-#176 coffee missing required details, or pre-#358 NT$0 options, and
+  `publishCoffee` checks only for an option. Only rows stored before those rules can hit it and there is no production database
+  yet (#199), so no slice; revisit if legacy data is ever imported. No new questions.
+
 ## Session 89 — 2026-12-01 — audit: ECPay callback ports, reports closed by direct takedowns (two slices)
 PR: #611
 

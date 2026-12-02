@@ -18,6 +18,9 @@ export function proxy(request: NextRequest) {
     // and images are same-origin under /media/ and 'self' covers them.
     siteUrl: process.env.SITE_URL,
     mediaUrl: process.env.MEDIA_URL || (dev ? "http://localhost/media" : ""),
+    // The API's S3_ENDPOINT, which presigned uploads are signed for (#625):
+    // needed when the bucket is on another origin (an S3 provider's host).
+    uploadUrl: process.env.UPLOAD_URL || "",
   });
 
   const headers = new Headers(request.headers);

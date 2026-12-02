@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { bagCountKey, cartLineName, cartProblem, groupByShop, lineQuantityChoices, orphanProblem, shouldReloadCart, type CartData, type CartLine, type CartProblem } from "@/lib/cart";
-import { chosenQuantity, focusTargetAfterRemove, quantityChanged } from "@/lib/cartUi";
+import { cartStatus, chosenQuantity, focusAfterReload, focusTargetAfterRemove, quantityChanged } from "@/lib/cartUi";
 import { ACCEPT_CART_PRICE, CART, REMOVE_FROM_CART, UPDATE_CART_ITEM } from "@/lib/cartQueries";
 import { setCartSnapshot } from "@/lib/cartStore";
 import { rateLimitMessage } from "@/lib/errors";
@@ -90,23 +90,27 @@ export function CartView({ locale }: { locale: Locale }) {
 
   const cart = load.cart;
   const orphan = orphanProblem(problem, cart.items);
-  if (cart.items.length === 0) {
-    return (
-      <div className="space-y-4">
-        {orphan && (
-          <p role="alert" className="text-sm text-danger">
-            {t(locale, orphan.key, orphan.vars)}
-          </p>
-        )}
-        <p className="text-muted">{t(locale, "cart.empty")}</p>
-        <Button href="/coffees" variant="secondary">
-          {t(locale, "cart.browse")}
-        </Button>
-      </div>
-    );
-  }
-
-  async function write(line: string, run: () => Promise<CartData>) {
+  const empty = (
+    <div className="space-y-4">
+      {orphan && (
+        <p role="alert" className="text-sm text-danger">
+          {t(locale, orphan.key, orphan.vars)}
+        </p>
+      )}
+      <p className="text-muted">{t(locale, "cart.empty")}</p>
+      <Button href="/coffees" variant="secondary">
+        {t(locale, "cart.browse")}
+      </Button>
+    </div>
+  );
+  // Always mounted, empty cart included, so the text is announced when it appears (#423, #635); visually hidden: the page already shows it.
+  const liveText = cartStatus(cart.items.length, savedTotal);
+  const statusLine = (
+    <p role="status" className="sr-only">
+      {liveText && t(locale, liveText.key, liveText.key === "cart.saved" ? { total: formatTWD(liveText.total) } : undefined)}
+    </p>
+  );
+  async function write(line: string, run: () => Promise<CartData>, focusLineOnSuccess = false) {
     if (busy !== null) return; // aria-disabled controls stay focusable, so guard here (#374)
     setBusy(line);
     setProblem(null);
@@ -116,6 +120,7 @@ export function CartView({ locale }: { locale: Locale }) {
       setLoad({ state: "ready", cart: next });
       setCartSnapshot(next);
       setSavedTotal(next.subtotalTwd);
+      if (focusLineOnSuccess) focusAfter.current = { kind: "line", id: line }; // the pressed button is gone (#635)
     } catch (err) {
       const e = toApiError(err);
       setProblem({ line, p: e.code === "RATE_LIMITED" ? rateLimitMessage(e.retryAfter) : cartProblem(e.code, e.field, e.available, "set") });
@@ -123,6 +128,8 @@ export function CartView({ locale }: { locale: Locale }) {
         // The line changed or went away on the server: show what it holds now, keeping the message.
         try {
           const fresh = (await request(CART, {})).cart;
+          // A line that went away took the focused control with it (#635).
+          focusAfter.current = focusAfterReload(cart.items.map((x) => x.id), line, fresh.items.map((x) => x.id));
           setLoad({ state: "ready", cart: fresh });
           setCartSnapshot(fresh);
         } catch {
@@ -140,7 +147,7 @@ export function CartView({ locale }: { locale: Locale }) {
       return next;
     });
   const acceptPrice = (l: CartLine) =>
-    write(l.id, async () => (await request(ACCEPT_CART_PRICE, { id: l.id, expectedPriceTwd: l.priceTwd })).acceptCartPrice);
+    write(l.id, async () => (await request(ACCEPT_CART_PRICE, { id: l.id, expectedPriceTwd: l.priceTwd })).acceptCartPrice, true);
   const remove = (l: CartLine) => {
     if (busy !== null) return;
     const shown = groupByShop(cart.items).flatMap((g) => g.lines.map((x) => x.id));
@@ -151,7 +158,17 @@ export function CartView({ locale }: { locale: Locale }) {
     });
   };
 
+  if (cart.items.length === 0) {
+    return (
+      <>
+        {empty}
+        {statusLine}
+      </>
+    );
+  }
+
   return (
+    <>
     <div className="space-y-6">
       {orphan && (
         <p role="alert" className="text-sm text-danger">
@@ -278,11 +295,9 @@ export function CartView({ locale }: { locale: Locale }) {
         </span>
         <span className="text-lg font-bold text-ink">NT${formatTWD(cart.subtotalTwd)}</span>
       </div>
-      {/* Always mounted so the text is announced when it appears (#423); visually hidden: the total above already shows it. */}
-      <p role="status" className="sr-only">
-        {savedTotal !== null && t(locale, "cart.saved", { total: formatTWD(savedTotal) })}
-      </p>
       <p className="rounded-box bg-paper px-4 py-3 text-sm text-muted">{t(locale, "cart.checkoutSoon")}</p>
     </div>
+    {statusLine}
+    </>
   );
 }

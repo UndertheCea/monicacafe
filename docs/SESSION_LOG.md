@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 92 — 2026-12-02 — audit: cart prune race, reported comments, admin edits audited (ten slices)
-PR: #TBD
+PR: #638
 
 No session PR was open (only dependabot's #252), and no question has a new owner answer. Nothing was pickable (#219, #223, #226
 blocked on #199 / #200 / #201). Four audits (cart + holds backend, cart / admin / map frontend, moderation + reports + export,

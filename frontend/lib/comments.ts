@@ -3,11 +3,13 @@
 /**
  * What a failed comment delete means: NOT_FOUND is "already deleted" (another
  * tab or an admin got there first), so the row should go; RATE_LIMITED shows
- * the wait; anything else is a plain failure.
+ * the wait; CONFLICT means a report on it is open, so it stays until an admin
+ * has looked (#630); anything else is a plain failure.
  */
-export function deleteOutcome(code: string): "gone" | "rateLimited" | "failed" {
+export function deleteOutcome(code: string): "gone" | "rateLimited" | "reported" | "failed" {
   if (code === "NOT_FOUND") return "gone";
   if (code === "RATE_LIMITED") return "rateLimited";
+  if (code === "CONFLICT") return "reported";
   return "failed";
 }
 

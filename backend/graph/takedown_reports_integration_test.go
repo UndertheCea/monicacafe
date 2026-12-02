@@ -135,3 +135,58 @@ func TestSuspendUserClosesShopReports(t *testing.T) {
 		t.Fatalf("shop reports after suspending the owner: open = %d, actioned = %d; want 0, 1", open, actioned)
 	}
 }
+
+// TestReportedCommentStays (#630): the author can't delete a comment while a
+// report on it is open (CONFLICT, field "reports"); an unreported one goes as
+// before. Deleting the account still works and settles the open report, so
+// /admin isn't left with a report on nothing. Requires TEST_DATABASE_URL.
+func TestReportedCommentStays(t *testing.T) {
+	url, pool := newTestServer(t)
+	ctx := context.Background()
+	run := fmt.Sprintf("%d", time.Now().UnixNano())
+	seller, _ := register(t, url, "rcseller+"+run+"@example.com")
+	author, _ := register(t, url, "rcauthor+"+run+"@example.com")
+	reporter, _ := register(t, url, "rcreporter+"+run+"@example.com")
+
+	var shop struct{ CreateShop struct{ ID string } }
+	seller.mustDo(`mutation($in: CreateShopInput!) { createShop(input: $in) { id } }`,
+		map[string]any{"in": map[string]any{"slug": "rc-" + run, "name": "檢舉留言 " + run, "description": "", "city": "台南市"}}, &shop)
+	publishTestCoffee(t, pool, shop.CreateShop.ID)
+	var coffeeID string
+	if err := pool.QueryRow(ctx, `SELECT id FROM coffees WHERE shop_id = $1`, shop.CreateShop.ID).Scan(&coffeeID); err != nil {
+		t.Fatal(err)
+	}
+	comment := func(body string) string {
+		var cm struct{ AddComment struct{ ID string } }
+		author.mustDo(`mutation($in: AddCommentInput!) { addComment(input: $in) { id } }`,
+			map[string]any{"in": map[string]any{"coffeeId": coffeeID, "body": body}}, &cm)
+		return cm.AddComment.ID
+	}
+	reported, plain := comment("很難喝"), comment("還不錯")
+	reporter.mustDo(`mutation($tt: ReportTargetType!, $id: ID!) { report(targetType: $tt, targetId: $id, reason: SPAM) }`,
+		map[string]any{"tt": "COMMENT", "id": reported}, nil)
+
+	const del = `mutation($id: ID!) { deleteComment(id: $id) }`
+	r := author.do(del, map[string]any{"id": reported}, nil)
+	if len(r.Errors) == 0 || r.Errors[0].Extensions["code"] != "CONFLICT" || r.Errors[0].Extensions["field"] != "reports" {
+		t.Fatalf("deleting a reported comment: errors = %+v, want CONFLICT on reports", r.Errors)
+	}
+	author.mustDo(del, map[string]any{"id": plain}, nil)
+	var left int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM comments WHERE id = ANY($1::uuid[])`,
+		[]string{reported, plain}).Scan(&left); err != nil {
+		t.Fatal(err)
+	}
+	if left != 1 {
+		t.Fatalf("comments left = %d, want only the reported one", left)
+	}
+
+	author.mustDo(`mutation($p: String!) { deleteAccount(password: $p) }`, map[string]any{"p": "correct-horse-battery"}, nil)
+	var status string
+	if err := pool.QueryRow(ctx, `SELECT status FROM reports WHERE target_id = $1`, reported).Scan(&status); err != nil {
+		t.Fatal(err)
+	}
+	if status != "ACTIONED" {
+		t.Fatalf("report after the author deleted their account: %s, want ACTIONED", status)
+	}
+}

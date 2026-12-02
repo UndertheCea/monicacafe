@@ -1,6 +1,9 @@
 package store
 
-import "context"
+import (
+	"context"
+	"errors"
+)
 
 // commentCols lists a comment's columns for the table or alias t, plus
 // from_shop: whether the author owns the shop the coffee belongs to. It is
@@ -82,6 +85,35 @@ func (s *Store) DeleteComment(ctx context.Context, id string) error {
 		return ErrNotFound
 	}
 	return nil
+}
+
+// ErrCommentReported: the author tried to delete a comment that has an open
+// report; it stays until an admin has looked at it (#630).
+var ErrCommentReported = errors.New("store: the comment has an open report")
+
+// DeleteOwnComment removes a comment for its author unless a report on it is
+// open (#630), so whoever wrote reported text can't erase it before an admin
+// sees it (deleteCoffee has the same rule, #282). The check and the delete
+// are one statement. ErrNotFound if the comment doesn't exist.
+func (s *Store) DeleteOwnComment(ctx context.Context, id string) error {
+	var deleted, reported bool
+	err := s.db.QueryRow(ctx, `
+		WITH open AS (
+			SELECT EXISTS (SELECT 1 FROM reports
+				WHERE target_type = 'COMMENT' AND target_id = $1 AND status = 'OPEN') AS reported
+		), del AS (
+			DELETE FROM comments WHERE id = $1 AND NOT (SELECT reported FROM open) RETURNING id
+		)
+		SELECT EXISTS (SELECT 1 FROM del), (SELECT reported FROM open)`, id).Scan(&deleted, &reported)
+	switch {
+	case err != nil:
+		return mapErr(err)
+	case deleted:
+		return nil
+	case reported:
+		return ErrCommentReported
+	}
+	return ErrNotFound
 }
 
 // CommentsByCoffee lists a page of a coffee's comments, newest first (ties

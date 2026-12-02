@@ -2262,7 +2262,8 @@ type Mutation {
   updateComment(id: ID!, body: String!): Comment!
   # The author, or an admin. An admin deleting someone else's comment is
   # recorded in the audit log and needs a reason (1–500 characters, #421);
-  # authors deleting their own comment send none.
+  # authors deleting their own comment send none, and get CONFLICT (field
+  # "reports") while a report on it is open (#630).
   deleteComment(id: ID!, reason: String): Boolean!
 
   # Saved coffees (signed in). Only published coffees can be saved (a draft is

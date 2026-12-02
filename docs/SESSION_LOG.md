@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 90 — 2026-12-02 — audit: stale option stock, mid-save typing, production S3 / DB URLs (seven slices)
-PR: #PRNUM
+PR: #619
 
 No session PR was open (only dependabot's #252: TypeScript 7 still waits on typescript-eslint), and no question has a new owner
 answer. Nothing was pickable (#219, #223, #226 blocked on #199 / #200 / #201). Five audits (public shop / coffee reads, frontend

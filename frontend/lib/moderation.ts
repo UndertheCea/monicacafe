@@ -90,6 +90,15 @@ export function adminErrorKey(
   return "admin.error.generic";
 }
 
+/**
+ * Whether a refused moderation action means the row is out of date (#636): another admin acted
+ * first (NOT_FOUND, or a BAD_USER_INPUT about the row's state rather than the `reason` field), so the
+ * lists should reload. A refused reason, rate limit or permission error leaves the rows as they are.
+ */
+export function isStaleRefusal(code: string, field?: string): boolean {
+  return code === "NOT_FOUND" || (code === "BAD_USER_INPUT" && field !== "reason");
+}
+
 /** Message for a failed admin action, with the wait when the admin acted too often (#533). */
 export function adminError(
   code: string,

@@ -2369,6 +2369,9 @@ enum AuditAction {
   # A report was closed (#225): dismissed, or acted on.
   DISMISS_REPORT
   ACTION_REPORT
+  # An admin changed someone else's shop, coffee or options through a seller
+  # mutation; the reason names the mutation (#632).
+  ADMIN_EDIT
 }
 
 enum AuditTargetType {

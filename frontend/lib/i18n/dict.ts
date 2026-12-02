@@ -694,6 +694,7 @@ const zhTW = {
   "admin.audit.CHANGE_PASSWORD": "變更密碼",
   "admin.audit.GRANT_ADMIN": "授予管理員",
   "admin.audit.REVOKE_ADMIN": "撤銷管理員",
+  "admin.audit.ADMIN_EDIT": "管理員修改店家內容",
   "admin.audit.DISMISS_REPORT": "駁回檢舉",
   "admin.audit.ACTION_REPORT": "處理檢舉",
 } as const;
@@ -1389,6 +1390,7 @@ const en: Messages = {
   "admin.audit.CHANGE_PASSWORD": "Changed password",
   "admin.audit.GRANT_ADMIN": "Granted admin",
   "admin.audit.REVOKE_ADMIN": "Revoked admin",
+  "admin.audit.ADMIN_EDIT": "Admin edited a shop",
   "admin.audit.DISMISS_REPORT": "Dismissed report",
   "admin.audit.ACTION_REPORT": "Acted on report",
 };

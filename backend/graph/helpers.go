@@ -14,6 +14,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/99designs/gqlgen/graphql"
 	"github.com/google/uuid"
 	"github.com/vikstrous/dataloadgen"
 	"golang.org/x/text/unicode/norm"
@@ -72,10 +73,12 @@ func (r *Resolver) ownedShop(ctx context.Context, c *auth.Claims, shopID string)
 // shopWrite runs fn in a transaction that first locks the shop and checks
 // its suspension again (#487). ownedShop's check is a read before the write:
 // an admin's suspension committing in between would otherwise let the write
-// land on a shop that is already read-only. Admins may still act.
+// land on a shop that is already read-only. Admins may still act; when they
+// act on a shop that isn't theirs, the write is recorded in the audit log in
+// the same transaction (#632).
 func (r *Resolver) shopWrite(ctx context.Context, c *auth.Claims, shopID string, fn func(tx *store.Store) error) error {
 	return r.Store.InTx(ctx, func(tx *store.Store) error {
-		suspended, err := tx.LockShopForWrite(ctx, shopID)
+		suspended, ownerID, err := tx.LockShopForWrite(ctx, shopID)
 		if errors.Is(err, store.ErrNotFound) {
 			return errNotFound("shop")
 		}
@@ -85,8 +88,24 @@ func (r *Resolver) shopWrite(ctx context.Context, c *auth.Claims, shopID string,
 		if suspended && !isAdmin(c) {
 			return errShopSuspended()
 		}
-		return fn(tx)
+		if err := fn(tx); err != nil {
+			return err
+		}
+		if ownerID == c.UserID {
+			return nil
+		}
+		return tx.Audit(ctx, store.AuditEntry{ActorID: &c.UserID, Action: store.AuditAdminEdit,
+			TargetType: store.AuditShop, TargetID: shopID, Reason: mutationName(ctx)})
 	})
+}
+
+// mutationName is the GraphQL field being resolved ("updateCoffee"), for
+// audit entries; empty outside a resolver.
+func mutationName(ctx context.Context) string {
+	if fc := graphql.GetFieldContext(ctx); fc != nil && fc.Field.Field != nil {
+		return fc.Field.Name
+	}
+	return ""
 }
 
 // ownedCoffee loads a coffee and checks the viewer manages its shop.

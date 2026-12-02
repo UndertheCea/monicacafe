@@ -23,6 +23,9 @@ const (
 	AuditChangePassword  = "CHANGE_PASSWORD"
 	AuditGrantAdmin      = "GRANT_ADMIN"
 	AuditRevokeAdmin     = "REVOKE_ADMIN"
+	// An admin changed someone else's shop, coffee or options through a
+	// seller mutation (#632); the reason names the mutation.
+	AuditAdminEdit = "ADMIN_EDIT"
 )
 
 // Audit target types, as the audit_log CHECK constraint allows them.

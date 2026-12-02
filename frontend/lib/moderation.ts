@@ -203,6 +203,7 @@ export const AUDIT_ACTIONS = [
   "REVOKE_ADMIN",
   "DISMISS_REPORT",
   "ACTION_REPORT",
+  "ADMIN_EDIT",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

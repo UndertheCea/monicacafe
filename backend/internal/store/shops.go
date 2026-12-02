@@ -70,9 +70,10 @@ func (s *Store) UpdateShop(ctx context.Context, id string, p UpdateShopParams) (
 // FOR NO KEY UPDATE conflicts with itself, so two writes on one shop queue up
 // and a later FOR UPDATE in the same transaction can't deadlock; it doesn't
 // block buyers' follow inserts (key share).
-func (s *Store) LockShopForWrite(ctx context.Context, id string) (suspended bool, err error) {
-	err = s.db.QueryRow(ctx, `SELECT suspended_at IS NOT NULL FROM shops WHERE id = $1 FOR NO KEY UPDATE`, id).Scan(&suspended)
-	return suspended, mapErr(err)
+func (s *Store) LockShopForWrite(ctx context.Context, id string) (suspended bool, ownerID string, err error) {
+	err = s.db.QueryRow(ctx, `SELECT suspended_at IS NOT NULL, owner_id FROM shops WHERE id = $1 FOR NO KEY UPDATE`,
+		id).Scan(&suspended, &ownerID)
+	return suspended, ownerID, mapErr(err)
 }
 
 // ShopByID fetches a shop by primary key.

@@ -172,6 +172,20 @@ start on the old data directory, and CI (which starts from an empty volume) woul
    `scripts/restore.sh` (step 3) and start the rest.
 4. Delete the old volume only after a few days of normal running.
 
+## Changing the media URL (e.g. putting a CDN in front)
+
+Every saved image URL is the media base (`MEDIA_PUBLIC_URL`, or `S3_ENDPOINT/S3_BUCKET` when that is empty) plus the
+object key. After changing the base, the old URLs would fall outside the CSP's `img-src`, and sellers couldn't save their
+galleries (the API accepts only URLs under the current base). Point the saved URLs at the new base in the same deploy:
+
+```bash
+docker compose exec -T postgres sh -c 'psql -X -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+  -v old=https://monicafe.tw/media -v new=https://cdn.monicafe.tw/media -f -' < scripts/rewrite_media_urls.sql
+```
+
+Only the prefix changes (keys, the bucket and the orphan sweep are untouched); it runs in one transaction, prints how many
+shops and coffees changed, and a second run changes nothing. The frontend's catalogue cache catches up within 60 s.
+
 ## Stripping metadata from existing images (one-off, before launch)
 
 Since #285 the browser removes EXIF / XMP / GPS before every upload (`frontend/lib/dashboard/stripMetadata.ts`).

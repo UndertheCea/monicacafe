@@ -15,7 +15,7 @@ import {
 import { canManageCoffee } from "@/lib/dashboard/preview";
 import { LIMITS, parseWhole, variantProblems, type VariantDraft } from "@/lib/dashboard/validate";
 import { afterReload, mergeCoffeeFields, replaceVariant, withoutVariant, type EditorLoad } from "@/lib/dashboard/editorState";
-import { rowPrice, variantRowDirty, variantSaveErrorKey, variantUpdateInput } from "@/lib/dashboard/variantSave";
+import { addVariantErrorKey, followStored, rowPrice, variantRowDirty, variantSaveErrorKey, variantUpdateInput } from "@/lib/dashboard/variantSave";
 import { toApiError } from "@/lib/graphql";
 import { dashWriteError } from "@/lib/dashboard/writeError";
 import { t, type Locale, type MessageKey } from "@/lib/i18n/dict";
@@ -218,6 +218,15 @@ function VariantRow({
   const [stock, setStock] = useState(String(v.stock));
   // The stored switch, not isAvailable (false whenever stock is 0, #318).
   const [onSale, setOnSale] = useState(v.onSale);
+  // The stored values this row's boxes were last synced with. When a reload
+  // brings new ones, untouched boxes follow them and edited ones stay (#616).
+  const [synced, setSynced] = useState({ priceTwd: v.priceTwd, stock: v.stock, onSale: v.onSale });
+  if (synced.priceTwd !== v.priceTwd || synced.stock !== v.stock || synced.onSale !== v.onSale) {
+    setSynced({ priceTwd: v.priceTwd, stock: v.stock, onSale: v.onSale });
+    setPrice(followStored(price, synced.priceTwd, v.priceTwd));
+    setStock(followStored(stock, synced.stock, v.stock));
+    if (onSale === synced.onSale) setOnSale(v.onSale);
+  }
   const [busy, setBusy] = useState(false);
   const fe = useFormErrors<"price" | "stock">(`variant-${v.id}`, ROW_ORDER);
   const [saved, setSaved] = useState(false);
@@ -410,9 +419,14 @@ function AddVariantForm({
       setRow({ grind: row.grind, weightG: "", priceTwd: "", stock: "0" });
       onAdded();
     } catch (err) {
-      const { code, retryAfter } = toApiError(err);
+      const { code, field, retryAfter } = toApiError(err);
       if (code === "CONFLICT") fe.failField("weight", { key: "cf.error.duplicate" });
-      else fe.fail({ fields: {}, form: dashWriteError(code, retryAfter) ?? { key: variantSaveErrorKey(code) } });
+      else {
+        const key = addVariantErrorKey(code, field);
+        fe.fail({ fields: {}, form: dashWriteError(code, retryAfter) ?? (key === "cf.error.tooManyVariants" ? { key, vars: { max: LIMITS.variants } } : { key }) });
+        // Another tab filled the coffee up: reload so the list (and the cap notice) shows it.
+        if (key === "cf.error.tooManyVariants") onAdded();
+      }
     } finally {
       setBusy(false);
     }

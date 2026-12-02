@@ -72,3 +72,33 @@ test("variantRowDirty: a typed 1,200 for a stored 1200 is unchanged (#464)", () 
   assert.equal(variantRowDirty(stored, { priceTwd: null, stock: 3, onSale: true, priceText: "1,200", stockText: "3" }), false);
   assert.equal(variantRowDirty(stored, { priceTwd: 1300, stock: 3, onSale: true, priceText: "1,300", stockText: "3" }), true);
 });
+
+// #616: a row's boxes follow a reload's new stored value unless the seller edited them.
+test("followStored follows the stored value only for untouched boxes", async () => {
+  const { followStored } = await import("../lib/dashboard/variantSave.ts");
+  const cases = [
+    // [text, prev stored, next stored, want]
+    ["5", 5, 3, "3"], // an order took 2: the untouched box shows 3
+    ["５", 5, 3, "3"], // full-width digits still read as the stored value
+    [" 5 ", 5, 3, "3"],
+    ["8", 5, 3, "8"], // the seller typed 8: kept
+    ["", 5, 3, ""], // cleared on purpose: kept
+    ["5", 5, 5, "5"], // nothing changed
+    ["7", 5, 5, "7"],
+    ["0", 0, 450, "450"], // price box on an NT$0 legacy row
+  ];
+  for (const [text, prev, next, want] of cases) {
+    assert.equal(followStored(text, prev, next), want, JSON.stringify([text, prev, next]));
+  }
+  // An untouched row after an order took stock no longer saves anything, so it
+  // can't send the old stock against the new expectedStock.
+  const { variantUpdateInput } = await import("../lib/dashboard/variantSave.ts");
+  assert.equal(variantUpdateInput({ priceTwd: 450, stock: 3 }, { priceTwd: 450, stock: Number(followStored("5", 5, 3)) }), null);
+});
+
+test("addVariantErrorKey names the option cap", async () => {
+  const { addVariantErrorKey } = await import("../lib/dashboard/variantSave.ts");
+  assert.equal(addVariantErrorKey("BAD_USER_INPUT", "variants"), "cf.error.tooManyVariants");
+  assert.equal(addVariantErrorKey("BAD_USER_INPUT", "priceTwd"), "cf.error.generic");
+  assert.equal(addVariantErrorKey("STOCK_CHANGED", undefined), "cf.error.stockChanged");
+});

@@ -325,12 +325,18 @@ export function Dashboard({ locale }: { locale: Locale }) {
                         cancelLabel={t(locale, "confirm.cancel")}
                         variant="secondary"
                         busy={pending.has(c.id)}
+                        rowToggle
                         onConfirm={() => void toggle(c.id, false).then(() => focusRowToggle(c.id))}
                       >
                         {t(locale, "dash.unpublish")}
                       </ConfirmButton>
                     ) : (
-                      <Button data-row-toggle disabled={pending.has(c.id)} onClick={() => void toggle(c.id, true)} size="sm">
+                      <Button
+                        data-row-toggle
+                        pending={pending.has(c.id)}
+                        onClick={() => void toggle(c.id, true).then(() => focusRowToggle(c.id))}
+                        size="sm"
+                      >
                         {t(locale, "dash.publish")}
                       </Button>
                     )}

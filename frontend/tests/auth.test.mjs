@@ -243,6 +243,37 @@ test("nextSessionKey remounts only when a different user replaces a signed-in on
   assert.deepEqual(nextSessionKey(out, "B"), { userId: "B", key: 1 });
 });
 
+test("localExpiry: the refresh timer follows the token's lifetime, not the server's clock (#622)", async () => {
+  const { localExpiry, refreshDelayMs } = await import("../lib/auth/token.ts");
+  const server = 1_000_000_000_000;
+  const fresh = { expiresAt: server + 15 * 60_000, expiresInMs: 15 * 60_000 };
+  // A browser 20 minutes fast used to see every fresh token as expired and refresh every 5 s.
+  const fast = server + 20 * 60_000;
+  assert.equal(refreshDelayMs(fresh.expiresAt, fast), 5_000, "the old behaviour");
+  assert.equal(refreshDelayMs(localExpiry(fresh, fast), fast), 14 * 60_000);
+  // A slow browser no longer waits on a far-future absolute time either.
+  const slow = server - 60 * 60_000;
+  assert.equal(localExpiry(fresh, slow), slow + 15 * 60_000);
+  const cases = [
+    { name: "no lifetime (older BFF)", p: { expiresAt: 42 }, want: 42 },
+    { name: "not a number", p: { expiresAt: 42, expiresInMs: "900000" }, want: 42 },
+    { name: "NaN", p: { expiresAt: 42, expiresInMs: NaN }, want: 42 },
+    { name: "already expired", p: { expiresAt: 42, expiresInMs: -5 }, want: 1000 },
+    { name: "capped at 15 minutes", p: { expiresAt: 42, expiresInMs: 10 * 3600_000 }, want: 1000 + 15 * 60_000 },
+    { name: "normal", p: { expiresAt: 42, expiresInMs: 840_000 }, want: 841_000 },
+  ];
+  for (const c of cases) assert.equal(localExpiry(c.p, 1000), c.want, c.name);
+});
+
+test("the BFF sends the lifetime and AuthProvider reads every session through localExpiry (#622)", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const route = await readFile(new URL("../app/api/auth/[action]/route.ts", import.meta.url), "utf8");
+  assert.match(route, /expiresInMs: Math\.max\(expiresAt - now, 0\)/);
+  const provider = await readFile(new URL("../components/auth/AuthProvider.tsx", import.meta.url), "utf8");
+  assert.equal((provider.match(/as SessionPayload\b/g) ?? []).length, 1, "only readSession parses a session reply");
+  assert.equal((provider.match(/readSession\(res\)/g) ?? []).length, 3, "refresh, login / register, password");
+});
+
 test("a refresh without the refresh cookie clears the session hint too (#623)", async () => {
   const { readFile } = await import("node:fs/promises");
   const src = await readFile(new URL("../app/api/auth/[action]/route.ts", import.meta.url), "utf8");

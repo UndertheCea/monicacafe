@@ -76,9 +76,12 @@ function clearLegacyCookie(res: NextResponse, currentName: string) {
 }
 
 function ok(p: { accessToken: string; refreshToken: string; user: SessionPayload["user"] }) {
+  const now = Date.now();
+  const expiresAt = jwtExpiryMs(p.accessToken) ?? now + 15 * 60_000;
   const body: SessionPayload = {
     accessToken: p.accessToken,
-    expiresAt: jwtExpiryMs(p.accessToken) ?? Date.now() + 15 * 60_000,
+    expiresAt,
+    expiresInMs: Math.max(expiresAt - now, 0),
     user: p.user,
   };
   const res = NextResponse.json(body, { headers: { "Cache-Control": "no-store" } });

@@ -5,7 +5,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { cartBadgeText, cartLinkLabel } from "@/lib/cart";
 import { CART } from "@/lib/cartQueries";
-import { getCartSnapshot, getServerCartSnapshot, setCartSnapshot, subscribeCart } from "@/lib/cartStore";
+import { getCartSnapshot, getCartVersion, getServerCartSnapshot, setCartSnapshot, setCartSnapshotIfCurrent, subscribeCart } from "@/lib/cartStore";
 import { t, type Locale } from "@/lib/i18n/dict";
 import { ICON_BUTTON } from "@/lib/ui";
 
@@ -27,8 +27,9 @@ export function CartLink({ locale }: { locale: Locale }) {
     }
     if (getCartSnapshot()) return;
     let live = true;
+    const since = getCartVersion(); // an add that lands first must not be overwritten by this older reply (#634)
     request(CART, {}).then(
-      (r) => live && setCartSnapshot(r.cart),
+      (r) => live && setCartSnapshotIfCurrent(r.cart, since),
       () => {}, // The link still works without a count.
     );
     return () => {

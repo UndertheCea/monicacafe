@@ -7,7 +7,7 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { bagsLeft, canAddToCart, cartLoginHref, cartProblem, inCartFor, noneLeftKey, parseCartChoice, type CartProblem } from "@/lib/cart";
 import { addToCartMode } from "@/lib/cartUi";
 import { ADD_TO_CART, CART } from "@/lib/cartQueries";
-import { getCartSnapshot, getServerCartSnapshot, setCartSnapshot, subscribeCart } from "@/lib/cartStore";
+import { getCartSnapshot, getCartVersion, getServerCartSnapshot, setCartSnapshot, setCartSnapshotIfCurrent, subscribeCart } from "@/lib/cartStore";
 import { rateLimitMessage } from "@/lib/errors";
 import { toApiError } from "@/lib/graphql";
 import { t, type Locale, type MessageKey } from "@/lib/i18n/dict";
@@ -72,8 +72,9 @@ export function AddToCart({ variants, locale }: { variants: BuyableVariant[]; lo
   useEffect(() => {
     if (!authenticated || getCartSnapshot()) return;
     let live = true;
+    const since = getCartVersion(); // an add that lands first must not be overwritten by this older reply (#634)
     request(CART, {}).then(
-      (r) => live && setCartSnapshot(r.cart),
+      (r) => live && setCartSnapshotIfCurrent(r.cart, since),
       () => {}, // The server still checks every add.
     );
     return () => {

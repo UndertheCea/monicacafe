@@ -56,5 +56,5 @@ test("focusAfterReload moves focus only when the reload dropped the line (#635)"
 test("cartStatus says saved, or empty once the last line is gone (#635)", () => {
   assert.equal(cartStatus(2, null), null);
   assert.deepEqual(cartStatus(2, 500), { key: "cart.saved", total: 500 });
-  assert.deepEqual(cartStatus(0, 0), { key: "cart.empty" });
+  assert.deepEqual(cartStatus(0, 0), { key: "cart.nowEmpty" });
 });

@@ -65,7 +65,7 @@ export function focusAfterReload(
 export function cartStatus(
   itemCount: number,
   savedTotal: number | null,
-): { key: "cart.empty" } | { key: "cart.saved"; total: number } | null {
+): { key: "cart.nowEmpty" } | { key: "cart.saved"; total: number } | null {
   if (savedTotal === null) return null;
-  return itemCount === 0 ? { key: "cart.empty" } : { key: "cart.saved", total: savedTotal };
+  return itemCount === 0 ? { key: "cart.nowEmpty" } : { key: "cart.saved", total: savedTotal };
 }

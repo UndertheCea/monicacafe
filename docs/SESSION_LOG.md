@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 91 — 2026-12-02 — audit: auth clock skew, S3 upload origin in the CSP, IPv6 limits in nginx (seven slices)
-PR: #TBD
+PR: #627
 
 No session PR was open (only dependabot's #252: TypeScript 7 still waits on typescript-eslint), and no question has a new owner
 answer. Nothing was pickable (#219, #223, #226 blocked on #199 / #200 / #201). Six audits (auth + BFF, comments / saves / account,

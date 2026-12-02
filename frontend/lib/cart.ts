@@ -167,6 +167,14 @@ export function bagsLeft(stock: number, inCart: number, known?: number): number 
   return known === undefined ? left : Math.min(left, Math.max(0, known));
 }
 
+/**
+ * What to say when no more bags of an option can be added (#633): "you already
+ * have them all" only when the cart holds some; otherwise the option sold out.
+ */
+export function noneLeftKey(inCart: number): MessageKey {
+  return inCart > 0 ? "cart.allInCart" : "cart.error.soldOut";
+}
+
 /** The singular or plural message key for the bags in a cart (1 is singular), for "cart.itemCount" and "nav.cartCount". */
 export function bagCountKey(base: "cart.itemCount" | "nav.cartCount", n: number): MessageKey {
   const one = n === 1;

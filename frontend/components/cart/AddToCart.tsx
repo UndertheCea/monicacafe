@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
-import { bagsLeft, canAddToCart, cartLoginHref, cartProblem, inCartFor, parseCartChoice, type CartProblem } from "@/lib/cart";
+import { bagsLeft, canAddToCart, cartLoginHref, cartProblem, inCartFor, noneLeftKey, parseCartChoice, type CartProblem } from "@/lib/cart";
 import { addToCartMode } from "@/lib/cartUi";
 import { ADD_TO_CART, CART } from "@/lib/cartQueries";
 import { getCartSnapshot, getServerCartSnapshot, setCartSnapshot, subscribeCart } from "@/lib/cartStore";
@@ -44,6 +44,9 @@ export function AddToCart({ variants, locale }: { variants: BuyableVariant[]; lo
   // Bags left per option as the server last reported them (BAD_USER_INPUT `available`).
   const [known, setKnown] = useState<Record<string, number>>({});
   const cart = useSyncExternalStore(subscribeCart, getCartSnapshot, getServerCartSnapshot);
+  // The "none left" message takes focus when an add made the Add button disappear (#633).
+  const noneRef = useRef<HTMLParagraphElement>(null);
+  const refocus = useRef(false);
   const authenticated = status === "authenticated";
   const ids = buyable.map((v) => v.id).join(",");
 
@@ -59,6 +62,11 @@ export function AddToCart({ variants, locale }: { variants: BuyableVariant[]; lo
     url.searchParams.delete("qty");
     window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
   }, [ids]);
+
+  useEffect(() => {
+    if (refocus.current) noneRef.current?.focus();
+    refocus.current = false;
+  });
 
   // Know what the cart already holds, so the picker is right before the first add.
   useEffect(() => {
@@ -106,6 +114,7 @@ export function AddToCart({ variants, locale }: { variants: BuyableVariant[]; lo
         ...(e2.code === "RATE_LIMITED" ? rateLimitMessage(e2.retryAfter) : cartProblem(e2.code, e2.field, e2.available, "add")),
       });
     } finally {
+      refocus.current = true;
       setBusy(false);
     }
   }
@@ -130,7 +139,9 @@ export function AddToCart({ variants, locale }: { variants: BuyableVariant[]; lo
         </Select>
       </label>
       {left === 0 ? (
-        <p className="w-full text-sm text-ink">{t(locale, "cart.allInCart")}</p>
+        <p ref={noneRef} tabIndex={-1} className="w-full text-sm text-ink">
+          {t(locale, noneLeftKey(cart ? inCartFor(cart.items, chosen.id) : 0))}
+        </p>
       ) : (
       <>
       <label className="block w-24 text-xs font-medium text-muted">

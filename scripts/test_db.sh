@@ -18,6 +18,13 @@ case "$name" in
   *[!a-z0-9_]*|"") echo "test_db: TEST_DB must be lowercase letters, digits and _" >&2; exit 1 ;;
 esac
 
+# The test URL swaps the database name in ADMIN_URL's path; without one the
+# swap would land on the user / host part instead (#650).
+case "${admin#*://}" in
+  */[!?]*) ;;
+  *) echo "test_db: ADMIN_URL must name a database (…/postgres or …/monicacafe)" >&2; exit 1 ;;
+esac
+
 psql -X -q -v ON_ERROR_STOP=1 "$admin" -c "DROP DATABASE IF EXISTS $name WITH (FORCE)" -c "CREATE DATABASE $name" >&2
 url=$(printf '%s' "$admin" | sed -E "s#/[^/?]*(\?|\$)#/$name\1#")
 DATABASE_URL=$url "$(dirname "$0")/migrate.sh" >&2

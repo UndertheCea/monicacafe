@@ -284,3 +284,10 @@ test("SuspendRow sends the action its prompt was opened for, not the reloaded ro
   assert.match(src, /onClick=\{\(\) => \(setSuspend\(!suspended\), onAct\(\)\)\}/);
   assert.match(src, /return onConfirm\(reason, suspend\);/);
 });
+
+test("ReasonPrompt announces its errors: focus stays on Confirm, so describedby alone is silent (#653)", () => {
+  const prompt = readFileSync(new URL("../components/admin/ReasonPrompt.tsx", import.meta.url), "utf8");
+  assert.match(prompt, /\n\s*alertError\b/);
+  const field = readFileSync(new URL("../components/ui/Field.tsx", import.meta.url), "utf8");
+  assert.match(field, /role=\{alertError \? "alert" : undefined\}/);
+});

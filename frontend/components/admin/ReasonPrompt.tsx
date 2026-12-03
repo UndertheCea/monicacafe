@@ -53,6 +53,7 @@ export function ReasonPrompt({
         id={id}
         label={t(locale, required ? "admin.reasonLabel" : "admin.noteLabel")}
         error={error ? t(locale, error.key, error.vars) : undefined}
+        alertError // focus stays on Confirm; the error must be read out (#653)
         className="min-w-0 flex-1 basis-60"
       >
         {(p) => (

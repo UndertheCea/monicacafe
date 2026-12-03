@@ -191,7 +191,7 @@ function ProfileEditor({
       const field = problem === "required" && name.trim() ? "city" : PROBLEM_FIELD[problem];
       return fe.failField(field, { key: PROBLEM_KEY[problem] });
     }
-    if (!dirty) return;
+    if (!dirty || busy) return; // aria-disabled, not disabled, keeps focus on the button after saving (#641)
     setBusy(true);
     fe.clear();
     try {
@@ -362,15 +362,14 @@ function ProfileEditor({
         <Button
           type="submit"
           pending={busy}
-          disabled={!dirty}
+          aria-disabled={!dirty}
+          className={dirty ? undefined : "opacity-50"}
         >
           {busy ? t(locale, "cf.saving") : t(locale, "cf.saveDetails")}
         </Button>
-        {saved && (
-          <p role="status" className="text-sm text-ink">
-            {t(locale, "cf.saved")}
-          </p>
-        )}
+        <p role="status" className="text-sm text-ink">
+          {saved ? t(locale, "cf.saved") : ""}
+        </p>
       </div>
     </form>
   );

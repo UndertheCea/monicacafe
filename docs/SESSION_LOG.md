@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 93 — 2026-12-03 — audit: PORT validation, previous account's toggles, dashboard focus and stale errors (five slices)
-PR: #TBD
+PR: #644
 
 No session PR was open (only dependabot's #252: typescript-eslint 8.74 still caps TypeScript below 6.1), and no question has a new
 owner answer. Nothing was pickable (#219, #223, #226 blocked on #199 / #200 / #201). Five Sonnet audits (seller write paths backend,

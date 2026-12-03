@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 94 — 2026-12-03 — audit: media sweep re-check, auth Origin refusal, account sign-out, JPEG stripping (six slices)
-PR: #TBD
+PR: #651
 
 No session PR was open (only dependabot's #252), and no question has a new owner answer. Nothing was pickable (#219, #223, #226
 blocked on #199 / #200 / #201). Four Sonnet audits (catalogue search / listing backend, uploads + worker + sweeps, auth / account

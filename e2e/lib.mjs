@@ -101,12 +101,27 @@ export async function makePng(page) {
 
 /**
  * Waits for the client-rendered dashboard / form views to finish loading. Waiting for "Loading…" to detach passes
- * at once when it hasn't rendered yet, so `label` (a field the finished view has) makes the wait positive (#542).
+ * at once when it hasn't rendered yet, so `ready` makes the wait positive (#542, #655): a field label the finished
+ * view has, or a function returning a locator for something only the finished view shows.
  */
-export async function loaded(page, label) {
+export async function loaded(page, ready) {
   await page.getByText("Loading…").first().waitFor({ state: "detached" });
-  if (label) await page.getByLabel(label).first().waitFor();
+  if (typeof ready === "function") await ready(page).first().waitFor();
+  else if (ready) await page.getByLabel(ready).first().waitFor();
 }
+
+/**
+ * What each client-rendered page shows once it has loaded, for `loaded` (#655). The a11y and layout scans use
+ * these so they never scan a "Loading…" placeholder. The cart's own placeholder says "Loading your cart…", which
+ * the "Loading…" wait doesn't see at all; the scanning accounts are fresh, so their carts are empty.
+ */
+export const READY = {
+  account: "Display name",
+  dashboard: (page) => page.locator("#my-coffees"),
+  shopProfile: "Shop name *",
+  coffeeForm: "Name *",
+  emptyCart: (page) => page.getByText("Your cart is empty"),
+};
 
 /** Opens a shop from the dashboard (the account must have none yet). */
 export async function openShop(page, { name, slug }) {

@@ -3,7 +3,7 @@
 // the cards, the list and the dashboard have to cope with one.
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
-import { addCoffee, BASE_URL, launch, loaded, openShop, publish, register, RUN, step } from "./lib.mjs";
+import { addCoffee, BASE_URL, launch, loaded, openShop, publish, READY, register, RUN, step } from "./lib.mjs";
 
 const VIEWPORT = { width: 390, height: 844 };
 
@@ -29,7 +29,7 @@ before(async () => {
 });
 after(() => browser?.close());
 
-// [label, path (or a function returning it), the page is client-rendered (true, or a label its finished view has, #542)]
+// [label, path (or a function returning it), the page is client-rendered: what its finished view shows (#542, #655)]
 const pages = [
   ["home", "/"],
   ["coffees", "/coffees"],
@@ -39,11 +39,11 @@ const pages = [
   ["map", "/map"],
   ["login", "/login"],
   ["register", "/register"],
-  ["account", "/account", true],
-  ["dashboard", "/dashboard", true],
-  ["shop profile", "/dashboard/shop", true],
-  ["new coffee", "/dashboard/coffees/new", "Name *"],
-  ["cart", "/cart", true],
+  ["account", "/account", READY.account],
+  ["dashboard", "/dashboard", READY.dashboard],
+  ["shop profile", "/dashboard/shop", READY.shopProfile],
+  ["new coffee", "/dashboard/coffees/new", READY.coffeeForm],
+  ["cart", "/cart", READY.emptyCart],
 ];
 
 describe("no horizontal scrolling at 390 px", () => {
@@ -52,7 +52,7 @@ describe("no horizontal scrolling at 390 px", () => {
       await step(page, `layout-${label}`, async () => {
         await page.goto(typeof path === "function" ? path() : path);
         await page.waitForLoadState("networkidle");
-        if (client) await loaded(page, typeof client === "string" ? client : undefined);
+        if (client) await loaded(page, client);
         const m = await page.evaluate(() => ({
           client: document.documentElement.clientWidth,
           scroll: document.documentElement.scrollWidth,

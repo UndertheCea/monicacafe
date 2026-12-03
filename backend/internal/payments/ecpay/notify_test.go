@@ -117,6 +117,12 @@ func TestParseNotificationCases(t *testing.T) {
 		{"bad payment date", func() url.Values {
 			return notifyForm(func(p map[string]string) { p["PaymentDate"] = "2026-12-02T00:31:40" })
 		}, "PaymentDate", false, false, false, 0},
+		{"paid with no payment date", func() url.Values {
+			return notifyForm(func(p map[string]string) { p["PaymentDate"] = "" })
+		}, "PaymentDate", false, false, false, 0},
+		{"simulated paid with no payment date", func() url.Values {
+			return notifyForm(func(p map[string]string) { p["SimulatePaid"] = "1"; p["PaymentDate"] = "" })
+		}, "PaymentDate", false, false, false, 0},
 		{"bad SimulatePaid", func() url.Values {
 			return notifyForm(func(p map[string]string) { p["SimulatePaid"] = "yes" })
 		}, "SimulatePaid", false, false, false, 0},

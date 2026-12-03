@@ -274,3 +274,32 @@ test("isStaleRefusal is true when another admin changed the row first (#636)", (
   ];
   for (const [code, field, want] of cases) assert.equal(isStaleRefusal(code, field), want, `${code} ${field}`);
 });
+
+test("SuspendRow sends the action its prompt was opened for, not the reloaded row's state (#652)", () => {
+  const src = readFileSync(new URL("../components/admin/AdminScreen.tsx", import.meta.url), "utf8");
+  // After a stale refusal the lists reload under the open prompt; reading `u.suspended` / `s.suspended` at Confirm
+  // time would flip a retried suspend into an unsuspend (and the reverse).
+  assert.doesNotMatch(src, /const r = [us]\.suspended\b/);
+  assert.equal(src.match(/onConfirm=\{async \(reason, suspend\) =>/g)?.length, 2, "users and shops take the captured action");
+  assert.match(src, /onClick=\{\(\) => \(setSuspend\(!suspended\), onAct\(\)\)\}/);
+  assert.match(src, /return onConfirm\(reason, suspend\);/);
+});
+
+test("ReasonPrompt announces its errors: focus stays on Confirm, so describedby alone is silent (#653)", () => {
+  const prompt = readFileSync(new URL("../components/admin/ReasonPrompt.tsx", import.meta.url), "utf8");
+  assert.match(prompt, /\n\s*alertError\b/);
+  const field = readFileSync(new URL("../components/ui/Field.tsx", import.meta.url), "utf8");
+  assert.match(field, /role=\{alertError \? "alert" : undefined\}/);
+});
+
+test("admin user / shop search is cut like the public search, so the API never refuses it (#656)", async () => {
+  const { parseSearchParam } = await import("../lib/coffeeQuery.ts");
+  const src = readFileSync(new URL("../components/admin/AdminScreen.tsx", import.meta.url), "utf8");
+  assert.match(src, /onSearch\(parseSearchParam\(q\) \?\? ""\)/);
+  assert.doesNotMatch(src, /maxLength=\{100\}/);
+  // The API refuses > 8 words and > 100 characters after NFKC (graph/helpers.go searchTerms).
+  assert.equal(parseSearchParam("a b c d e f g h i"), "a b c d e f g h");
+  assert.ok([..."㍻".repeat(60).normalize("NFKC")].length > 100);
+  assert.ok([...parseSearchParam("㍻".repeat(60))].length <= 100);
+  assert.equal(parseSearchParam("   ") ?? "", "");
+});

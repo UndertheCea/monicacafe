@@ -14,6 +14,7 @@ export function Field({
   label,
   hint,
   error,
+  alertError = false,
   className,
   children,
 }: {
@@ -21,6 +22,9 @@ export function Field({
   label: ReactNode;
   hint?: ReactNode;
   error?: ReactNode;
+  /** Announce the error as it appears (`role="alert"`): for a form with no error summary whose focus stays on its
+   * submit button, so `aria-describedby` alone would never be read out (#653). */
+  alertError?: boolean;
   className?: string;
   children: (control: ControlProps) => ReactNode;
 }) {
@@ -34,7 +38,7 @@ export function Field({
       </label>
       <div className="mt-1">{children(control)}</div>
       {error && (
-        <p id={ids.error} className="mt-1 text-sm text-danger">
+        <p id={ids.error} role={alertError ? "alert" : undefined} className="mt-1 text-sm text-danger">
           {error}
         </p>
       )}

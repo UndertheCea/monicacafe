@@ -77,6 +77,11 @@ func (m Merchant) ParseNotification(form url.Values) (Notification, error) {
 	if n.PaymentDate, err = parseDate("PaymentDate", p["PaymentDate"]); err != nil {
 		return Notification{}, notificationErr("%v", err)
 	}
+	// A successful payment always carries its time; refusing one without it (as
+	// parseTrade does for QueryTrade) keeps a paid order from a zero paid-at (#654).
+	if n.RtnCode == 1 && n.PaymentDate.IsZero() {
+		return Notification{}, notificationErr("RtnCode 1 with no PaymentDate")
+	}
 	switch p["SimulatePaid"] {
 	case "", "0":
 	case "1":

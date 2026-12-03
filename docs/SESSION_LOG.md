@@ -15,6 +15,37 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 95 — 2026-12-03 — audit: admin prompt action flip, announced prompt errors, ECPay paid date, e2e ready waits, search caps (five slices)
+PR: #657
+
+No session PR was open (only dependabot's #252), and no question has a new owner answer. Nothing was pickable (#219, #223, #226
+blocked on #199 / #200 / #201). Six Sonnet audits (cart backend + frontend, comments / reports / admin / ECPay backend, admin /
+comments / i18n frontend, ops / compose / CI / e2e, i18n dictionary + data export, frontend ↔ backend validation parity); cart,
+moderation backend, compose / nginx / scripts, the dictionary and the export came back clean. Real gaps became slices.
+
+### Shipped (one line per slice: area — what — key files)
+- #652 frontend — the admin user / shop suspend prompt sends the action it was opened for: after a stale refusal reloads the row
+  (another admin acted), a second Confirm no longer sends the opposite action (`SuspendRow`, `AdminScreen.tsx`).
+- #653 frontend — `ReasonPrompt` errors are announced (`Field`'s new opt-in `alertError` → `role="alert"`); focus stays on
+  Confirm, so `aria-describedby` alone was silent. Covers admin actions and the comment takedown.
+- #654 backend — `ParseNotification` refuses `RtnCode=1` with no `PaymentDate` (as `parseTrade` does); `CheckMacValue` breaks
+  ties between keys equal but for case on the raw key (`internal/payments/ecpay`).
+- #655 cross-cutting — the e2e a11y and 390 px layout scans wait for each client page's finished view (`READY` in `e2e/lib.mjs`;
+  `loaded()` takes a label or a locator). The cart's "Loading your cart…" never matched the "Loading…" wait at all.
+- #656 frontend — /admin user / shop search goes through `parseSearchParam` (the API refuses > 8 words or > 100 characters after
+  NFKC); the public search inputs drop native `maxLength` (UTF-16 units: 50 emoji filled the box).
+
+### Verification (what ran and passed; what was NOT tested and why)
+- Backend gofmt / build / vet / `go test -race ./...` with the integration tests against a local **PostgreSQL 16** test database.
+  Frontend `tsc`, lint, `npm test` (528 pass), `next build`; `docker compose config`; `check_brief.sh`; `node --check` on the e2e files.
+- Not run: smoke, Playwright (no Docker daemon); CI's `stack` job runs them, including the new e2e ready waits. No screen-reader
+  check of the announced prompt error; no screenshots (no visual change).
+
+### Decisions / deferred (anything the next session or the owner should know)
+- Seen, not changed: the client email check stays light (login must accept addresses stored before `normaliseNewEmail`; the
+  server's `field=email` message is right); an author can still edit a comment with an open report (delete is refused, #630);
+  the nav drawer test needs no hydration wait (the ☰ is a link until hydrated). No new questions.
+
 ## Session 94 — 2026-12-03 — audit: media sweep re-check, auth Origin refusal, account sign-out, JPEG stripping (six slices)
 PR: #651
 

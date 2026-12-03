@@ -1,7 +1,7 @@
 // Text inputs must not use native maxLength for limits counted in characters (#395): it counts UTF-16 units, so
 // 𠮷 or an emoji uses two and a 30-character name stops at 25, while the API counts characters (runes).
 // Such fields validate by rune count (lib/dashboard/validate.ts, lib/auth/token.ts) or are cut by
-// capChars/capInput (lib/textInput.ts). Allowed: ASCII-only fields (shop slug, harvest year digits) and search boxes.
+// capChars/capInput (lib/textInput.ts). Allowed: ASCII-only fields (shop slug, harvest year digits).
 // Run with `npm test`.
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
@@ -20,8 +20,9 @@ function sources(dir) {
   return out;
 }
 
-// Allowed: ASCII-only literals (slug 48, year 4) and search boxes (cut by code points in lib/coffeeQuery.ts anyway).
-const ALLOWED = [/maxLength=\{48\}/, /maxLength=\{4\}/, /maxLength=\{SEARCH_MAX_CHARS\}/, /maxLength=\{100\}/];
+// Allowed: ASCII-only literals (slug 48, year 4). Search boxes have none: native maxLength stopped 50 emoji / 𠮷 at
+// half the API's 100 characters; parseSearchParam cuts by code points after NFKC instead (#656).
+const ALLOWED = [/maxLength=\{48\}/, /maxLength=\{4\}/];
 
 test("no native maxLength on character-limited fields", () => {
   const offenders = [];

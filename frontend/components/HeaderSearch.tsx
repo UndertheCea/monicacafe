@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { type FormEvent } from "react";
-import { SEARCH_MAX_CHARS, parseSearchParam, searchHref } from "@/lib/coffeeQuery";
+import { parseSearchParam, searchHref } from "@/lib/coffeeQuery";
 import { t, type Locale } from "@/lib/i18n/dict";
 import { Input } from "@/components/ui";
 
@@ -57,7 +57,6 @@ export function HeaderSearchForm({
             type="search"
             name="q"
             defaultValue={defaultValue}
-            maxLength={SEARCH_MAX_CHARS}
             placeholder={t(locale, "nav.searchPlaceholder")}
             className="pr-12"
           />

@@ -22,7 +22,15 @@ func CheckMacValue(params map[string]string, hashKey, hashIV string) string {
 			keys = append(keys, k)
 		}
 	}
-	sort.Slice(keys, func(i, j int) bool { return strings.ToLower(keys[i]) < strings.ToLower(keys[j]) })
+	// ECPay orders keys case-insensitively; keys equal but for case (never sent
+	// by ECPay) fall back to byte order so the value is deterministic (#654).
+	sort.Slice(keys, func(i, j int) bool {
+		a, b := strings.ToLower(keys[i]), strings.ToLower(keys[j])
+		if a != b {
+			return a < b
+		}
+		return keys[i] < keys[j]
+	})
 	var b strings.Builder
 	b.WriteString("HashKey=" + hashKey)
 	for _, k := range keys {

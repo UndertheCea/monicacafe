@@ -5,7 +5,7 @@ import {
   type OriginCountry,
   type ProcessingMethod,
 } from "@/lib/api";
-import { SEARCH_MAX_CHARS, SORT_PARAMS, type SortParam } from "@/lib/coffeeQuery";
+import { SORT_PARAMS, type SortParam } from "@/lib/coffeeQuery";
 import { groupByRegion, optionsWithCoffees, regionKey } from "@/lib/filterOptions";
 import { pick, t, type Locale, type MessageKey } from "@/lib/i18n/dict";
 import { Button, Input, Label, Select } from "@/components/ui";
@@ -51,7 +51,6 @@ export function FilterSidebar({ locale, filter, sort, origins, varieties, method
           name="q"
           defaultValue={filter.search ?? ""}
           placeholder={t(locale, "filter.searchPlaceholder")}
-          maxLength={SEARCH_MAX_CHARS}
           className="mt-1"
         />
       </label>

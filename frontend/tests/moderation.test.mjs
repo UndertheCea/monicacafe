@@ -291,3 +291,15 @@ test("ReasonPrompt announces its errors: focus stays on Confirm, so describedby 
   const field = readFileSync(new URL("../components/ui/Field.tsx", import.meta.url), "utf8");
   assert.match(field, /role=\{alertError \? "alert" : undefined\}/);
 });
+
+test("admin user / shop search is cut like the public search, so the API never refuses it (#656)", async () => {
+  const { parseSearchParam } = await import("../lib/coffeeQuery.ts");
+  const src = readFileSync(new URL("../components/admin/AdminScreen.tsx", import.meta.url), "utf8");
+  assert.match(src, /onSearch\(parseSearchParam\(q\) \?\? ""\)/);
+  assert.doesNotMatch(src, /maxLength=\{100\}/);
+  // The API refuses > 8 words and > 100 characters after NFKC (graph/helpers.go searchTerms).
+  assert.equal(parseSearchParam("a b c d e f g h i"), "a b c d e f g h");
+  assert.ok([..."㍻".repeat(60).normalize("NFKC")].length > 100);
+  assert.ok([...parseSearchParam("㍻".repeat(60))].length <= 100);
+  assert.equal(parseSearchParam("   ") ?? "", "");
+});

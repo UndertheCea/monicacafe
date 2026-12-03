@@ -1,4 +1,3 @@
-import { SEARCH_MAX_CHARS } from "@/lib/coffeeQuery";
 import { t, type Locale, type MessageKey } from "@/lib/i18n/dict";
 import { SHOP_SORT_PARAMS, type ShopSortParam } from "@/lib/shopQuery";
 import { Button, Input, Select } from "@/components/ui";
@@ -41,7 +40,6 @@ export function SearchField({
         name="q"
         defaultValue={q ?? ""}
         placeholder={t(locale, placeholder)}
-        maxLength={SEARCH_MAX_CHARS}
         className="w-44 sm:w-56"
       />
     </label>

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { after, before, describe, it } from "node:test";
-import { addCoffee, addSeededToCart, launch, loaded, newVisitor, openShop, publish, register, RUN, step } from "./lib.mjs";
+import { addCoffee, addSeededToCart, launch, loaded, newVisitor, openShop, publish, READY, register, RUN, step } from "./lib.mjs";
 
 const AXE = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 const FAILING = new Set(["serious", "critical"]);
@@ -50,6 +50,7 @@ function report(label, bad) {
 }
 
 // [label, path (or a function returning it), wait for this before scanning]
+// Client-rendered pages: scan the finished view, not its "Loading…" placeholder (#542, #655).
 const pages = [
   ["home", "/"],
   ["coffees", "/coffees"],
@@ -59,12 +60,11 @@ const pages = [
   ["map", "/map"],
   ["login", "/login", { signedOut: true }],
   ["register", "/register", { signedOut: true }],
-  ["account", "/account", { client: true }],
-  ["dashboard", "/dashboard", { client: true }],
-  ["shop profile", "/dashboard/shop", { client: true }],
-  // Client-rendered too: scan the form, not its "Loading…" placeholder (#542).
-  ["new coffee", "/dashboard/coffees/new", { client: true, ready: "Name *" }],
-  ["edit coffee", () => editPath, { client: true }],
+  ["account", "/account", { client: true, ready: READY.account }],
+  ["dashboard", "/dashboard", { client: true, ready: READY.dashboard }],
+  ["shop profile", "/dashboard/shop", { client: true, ready: READY.shopProfile }],
+  ["new coffee", "/dashboard/coffees/new", { client: true, ready: READY.coffeeForm }],
+  ["edit coffee", () => editPath, { client: true, ready: READY.coffeeForm }],
 ];
 
 describe("axe: no serious or critical violations", () => {

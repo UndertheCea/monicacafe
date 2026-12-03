@@ -274,3 +274,13 @@ test("isStaleRefusal is true when another admin changed the row first (#636)", (
   ];
   for (const [code, field, want] of cases) assert.equal(isStaleRefusal(code, field), want, `${code} ${field}`);
 });
+
+test("SuspendRow sends the action its prompt was opened for, not the reloaded row's state (#652)", () => {
+  const src = readFileSync(new URL("../components/admin/AdminScreen.tsx", import.meta.url), "utf8");
+  // After a stale refusal the lists reload under the open prompt; reading `u.suspended` / `s.suspended` at Confirm
+  // time would flip a retried suspend into an unsuspend (and the reverse).
+  assert.doesNotMatch(src, /const r = [us]\.suspended\b/);
+  assert.equal(src.match(/onConfirm=\{async \(reason, suspend\) =>/g)?.length, 2, "users and shops take the captured action");
+  assert.match(src, /onClick=\{\(\) => \(setSuspend\(!suspended\), onAct\(\)\)\}/);
+  assert.match(src, /return onConfirm\(reason, suspend\);/);
+});

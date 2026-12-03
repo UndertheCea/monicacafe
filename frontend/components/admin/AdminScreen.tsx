@@ -457,8 +457,8 @@ function UsersSection({ locale, onModerated, version }: { locale: Locale; onMode
                   acting={acting === u.id}
                   onAct={() => setActing(u.id)}
                   onCancel={() => setActing(null)}
-                  onConfirm={async (reason) => {
-                    const r = u.suspended
+                  onConfirm={async (reason, suspend) => {
+                    const r = !suspend
                       ? (await request(UNSUSPEND_USER, { id: u.id, reason })).unsuspendUser
                       : (await request(SUSPEND_USER, { id: u.id, reason })).suspendUser;
                     setActing(null);
@@ -527,8 +527,8 @@ function ShopsSection({ locale, onModerated, version }: { locale: Locale; onMode
                   acting={acting === s.id}
                   onAct={() => setActing(s.id)}
                   onCancel={() => setActing(null)}
-                  onConfirm={async (reason) => {
-                    const r = s.suspended
+                  onConfirm={async (reason, suspend) => {
+                    const r = !suspend
                       ? (await request(UNSUSPEND_SHOP, { id: s.id, reason })).unsuspendShop
                       : (await request(SUSPEND_SHOP, { id: s.id, reason })).suspendShop;
                     setActing(null);
@@ -581,10 +581,13 @@ function SuspendRow({
   acting: boolean;
   onAct: () => void;
   onCancel: () => void;
-  onConfirm: (reason: string) => Promise<void>;
+  /** `suspend` is the action the prompt was opened for, not the row's state now: after a stale refusal reloads
+   * the row (another admin acted), a second Confirm must not send the opposite action (#652). */
+  onConfirm: (reason: string, suspend: boolean) => Promise<void>;
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const back = useReturnFocus(acting, trigger);
+  const [suspend, setSuspend] = useState(!suspended);
   return (
     <>
       <tr data-row={rowId}>
@@ -594,7 +597,7 @@ function SuspendRow({
         </td>
         <td className={tdCls}>
           {canAct && (
-            <Button ref={trigger} size="sm" variant={suspended ? "secondary" : "danger"} onClick={onAct}>
+            <Button ref={trigger} size="sm" variant={suspended ? "secondary" : "danger"} onClick={() => (setSuspend(!suspended), onAct())}>
               {t(locale, suspended ? "admin.unsuspend" : "admin.suspend")}
             </Button>
           )}
@@ -608,7 +611,7 @@ function SuspendRow({
               required
               onConfirm={(reason) => {
                 back(); // takes effect only once the prompt closes (a failure keeps it open)
-                return onConfirm(reason);
+                return onConfirm(reason, suspend);
               }}
               onCancel={() => (back(), onCancel())}
             />

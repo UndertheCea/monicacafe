@@ -34,3 +34,12 @@ test("every <form> in a file with a password field has method=\"post\"", () => {
   }
   assert.ok(checked >= 2, "found the login / register and account forms");
 });
+
+test("account: editing a password field clears the 'Password changed' note and the delete error (#648)", () => {
+  const src = readFileSync(join(root, "components/account/AccountSettings.tsx"), "utf8");
+  for (const field of ["currentPassword", "newPassword", "confirmPassword"]) {
+    const re = new RegExp(`onChange=\\{\\(\\) => \\{\\s*fe\\.clearField\\("${field}"\\);\\s*setDone\\(false\\);`);
+    assert.match(src, re, `${field} onChange clears done`);
+  }
+  assert.match(src, /setConfirming\(false\);\s*setError\(null\);/, "delete password onChange clears the error");
+});

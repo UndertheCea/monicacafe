@@ -74,6 +74,9 @@ test("authErrorMessage", () => {
     { args: ["login", "UNAVAILABLE"], want: { key: "auth.error.unavailable" } },
     { args: ["login", "FORBIDDEN"], want: { key: "auth.error.suspended" } },
     { args: ["register", "FORBIDDEN"], want: { key: "auth.error.generic" } },
+    // The BFF refused the request's Origin (site opened on another host): not a suspension (#646).
+    { args: ["login", "FORBIDDEN", "origin"], want: { key: "auth.error.generic" } },
+    { args: ["register", "FORBIDDEN", "origin"], want: { key: "auth.error.generic" } },
   ];
   for (const c of cases) assert.deepEqual(authErrorMessage(...c.args), c.want, c.args.join(" "));
 });

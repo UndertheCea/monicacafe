@@ -64,6 +64,7 @@ test("deleteAccountErrorKey maps backend errors to messages", () => {
     [["BAD_USER_INPUT", "password"], "account.error.deletePassword"],
     [["BAD_USER_INPUT", "other"], "account.error.generic"],
     [["FORBIDDEN"], "account.delete.blockedShop"],
+    [["FORBIDDEN", "origin"], "account.error.generic"], // the BFF refused the Origin (#646)
     [["UNAVAILABLE"], "auth.error.unavailable"],
     [["INTERNAL"], "account.error.generic"],
   ];
@@ -120,5 +121,18 @@ test("accountLoginRedirect: a failed leave on an ended session still goes to log
   ];
   for (const [status, leaving, want] of cases) {
     assert.equal(accountLoginRedirect(status, leaving), want, `${status} leaving=${leaving}`);
+  }
+});
+
+test("accountLoginRedirect: a sign-out the user chose goes home, not to log in (#647)", () => {
+  const cases = [
+    ["anonymous", false, true, "/"],
+    ["anonymous", true, true, null], // sign out everywhere / delete running owns the redirect
+    ["anonymous", false, false, "/login?next=%2Faccount"],
+    ["authenticated", false, true, null],
+    ["loading", false, true, null],
+  ];
+  for (const [status, leaving, signedOut, want] of cases) {
+    assert.equal(accountLoginRedirect(status, leaving, signedOut), want, `${status} leaving=${leaving} signedOut=${signedOut}`);
   }
 });

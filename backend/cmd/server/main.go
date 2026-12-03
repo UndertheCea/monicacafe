@@ -284,7 +284,7 @@ func mediaJob(media *storage.Media, st *store.Store, every time.Duration, opts m
 	return sweep.Job{Name: "media_cleanup", Key: lockKeyMedia, Every: every,
 		Run: func(ctx context.Context) (int, error) {
 			res, err := mediaclean.Sweep(ctx, media, st.ReferencedImageKeys, time.Now(), opts)
-			attrs := []any{"scanned", res.Scanned, "referenced", res.Referenced, "orphans", res.Orphans, "deleted", res.Deleted, "dry_run", res.DryRun}
+			attrs := []any{"scanned", res.Scanned, "referenced", res.Referenced, "rescued", res.Rescued, "orphans", res.Orphans, "deleted", res.Deleted, "dry_run", res.DryRun}
 			switch {
 			case errors.Is(err, mediaclean.ErrRefused):
 				// Loud on purpose (#288): the numbers look like a wrong or empty

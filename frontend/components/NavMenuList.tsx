@@ -73,7 +73,11 @@ export function NavMenuList({
                       className={`${linkCls} w-full text-left`}
                       onClick={async () => {
                         onNavigate?.();
-                        await logout();
+                        try {
+                          await logout();
+                        } catch {
+                          // Offline: the session is cleared locally anyway; still refresh.
+                        }
                         router.refresh();
                       }}
                     >

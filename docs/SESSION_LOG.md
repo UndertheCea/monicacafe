@@ -15,6 +15,39 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 94 — 2026-12-03 — audit: media sweep re-check, auth Origin refusal, account sign-out, JPEG stripping (six slices)
+PR: #651
+
+No session PR was open (only dependabot's #252), and no question has a new owner answer. Nothing was pickable (#219, #223, #226
+blocked on #199 / #200 / #201). Four Sonnet audits (catalogue search / listing backend, uploads + worker + sweeps, auth / account
+frontend, ops scripts + migrations); search, listing pagination, presigning, URL ownership, migrations and compose came back clean.
+Real gaps became slices; #647–#649 were built by a Sonnet sub-agent in a worktree and reviewed here.
+
+### Shipped (one line per slice: area — what — key files)
+- #645 backend — the orphan image sweep re-checks each batch of 100 planned deletes against the database just before deleting, so
+  an old upload saved while the listing ran is kept (`Result.Rescued`, logged) (`internal/mediaclean`).
+- #646 cross-cutting — the BFF's Origin refusal (site opened on another host name) is 403 FORBIDDEN with field `origin`: login no
+  longer says "suspended", delete account no longer says "you own a shop", refresh treats it as signed out instead of retrying
+  every minute (`route.ts`, `lib/errors.ts`, `lib/auth/token.ts`, `lib/auth/account.ts`).
+- #647 frontend — Log out from the drawer on /account goes home, not to /login?next=/account (`AuthContext.signedOut`,
+  `accountLoginRedirect`); an offline logout no longer leaves an unhandled rejection (`NavMenuList`).
+- #648 frontend — "Password changed" clears when a password field is edited; the delete-account error clears on typing.
+- #649 frontend — `stripJpeg` walks the whole file: APPn / COM between progressive scans are dropped, and an FF D9 inside a header
+  payload no longer truncates; no EOI → fallback re-encode (`lib/dashboard/stripMetadata.ts`).
+- #650 cross-cutting — `test_db.sh` refuses an ADMIN_URL with no database path; `reference_gaps.sh` reports psql's connection
+  error instead of "no reference seed".
+
+### Verification (what ran and passed; what was NOT tested and why)
+- Backend gofmt / build / vet / `go test -race ./...` with the integration tests against a local **PostgreSQL 16** test database.
+  Frontend `tsc`, lint, `npm test`, `next build`; `docker compose config`; `check_brief.sh`; both scripts run against good / bad URLs.
+- Not run: smoke, Playwright (no Docker daemon); CI's `stack` job runs them. No browser check of the drawer sign-out or a
+  cross-host login; no screenshots (no visual change).
+
+### Decisions / deferred (anything the next session or the owner should know)
+- Seen, not changed: `search.Phrases` joins split spellings of one-word members on purpose ("Yirga Cheffe"), so "ro se" → Rose
+  too; the sweep's "nothing referenced" refusal also blocks a tiny bucket whose only old images are orphans (safety over
+  tidiness); stock-hold expiry (River job) belongs to the checkout work waiting on #205. No new questions.
+
 ## Session 93 — 2026-12-03 — audit: PORT validation, previous account's toggles, dashboard focus and stale errors (five slices)
 PR: #644
 

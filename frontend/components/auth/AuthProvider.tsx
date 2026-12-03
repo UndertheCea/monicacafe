@@ -18,6 +18,8 @@ type State =
 
 export interface AuthContextValue {
   status: State["status"];
+  /** True after this tab's own logout() until someone signs in again; lets /account go home instead of to /login (#647). */
+  signedOut: boolean;
   user: SessionUser | null;
   login(email: string, password: string): Promise<SessionUser>;
   register(email: string, password: string, displayName: string): Promise<SessionUser>;
@@ -58,7 +60,7 @@ function withRefreshLock<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 // Resolves to the new session, or null when the server says the session is
-// over (401). Anything else (network error, 5xx, 429) rejects: the session may
+// over (401, or 403: the handler refused this host's Origin, #646). Anything else (network error, 5xx, 429) rejects: the session may
 // still be fine, so callers keep it and try again later (#228).
 function refreshSession(): Promise<SessionPayload | null> {
   if (!inflight) {
@@ -127,6 +129,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Remount key for the children: bumped when a different user signs in (#436).
   const sessionKeyRef = useRef<SessionKey>({ userId: null, key: 0 });
   const [sessionKey, setSessionKey] = useState(0);
+  const [signedOut, setSignedOut] = useState(false);
 
   const apply = useCallback((s: SessionPayload | null) => {
     const next: State = s ? { status: "authenticated", session: s } : { status: "anonymous" };
@@ -135,6 +138,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     sessionKeyRef.current = nextSessionKey(sessionKeyRef.current, s?.user.id ?? null);
     forgetCartOnUserSwitch(prevKey, sessionKeyRef.current.key);
     setSessionKey(sessionKeyRef.current.key);
+    if (s) setSignedOut(false);
     setState(next);
     return s;
   }, []);
@@ -244,6 +248,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } finally {
       epoch.bump();
       apply(null);
+      setSignedOut(true);
       channelRef.current?.postMessage("logout");
     }
   }, [apply]);
@@ -383,6 +388,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<AuthContextValue>(
     () => ({
       status: state.status,
+      signedOut,
       user: state.status === "authenticated" ? state.session.user : null,
       login,
       register,
@@ -393,7 +399,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       reload,
       request,
     }),
-    [state, login, register, logout, logoutEverywhere, deleteAccount, changePassword, reload, request],
+    [state, signedOut, login, register, logout, logoutEverywhere, deleteAccount, changePassword, reload, request],
   );
 
   return (

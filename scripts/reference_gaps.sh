@@ -18,7 +18,10 @@ url="${DATABASE_URL:-postgres://monica:monica_secret@localhost:5432/monicacafe}"
 strict=false
 [[ "${1:-}" == "--strict" ]] && strict=true
 
-if [[ "$(psql "$url" -XAtqc "SELECT to_regclass('reference_gaps') IS NOT NULL")" != "t" ]]; then
+# Assigned first, so a database psql can't reach stops here with psql's own
+# error and status instead of reading as "no reference seed" (#650).
+seeded=$(psql "$url" -XAtqc "SELECT to_regclass('reference_gaps') IS NOT NULL")
+if [[ "$seeded" != "t" ]]; then
   echo "reference_gaps: no reference seed in this database (run scripts/seed_reference.sql, or SEED_REFERENCE_SHOPS=true)" >&2
   exit 2
 fi

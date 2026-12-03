@@ -13,11 +13,13 @@ export const REFRESH_MAX_AGE_S = 7 * 24 * 60 * 60;
 /**
  * What a POST /api/auth/refresh outcome means for the session (#228). Only a
  * 401 says the session is over; a network error (`null`), a 5xx or a 429 may
- * be a hiccup, so the current session is kept and the refresh retried.
+ * be a hiccup, so the current session is kept and the refresh retried. A 403
+ * is the handler refusing the request's Origin (the site opened on another
+ * host name): no retry will pass it, so this tab is signed out (#646).
  */
 export function refreshOutcome(status: number | null): "session" | "signedOut" | "retry" {
   if (status === null) return "retry";
-  if (status === 401) return "signedOut";
+  if (status === 401 || status === 403) return "signedOut";
   if (status >= 200 && status < 300) return "session";
   return "retry";
 }

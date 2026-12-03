@@ -154,6 +154,13 @@ export type AuthErrorMessage =
   | RateLimitMessage;
 
 /**
+ * `field` of the 403 FORBIDDEN the /api/auth handlers send when a request's
+ * Origin isn't this site (the site opened on another host name, #646). It is
+ * not a suspension or a refused delete, so forms show their generic error.
+ */
+export const ORIGIN_REFUSED_FIELD = "origin";
+
+/**
  * Which bilingual message the login / register form shows for an error. `displayName`: the name register
  * sent, so one refused for invisible characters (a pasted zero-width space) says so (#500).
  */
@@ -167,6 +174,7 @@ export function authErrorMessage(
   if (code === "RATE_LIMITED") return rateLimitMessage(retryAfter);
   if (code === "UNAVAILABLE") return { key: "auth.error.unavailable" };
   if (mode === "login" && code === "UNAUTHENTICATED") return { key: "auth.error.invalid" };
+  if (code === "FORBIDDEN" && field === ORIGIN_REFUSED_FIELD) return { key: "auth.error.generic" };
   // Login answers FORBIDDEN only for a suspended account, after the right password (#224).
   if (mode === "login" && code === "FORBIDDEN") return { key: "auth.error.suspended" };
   if (code === "CONFLICT") return { key: "auth.error.taken" };

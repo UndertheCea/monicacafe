@@ -172,3 +172,47 @@ test("webp: a simple file without VP8X loses its EXIF; garbled input is refused"
   assert.equal(stripMetadata(bytes("RIFF", u32le(4), "WEBP")), null); // no image chunk
   assert.equal(stripMetadata(webp(1).subarray(0, 30)), null);
 });
+
+const seg = (m, payload) => [0xff, m, ...u16(payload.length + 2), ...payload];
+const sos = [0xff, 0xda, 0, 3, 0];
+
+test("jpeg: a progressive file's APP1 / COM between scans are dropped, both scans kept (#649)", () => {
+  const out = stripMetadata(
+    bytes(
+      [0xff, 0xd8],
+      seg(0xe0, bytes("JFIF\0", [1, 1, 0, 0, 1, 0, 1, 0, 0])),
+      seg(0xc2, [8, 0, 1, 0, 1, 1, 1, 0x11, 0]), // progressive SOF2
+      sos, [0xaa, 0xff, 0x00, 0xbb, 0xff, 0xd3, 0xcc], // scan 1: stuffed FF and a restart marker
+      seg(0xe1, bytes("Exif\0\0", exifTiff(6))),
+      seg(0xe1, bytes("http://ns.adobe.com/xap/1.0/\0<x:xmpmeta GPSXMP/>")),
+      seg(0xfe, bytes("comment-with-secret")),
+      seg(0xc4, [0x10, 1, 2, 3]), // DHT between scans stays
+      sos, [0x11, 0x22],
+      [0xff, 0xd9],
+      "TRAILING-GPS",
+    ),
+  );
+  assert.ok(out);
+  for (const s of ["GPS", "Acme", "xmp", "comment", "TRAILING"]) assert.equal(has(out, s), false, s); // only the minimal orientation Exif stays
+  assert.ok(has(out, [0xaa, 0xff, 0x00, 0xbb, 0xff, 0xd3, 0xcc]));
+  assert.ok(has(out, [0xff, 0xc4, 0, 6, 0x10, 1, 2, 3]));
+  assert.ok(has(out, [0x11, 0x22, 0xff, 0xd9]));
+  const buf = Buffer.from(out);
+  const first = buf.indexOf(Buffer.from(sos));
+  assert.ok(first > 0 && buf.indexOf(Buffer.from(sos), first + 1) > first); // two scans
+  assert.deepEqual([out[out.length - 2], out[out.length - 1]], [0xff, 0xd9]);
+});
+
+test("jpeg: an FF D9 inside a header payload does not end the file (#649)", () => {
+  const out = stripMetadata(bytes([0xff, 0xd8], seg(0xdb, [0, 1, 0xff, 0xd9, 4, 5]), sos, [0x12, 0x34], [0xff, 0xd9], "TRAIL"));
+  assert.ok(out);
+  assert.ok(has(out, [0xff, 0xdb, 0, 8, 0, 1, 0xff, 0xd9, 4, 5]));
+  assert.ok(has(out, [0x12, 0x34, 0xff, 0xd9]));
+  assert.equal(has(out, "TRAIL"), false);
+  assert.equal(out.length, 2 + 10 + 5 + 2 + 2);
+});
+
+test("jpeg: no EOI, or EOI before any scan, is refused (#649)", () => {
+  assert.equal(stripMetadata(bytes([0xff, 0xd8], seg(0xdb, [0, 1]), sos, [0x12, 0x34])), null);
+  assert.equal(stripMetadata(bytes([0xff, 0xd8], seg(0xdb, [0, 1]), [0xff, 0xd9])), null);
+});

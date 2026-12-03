@@ -89,13 +89,19 @@ function stripJpeg(b: Uint8Array): Uint8Array | null {
   if (b.length < 4 || b[0] !== 0xff || b[1] !== 0xd8) return null;
   const kept: Uint8Array[] = [];
   let orientation = 1;
+  let scans = 0;
   let at = 2;
   while (at < b.length) {
     if (b[at] !== 0xff) return null;
     while (at < b.length && b[at] === 0xff) at++; // fill bytes
     if (at >= b.length) return null;
     const marker = b[at++];
-    if (marker === 0xd9) return null; // EOI before any scan
+    if (marker === 0xd9) {
+      // EOI: the end. Anything after it is dropped; an EOI with no scan before it is not a picture.
+      if (scans === 0) return null;
+      kept.push(Uint8Array.from([0xff, 0xd9]));
+      return concat([Uint8Array.from([0xff, 0xd8]), ...(orientation === 1 ? [] : [jpegExifSegment(orientation)]), ...kept]);
+    }
     if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8)) {
       kept.push(Uint8Array.from([0xff, marker]));
       continue;
@@ -112,21 +118,34 @@ function stripJpeg(b: Uint8Array): Uint8Array | null {
     }
     const isApp = marker >= 0xe0 && marker <= 0xef;
     // Keep JFIF (APP0), the ICC colour profile (APP2) and Adobe's colour flag (APP14);
-    // drop every other APPn (Exif, XMP, IPTC, ...) and COM. Non-APP segments carry image data.
+    // drop every other APPn (Exif, XMP, IPTC, ...) and COM, wherever they sit (a progressive file has them
+    // between scans too). Non-APP segments carry image data.
     const keep = isApp ? marker === 0xe0 || marker === 0xee || (marker === 0xe2 && ascii(payload, 0, "ICC_PROFILE\0")) : marker !== 0xfe;
     if (keep) kept.push(whole);
     if (marker === 0xda) {
-      // Entropy-coded data: an unstuffed FF D9 can only be the end of image. Anything after it is dropped.
-      let end = -1;
-      for (let i = at; i + 1 < b.length; i++) {
-        if (b[i] === 0xff && b[i + 1] === 0xd9) {
-          end = i + 2;
-          break;
+      scans++;
+      // Entropy-coded data runs to the next marker: an FF followed by anything but 00 (a stuffed byte) or
+      // D0-D7 (restart markers). Copy it through, then carry on with the marker walk.
+      const from = at;
+      let i = at;
+      while (i < b.length) {
+        if (b[i] !== 0xff) {
+          i++;
+          continue;
         }
+        let j = i + 1;
+        while (j < b.length && b[j] === 0xff) j++; // fill bytes before a marker
+        if (j >= b.length) return null;
+        const next = b[j];
+        if (next === 0x00 || (next >= 0xd0 && next <= 0xd7)) {
+          i = j + 1;
+          continue;
+        }
+        break;
       }
-      if (end < 0) return null;
-      kept.push(b.subarray(at, end));
-      return concat([Uint8Array.from([0xff, 0xd8]), ...(orientation === 1 ? [] : [jpegExifSegment(orientation)]), ...kept]);
+      if (i >= b.length) return null; // no marker after the scan: truncated
+      kept.push(b.subarray(from, i));
+      at = i;
     }
   }
   return null;

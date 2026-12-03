@@ -76,3 +76,23 @@ func TestDotNetEscape(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestCheckMacValueCaseTwinKeysDeterministic(t *testing.T) {
+	tests := []struct {
+		name string
+		p    map[string]string
+	}{
+		{"two case twins", map[string]string{"Amt": "1", "amt": "2", "MerchantID": "3002607"}},
+		{"three case twins", map[string]string{"Key": "1", "KEY": "2", "key": "3"}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			want := CheckMacValue(tc.p, officialKey, officialIV)
+			for range 50 { // map iteration order varies run to run
+				if got := CheckMacValue(tc.p, officialKey, officialIV); got != want {
+					t.Fatalf("CheckMacValue changed between runs: %s vs %s", got, want)
+				}
+			}
+		})
+	}
+}

@@ -36,3 +36,15 @@ export function ownStateOnStatus(load: OwnStateLoad, status: "loading" | "anonym
 export function toggleEnabled(load: OwnStateLoad, busy: boolean): boolean {
   return load === "ready" && !busy;
 }
+
+/**
+ * The viewer's own state (saved / following + count, the follow feed) belongs to one account: once the session goes
+ * away it goes back to `anonymous` (the page's own values), so the next viewer never sees the previous one's (#640).
+ */
+export function ownValueOnStatus<T>(
+  value: T,
+  anonymous: T,
+  status: "loading" | "anonymous" | "authenticated",
+): T {
+  return status === "authenticated" ? value : anonymous;
+}

@@ -260,7 +260,10 @@ function PasswordForm({ locale }: { locale: Locale }) {
             type="password"
             required
             autoComplete="current-password"
-            onChange={() => fe.clearField("currentPassword")}
+            onChange={() => {
+              fe.clearField("currentPassword");
+              setDone(false);
+            }}
           />
         )}
       </Field>
@@ -278,7 +281,10 @@ function PasswordForm({ locale }: { locale: Locale }) {
             required
             minLength={8}
             autoComplete="new-password"
-            onChange={() => fe.clearField("newPassword")}
+            onChange={() => {
+              fe.clearField("newPassword");
+              setDone(false);
+            }}
           />
         )}
       </Field>
@@ -294,7 +300,10 @@ function PasswordForm({ locale }: { locale: Locale }) {
             type="password"
             required
             autoComplete="new-password"
-            onChange={() => fe.clearField("confirmPassword")}
+            onChange={() => {
+              fe.clearField("confirmPassword");
+              setDone(false);
+            }}
           />
         )}
       </Field>
@@ -474,6 +483,7 @@ function DeleteAccount({ locale, onLeave }: { locale: Locale; onLeave: (leaving:
               onChange={(e) => {
                 setPassword(e.target.value);
                 setConfirming(false);
+                setError(null);
               }}
               className="mt-1"
             />

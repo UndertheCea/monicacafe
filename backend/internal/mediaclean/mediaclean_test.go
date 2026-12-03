@@ -140,10 +140,12 @@ func TestSweepPagesThroughALargeBucket(t *testing.T) {
 	if got != want {
 		t.Errorf("got %+v, want %+v", got, want)
 	}
-	if len(calls) != nPages {
-		t.Fatalf("%d reference checks, want one per page (%d)", len(calls), nPages)
+	// One check per page, then one re-check of the planned orphans before
+	// deleting them (#645).
+	if len(calls) != nPages+1 {
+		t.Fatalf("%d reference checks, want one per page (%d) + one re-check", len(calls), nPages)
 	}
-	for i, call := range calls {
+	for i, call := range calls[:nPages] {
 		if len(call) > perPage {
 			t.Errorf("reference check %d held %d keys, more than a page", i, len(call))
 		}
@@ -155,6 +157,75 @@ func TestSweepPagesThroughALargeBucket(t *testing.T) {
 	// first page's references were read.
 	if want := []string{"list", "refs", "list", "refs"}; !slices.Equal(events[:4], want) {
 		t.Errorf("events start %v, want %v", events[:4], want)
+	}
+}
+
+// TestSweepRechecksBeforeDeleting: an orphan a seller saves while the listing
+// runs is found by the re-check and kept (#645); a failing re-check deletes
+// nothing; the plan is re-checked in batches of deleteBatch.
+func TestSweepRechecksBeforeDeleting(t *testing.T) {
+	now := time.Date(2026, 11, 5, 12, 0, 0, 0, time.UTC)
+	old := now.Add(-48 * time.Hour)
+	const n = deleteBatch + 5
+	var page []storage.Object
+	var all []string
+	for i := range n {
+		k := key("coffees/", i)
+		page = append(page, storage.Object{Key: k, LastModified: old})
+		all = append(all, k)
+	}
+	refd := all[0] // referenced from the start, so Decide goes ahead
+	savedLate := []string{all[3], all[n-1]}
+	cases := []struct {
+		name        string
+		failRecheck bool
+		wantDeleted int
+		want        Result
+		wantErr     bool
+	}{
+		{"saved during the listing survives", false, n - 3,
+			Result{Scanned: n, Orphans: n - 1, Deleted: n - 3, Referenced: 1, Rescued: 2}, false},
+		{"failed re-check deletes nothing", true, 0,
+			Result{Scanned: n, Orphans: n - 1, Referenced: 1}, true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			var events []string
+			var calls [][]string
+			b := &fakeBucket{pages: map[string][][]storage.Object{"coffees/": {page}}, events: &events}
+			listing := true
+			refs := func(_ context.Context, keys []string) ([]string, error) {
+				calls = append(calls, slices.Clone(keys))
+				if listing {
+					listing = false // the only page's check; the rest are re-checks
+					return []string{refd}, nil
+				}
+				if c.failRecheck {
+					return nil, errors.New("db down")
+				}
+				var out []string
+				for _, k := range keys {
+					if k == refd || slices.Contains(savedLate, k) {
+						out = append(out, k)
+					}
+				}
+				return out, nil
+			}
+			got, err := Sweep(context.Background(), b, refs, now, Options{MinAge: time.Hour, Prefixes: []string{"coffees/"}})
+			if (err != nil) != c.wantErr || got != c.want || len(b.deleted) != c.wantDeleted {
+				t.Fatalf("got %+v deleted %d err %v; want %+v deleted %d", got, len(b.deleted), err, c.want, c.wantDeleted)
+			}
+			for _, k := range savedLate {
+				if slices.Contains(b.deleted, k) {
+					t.Errorf("%s was saved during the listing but deleted", k)
+				}
+			}
+			if !c.failRecheck {
+				if len(calls) != 3 || len(calls[1]) != deleteBatch || len(calls[2]) != n-1-deleteBatch {
+					t.Errorf("re-check batches %d calls, sizes %d / %d", len(calls), len(calls[1]), len(calls[2]))
+				}
+			}
+		})
 	}
 }
 

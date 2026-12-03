@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/underthecea/monicacafe/backend/internal/storage"
@@ -39,12 +40,18 @@ type Options struct {
 // Result counts what a sweep did. Referenced is how many of the old-enough
 // listed images the database still points at; Refused is the reason a run
 // deleted nothing because the numbers looked wrong ("" when it went ahead).
+// Rescued counts planned orphans that a seller saved while the listing ran:
+// the re-check just before deleting found them referenced, so they were kept.
 type Result struct {
 	Scanned, Orphans, Deleted int
-	Referenced                int
+	Referenced, Rescued       int
 	DryRun                    bool
 	Refused                   string
 }
+
+// deleteBatch is how many planned orphans are re-checked against the database
+// at a time, just before they are deleted (#645).
+const deleteBatch = 100
 
 // ErrRefused wraps the error Sweep returns when Decide says the run looks
 // wrong (an empty or wrong database, or a far larger share than usual).
@@ -90,8 +97,9 @@ type Referenced func(ctx context.Context, keys []string) ([]string, error)
 // Decide judge the counts (#288): a run that looks wrong (nothing referenced,
 // or too large a share orphaned) deletes nothing and returns ErrRefused. With
 // DryRun it stops there. Otherwise it deletes the orphans, at most MaxDeletes
-// (the rest waits for the next run). Errors deleting single objects are
-// counted, not fatal.
+// (the rest waits for the next run), re-checking each batch against the
+// database first so an old upload saved during the listing is kept (#645).
+// Errors deleting single objects are counted, not fatal.
 func Sweep(ctx context.Context, b Bucket, referenced Referenced, now time.Time, o Options) (Result, error) {
 	res := Result{DryRun: o.DryRun}
 	prefixes := o.Prefixes
@@ -112,21 +120,9 @@ func Sweep(ctx context.Context, b Bucket, referenced Referenced, now time.Time, 
 				candidates += len(cands)
 				// A thumbnail is referenced iff its original is (#235): ask about
 				// the original's stem, once per image.
-				var ask []string
-				seen := map[string]bool{}
-				for _, c := range cands {
-					if k := storage.ReferenceKey(c); !seen[k] {
-						seen[k] = true
-						ask = append(ask, k)
-					}
-				}
-				refs, err := referenced(ctx, ask)
+				keep, err := referencedSet(ctx, referenced, cands)
 				if err != nil {
 					return res, fmt.Errorf("read referenced images: %w", err)
-				}
-				keep := make(map[string]bool, len(refs))
-				for _, k := range refs {
-					keep[k] = true
 				}
 				for _, key := range cands {
 					if keep[storage.ReferenceKey(key)] {
@@ -153,17 +149,54 @@ func Sweep(ctx context.Context, b Bucket, referenced Referenced, now time.Time, 
 		return res, nil
 	}
 	var firstErr error
-	for _, key := range plan {
-		if err := b.DeleteObject(ctx, key); err != nil {
+	for batch := range slices.Chunk(plan, deleteBatch) {
+		// The listing can take minutes on a large bucket; an old upload saved
+		// in that time was an orphan when its page was read. Ask again (#645).
+		keep, err := referencedSet(ctx, referenced, batch)
+		if err != nil {
 			if firstErr == nil {
-				firstErr = fmt.Errorf("delete %s: %w", key, err)
+				firstErr = fmt.Errorf("re-check referenced images: %w", err)
 			}
-			if ctx.Err() != nil {
-				return res, firstErr
-			}
-			continue
+			return res, firstErr
 		}
-		res.Deleted++
+		for _, key := range batch {
+			if keep[storage.ReferenceKey(key)] {
+				res.Rescued++
+				continue
+			}
+			if err := b.DeleteObject(ctx, key); err != nil {
+				if firstErr == nil {
+					firstErr = fmt.Errorf("delete %s: %w", key, err)
+				}
+				if ctx.Err() != nil {
+					return res, firstErr
+				}
+				continue
+			}
+			res.Deleted++
+		}
 	}
 	return res, firstErr
+}
+
+// referencedSet asks once per original (a thumbnail goes with its original,
+// #235) which of keys are referenced, as a set of reference keys.
+func referencedSet(ctx context.Context, referenced Referenced, keys []string) (map[string]bool, error) {
+	var ask []string
+	seen := map[string]bool{}
+	for _, k := range keys {
+		if r := storage.ReferenceKey(k); !seen[r] {
+			seen[r] = true
+			ask = append(ask, r)
+		}
+	}
+	refs, err := referenced(ctx, ask)
+	if err != nil {
+		return nil, err
+	}
+	keep := make(map[string]bool, len(refs))
+	for _, k := range refs {
+		keep[k] = true
+	}
+	return keep, nil
 }

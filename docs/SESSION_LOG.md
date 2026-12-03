@@ -15,6 +15,38 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 93 — 2026-12-03 — audit: PORT validation, previous account's toggles, dashboard focus and stale errors (five slices)
+PR: #TBD
+
+No session PR was open (only dependabot's #252: typescript-eslint 8.74 still caps TypeScript below 6.1), and no question has a new
+owner answer. Nothing was pickable (#219, #223, #226 blocked on #199 / #200 / #201). Five Sonnet audits (seller write paths backend,
+seller dashboard frontend, server / worker / config / rate limits / loaders, coffee + shop pages / JSON-LD / sitemap, coffee and
+shop client components); the backend seller paths and the server-rendered pages came back clean. Real gaps became slices; the four
+frontend ones were built by a Sonnet sub-agent and reviewed here.
+
+### Shipped (one line per slice: area — what — key files)
+- #639 backend — `Config.ListenPort` refuses a PORT that isn't 1–65535 digits (`abc`, `:4000`, `0` passed and failed only at
+  ListenAndServe); METRICS_ADDR vs PORT compared as numbers (`04000` vs `:4000`); the server listens on the parsed port.
+- #640 frontend — save / follow toggles and the home following feed go back to the anonymous state on sign-out, so the next
+  account in the tab never sees the previous one's "Saved" / count / feed (`ownValueOnStatus` in `lib/retry.ts`).
+- #641 frontend — option row and shop profile Save use `aria-disabled` (focus stays, #423), "Saved" regions always mounted,
+  adding an option announces "Option added" (`VariantManager`, `ShopProfileForm`).
+- #642 frontend — new-coffee option rows have stable keys; Remove focuses the nearest row (or "Add option"), Add focuses the new
+  row (`lib/dashboard/optionRows.ts`, `NewCoffeeForm`).
+- #643 frontend — a successful upload clears the gallery / shop-image error; reorder, delete and load more clear a publish error
+  (`CoffeeGallery`, `ShopImages`, `Dashboard`).
+
+### Verification (what ran and passed; what was NOT tested and why)
+- Backend gofmt / build / vet / `go test ./...` with the integration tests against a local **PostgreSQL 16** test database.
+  Frontend `tsc`, lint, `npm test` (520 pass), `next build`; `docker compose config`; `check_brief.sh`.
+- Not run: smoke, Playwright (no Docker daemon); CI's `stack` job runs them. Focus / live-region changes are covered by helper and
+  source tests, not a screen reader or a browser; no 390 / 1440 px screenshots (no visual change beyond `opacity-50` on Save).
+
+### Decisions / deferred (anything the next session or the owner should know)
+- Seen, not changed: an owner can still edit a taken-down coffee (errors.go lists only publish / duplicate / delete as blocked);
+  /coffees comment "more" can need one extra click after deleting a loaded comment; requests with no parseable client IP share
+  one rate-limit key (only reachable over a unix socket). Next 16.5.0 is a day old; left for dependabot. No new questions.
+
 ## Session 92 — 2026-12-02 — audit: cart prune race, reported comments, admin edits audited (ten slices)
 PR: #638
 

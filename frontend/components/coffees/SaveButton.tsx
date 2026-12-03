@@ -2,7 +2,7 @@
 
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { nextLoadKey, ownStateAfterLoad, ownStateOnStatus, toggleEnabled, type OwnStateLoad } from "@/lib/retry";
+import { nextLoadKey, ownStateAfterLoad, ownStateOnStatus, ownValueOnStatus, toggleEnabled, type OwnStateLoad } from "@/lib/retry";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { COFFEE_SAVED, SAVE_COFFEE, UNSAVE_COFFEE } from "@/lib/api";
 import { rateLimitMessage } from "@/lib/errors";
@@ -48,6 +48,10 @@ export function SaveButton({ coffeeId, saveCount, locale }: { coffeeId: string; 
   // Signed out (in this tab or another): forget "ready" so a later sign-in waits for its own fetch (#470).
   const settled = ownStateOnStatus(load, status);
   if (settled !== load) setLoad(settled);
+  // ...and drop the previous viewer's saved flag and count (#640).
+  const anon: SaveState = { saved: false, count: saveCount };
+  const own = ownValueOnStatus(state, anon, status);
+  if (own.saved !== state.saved || own.count !== state.count) setState(own);
 
   const count = (
     <span className="text-xs font-normal text-muted">

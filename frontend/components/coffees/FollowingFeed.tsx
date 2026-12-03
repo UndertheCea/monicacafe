@@ -6,6 +6,7 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { CoffeeCard } from "@/components/coffees/CoffeeCard";
 import { FOLLOWING_COFFEES, type CoffeeCardData } from "@/lib/api";
 import { FEED_COUNT, showFollowingFeed } from "@/lib/follows";
+import { ownValueOnStatus } from "@/lib/retry";
 import { t, type Locale } from "@/lib/i18n/dict";
 import { Page } from "@/components/Page";
 import { SectionTitle } from "@/components/ui";
@@ -29,6 +30,10 @@ export function FollowingFeed({ locale }: { locale: Locale }) {
       live = false;
     };
   }, [status, request]);
+
+  // Signed out: drop the previous viewer's feed so the next one only sees their own fetch (#640).
+  const own = ownValueOnStatus(feed, null, status);
+  if (own !== feed) setFeed(own);
 
   if (!feed || !showFollowingFeed(status, feed)) return null;
   return (

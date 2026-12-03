@@ -24,6 +24,7 @@ import { draftKey, isEmptyDraft, makeDraft, parseDraft } from "@/lib/dashboard/s
 import { capInput } from "@/lib/textInput";
 import { pick, t, type Locale, type MessageKey } from "@/lib/i18n/dict";
 import { nextLoadKey } from "@/lib/retry";
+import { focusIndexAfterRemoval, freshKeys, removeAt } from "@/lib/dashboard/optionRows";
 import { brewOptions, coffeeBadInput, detailsMessage } from "./CoffeeDetailsForm";
 import { COFFEE_API_ALIASES, COFFEE_ORDER, OPTIONAL_ORDER, isOptionalField, problemField, variantField } from "@/lib/dashboard/coffeeFields";
 import type { CoffeeFieldKey } from "./coffeeFormErrors";
@@ -79,6 +80,16 @@ export function NewCoffeeForm({ locale }: { locale: Locale }) {
   const [opts, setOpts] = useState<Options | null>(null);
   const [optsFailed, setOptsFailed] = useState(false);
   const [rows, setRows] = useState<VariantDraft[]>([emptyRow()]);
+  // Stable React keys, one per row (#642); `nextKey` hands out new ones. `focusRow` is the row to focus once rendered.
+  const [rowKeys, setRowKeys] = useState<number[]>([0]);
+  const nextKey = useRef(1);
+  const focusRow = useRef<number | "add" | null>(null);
+  const addRef = useRef<HTMLButtonElement>(null);
+  const newKeys = (n: number) => {
+    const ks = freshKeys(nextKey.current, n);
+    nextKey.current += n;
+    return ks;
+  };
   const [busy, setBusy] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [filled, setFilled] = useState(0);
@@ -102,6 +113,15 @@ export function NewCoffeeForm({ locale }: { locale: Locale }) {
   useEffect(() => {
     loadOptions().then(setOpts, () => setOptsFailed(true));
   }, [attempt]);
+
+  // After Add / Remove: put focus where the seller was working once the row list has rendered (#642).
+  useEffect(() => {
+    const f = focusRow.current;
+    if (f === null) return;
+    focusRow.current = null;
+    if (f === "add") return addRef.current?.focus();
+    formRef.current?.querySelector<HTMLElement>(`[data-key="${f}"] input, [data-key="${f}"] select`)?.focus();
+  }, [rowKeys]);
 
   // Saves the form (text fields + option rows, never images) to sessionStorage.
   const persist = useCallback(
@@ -135,7 +155,10 @@ export function NewCoffeeForm({ locale }: { locale: Locale }) {
           el.value = value;
         }
       }
-      if (d.rows.length > 0) setRows(d.rows);
+      if (d.rows.length > 0) {
+        setRows(d.rows);
+        setRowKeys(newKeys(d.rows.length));
+      }
       setFilled(filledOptionalCount(optionalFromForm(new FormData(form))));
       setFieldsDirty(true);
       setRestored(true);
@@ -147,6 +170,7 @@ export function NewCoffeeForm({ locale }: { locale: Locale }) {
     if (key) writeDraft(key, null);
     formRef.current?.reset();
     setRows([emptyRow()]);
+    setRowKeys(newKeys(1));
     setFilled(0);
     setFieldsDirty(false);
     setRestored(false);
@@ -372,7 +396,7 @@ export function NewCoffeeForm({ locale }: { locale: Locale }) {
                 const ctl = (c: "weight" | "price" | "stock") => fe.control(variantField(i, c));
                 const clear = (c: "weight" | "price" | "stock") => fe.clearField(variantField(i, c));
                 return (
-                  <li key={i} className="rounded-box bg-paper p-3 ring-1 ring-line">
+                  <li key={rowKeys[i]} data-key={rowKeys[i]} className="rounded-box bg-paper p-3 ring-1 ring-line">
                     <div className="grid grid-cols-2 gap-3 sm:grid-cols-[1.4fr_1fr_1fr_1fr_auto] sm:items-end">
                       <label className="block text-xs font-medium text-muted">
                         {t(locale, "cf.grind")}
@@ -427,7 +451,10 @@ export function NewCoffeeForm({ locale }: { locale: Locale }) {
                         type="button"
                         disabled={rows.length === 1}
                         onClick={() => {
-                          setRows((rs) => rs.filter((_, j) => j !== i));
+                          const to = focusIndexAfterRemoval(rows.length, i);
+                          focusRow.current = to === null ? "add" : removeAt(rowKeys, i)[to];
+                          setRows((rs) => removeAt(rs, i));
+                          setRowKeys((ks) => removeAt(ks, i));
                           fe.clear(); // errors are keyed by row number, which just shifted
                         }}
                         variant="quiet" size="sm" className="col-span-2 justify-self-end sm:col-span-1"
@@ -449,8 +476,14 @@ export function NewCoffeeForm({ locale }: { locale: Locale }) {
             </ul>
             <Button
               type="button"
+              ref={addRef}
               disabled={rows.length >= LIMITS.variants}
-              onClick={() => setRows((rs) => [...rs, { ...emptyRow(), weightG: "" }])}
+              onClick={() => {
+                const [k] = newKeys(1);
+                focusRow.current = k;
+                setRows((rs) => [...rs, { ...emptyRow(), weightG: "" }]);
+                setRowKeys((ks) => [...ks, k]);
+              }}
               variant="secondary" className="mt-3"
             >
               {t(locale, "cf.addRow")}

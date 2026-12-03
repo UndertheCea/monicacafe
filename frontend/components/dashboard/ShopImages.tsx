@@ -81,7 +81,10 @@ export function ShopImages({
             locale={locale}
             disabled={busy}
             label={t(locale, url ? "img.replace" : "img.upload")}
-            onUploaded={(u) => save(field, u)}
+            onUploaded={async (u) => {
+              await save(field, u);
+              setError(null); // an old "couldn't save" goes once a save succeeds (#643)
+            }}
           />
           {url && (
             <ConfirmButton

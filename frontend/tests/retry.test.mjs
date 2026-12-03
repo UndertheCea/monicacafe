@@ -52,3 +52,13 @@ test("Save / Follow toggles are enabled only once the viewer's own state loaded 
     assert.equal(toggleEnabled(load, busy), want, `${load} busy=${busy}`);
   }
 });
+
+test("signing out resets the viewer's own state to the anonymous value (#640)", async () => {
+  const { ownValueOnStatus } = await import("../lib/retry.ts");
+  const anon = { saved: false, count: 3 };
+  const mine = { saved: true, count: 4 };
+  assert.equal(ownValueOnStatus(mine, anon, "authenticated"), mine);
+  assert.equal(ownValueOnStatus(mine, anon, "anonymous"), anon);
+  assert.equal(ownValueOnStatus(mine, anon, "loading"), anon);
+  assert.equal(ownValueOnStatus({ nodes: [1] }, null, "anonymous"), null);
+});

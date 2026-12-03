@@ -25,6 +25,7 @@ func TestDefaultsAndOverride(t *testing.T) {
 func goodProd() Config {
 	return Config{
 		AppEnv:           "production",
+		Port:             "4000",
 		JWTAccessSecret:  "0123456789abcdef0123456789abcdef-a",
 		JWTRefreshSecret: "0123456789abcdef0123456789abcdef-r",
 		DatabaseURL:      "postgres://monica:Zq8vLr2nXw5tKb7h@db.internal:5432/monicacafe",
@@ -54,7 +55,7 @@ func TestValidate(t *testing.T) {
 		wantErr string // substring; "" = valid
 	}{
 		{"development keeps the published defaults", func(c *Config) {
-			*c = Config{AppEnv: "development", JWTAccessSecret: defaultAccessSecret, JWTRefreshSecret: defaultRefreshSecret,
+			*c = Config{AppEnv: "development", Port: "4000", JWTAccessSecret: defaultAccessSecret, JWTRefreshSecret: defaultRefreshSecret,
 				DatabaseURL: "postgres://monica:monica_secret@localhost:5432/monicacafe", S3SecretKey: "monica_s3_secret"}
 		}, ""},
 		{"test env keeps them too", func(c *Config) { c.AppEnv = "test"; c.JWTAccessSecret = defaultAccessSecret }, ""},
@@ -155,10 +156,10 @@ func TestValidate(t *testing.T) {
 		}, ""},
 		{"DATABASE_URL without a user", func(c *Config) { c.DatabaseURL = "postgres://db.internal:5432/monicacafe" }, ""},
 		{"development refuses a broken DATABASE_URL too", func(c *Config) {
-			*c = Config{AppEnv: "development", DatabaseURL: "postgres://monica:ab/cd@localhost:5432/monicacafe"}
+			*c = Config{AppEnv: "development", Port: "4000", DatabaseURL: "postgres://monica:ab/cd@localhost:5432/monicacafe"}
 		}, "POSTGRES_PASSWORD"},
 		{"development ignores all of these", func(c *Config) {
-			*c = Config{AppEnv: "development", CORSOrigin: "http://localhost", SiteURL: "http://localhost", SeedDemoData: "true",
+			*c = Config{AppEnv: "development", Port: "4000", CORSOrigin: "http://localhost", SiteURL: "http://localhost", SeedDemoData: "true",
 				BackupAllowPlaintext: "true", S3AccessKey: "monica_s3", S3Bucket: "media", TrustedProxies: DefaultTrustedProxies}
 		}, ""},
 	}
@@ -331,7 +332,7 @@ func TestTokenPruneEvery(t *testing.T) {
 			}
 		})
 	}
-	if err := (Config{AppEnv: "development", TokenPruneInterval: "soon"}).Validate(); err == nil {
+	if err := (Config{AppEnv: "development", Port: "4000", TokenPruneInterval: "soon"}).Validate(); err == nil {
 		t.Fatal("Validate should reject a bad TOKEN_PRUNE_INTERVAL")
 	}
 }
@@ -360,7 +361,7 @@ func TestCartPruneEvery(t *testing.T) {
 			}
 		})
 	}
-	if err := (Config{AppEnv: "development", CartPruneInterval: "soon"}).Validate(); err == nil {
+	if err := (Config{AppEnv: "development", Port: "4000", CartPruneInterval: "soon"}).Validate(); err == nil {
 		t.Fatal("Validate should reject a bad CART_PRUNE_INTERVAL")
 	}
 	// The two intervals are independent: turning one off leaves the other on.
@@ -385,7 +386,7 @@ func TestRateLimits(t *testing.T) {
 		{"sub-second", "5/10ms", true},
 	}
 	for _, c := range cases {
-		cfg := Config{AppEnv: "development", RateLimitLoginIP: c.login, RateLimitLoginEmail: "10/10m"}
+		cfg := Config{AppEnv: "development", Port: "4000", RateLimitLoginIP: c.login, RateLimitLoginEmail: "10/10m"}
 		r, err := cfg.RateLimits()
 		if (err != nil) != c.wantErr {
 			t.Errorf("%s: err = %v", c.name, err)
@@ -415,7 +416,7 @@ func TestGraphQLIPRateLimit(t *testing.T) {
 		{"fast", ratelimit.Rule{}, true},
 	}
 	for _, tt := range tests {
-		got, err := Config{AppEnv: "development", RateLimitGraphQLIP: tt.in}.RateLimits()
+		got, err := Config{AppEnv: "development", Port: "4000", RateLimitGraphQLIP: tt.in}.RateLimits()
 		if (err != nil) != tt.wantErr || got.GraphQLIP != tt.want {
 			t.Errorf("RATE_LIMIT_GRAPHQL_IP=%q → %+v, %v", tt.in, got.GraphQLIP, err)
 		}
@@ -439,7 +440,7 @@ func TestMediaCleanup(t *testing.T) {
 		{"6h", "10m", 0, 0, true},
 	}
 	for _, c := range cases {
-		cfg := Config{AppEnv: "development", MediaCleanupInterval: c.every, MediaCleanupMinAge: c.age}
+		cfg := Config{AppEnv: "development", Port: "4000", MediaCleanupInterval: c.every, MediaCleanupMinAge: c.age}
 		every, age, err := cfg.MediaCleanup()
 		if (err != nil) != c.wantErr || every != c.wantEvery || age != c.wantAge {
 			t.Errorf("MediaCleanup(%q, %q) = %v, %v, %v", c.every, c.age, every, age, err)
@@ -471,7 +472,7 @@ func TestMediaCleanupSafety(t *testing.T) {
 		{"0.2", "maybe", 0, false, true},
 	}
 	for _, c := range cases {
-		cfg := Config{AppEnv: "development", MediaCleanupMaxFraction: c.fraction, MediaCleanupDryRun: c.dry}
+		cfg := Config{AppEnv: "development", Port: "4000", MediaCleanupMaxFraction: c.fraction, MediaCleanupDryRun: c.dry}
 		f, d, err := cfg.MediaCleanupSafety()
 		if (err != nil) != c.wantErr || f != c.wantFraction || d != c.wantDry {
 			t.Errorf("MediaCleanupSafety(%q, %q) = %v, %v, %v", c.fraction, c.dry, f, d, err)
@@ -513,7 +514,7 @@ func TestDBPool(t *testing.T) {
 			if err == nil && (gotMax != tt.wantMax || gotTimeout != tt.wantTimeout) {
 				t.Fatalf("got (%d, %s), want (%d, %s)", gotMax, gotTimeout, tt.wantMax, tt.wantTimeout)
 			}
-			if tt.wantErr && (Config{AppEnv: "development", DBMaxConns: tt.max, DBStatementTimeout: tt.tmo}).Validate() == nil {
+			if tt.wantErr && (Config{AppEnv: "development", Port: "4000", DBMaxConns: tt.max, DBStatementTimeout: tt.tmo}).Validate() == nil {
 				t.Fatal("Validate should reject it too")
 			}
 		})
@@ -547,7 +548,7 @@ func TestUploadDailyBytes(t *testing.T) {
 			}
 		})
 	}
-	if err := (Config{AppEnv: "development", UploadDailyBytesPerShop: "lots"}).Validate(); err == nil {
+	if err := (Config{AppEnv: "development", Port: "4000", UploadDailyBytesPerShop: "lots"}).Validate(); err == nil {
 		t.Fatal("Validate should reject a bad UPLOAD_DAILY_BYTES_PER_SHOP")
 	}
 }
@@ -664,7 +665,7 @@ func TestReservedBucketsCoverFrontendRoutes(t *testing.T) {
 // production never ECPay's published test merchant or its stage servers.
 func TestECPaySettings(t *testing.T) {
 	dev := func(mut func(*Config)) Config {
-		c := Config{AppEnv: "development", ECPayEnv: "stage"}
+		c := Config{AppEnv: "development", Port: "4000", ECPayEnv: "stage"}
 		mut(&c)
 		return c
 	}

@@ -238,6 +238,7 @@ function VariantRow({
   useUnsavedChanges(dirty && !busy, t(locale, "dash.unsavedConfirm"));
 
   async function save() {
+    if (!dirty || busy) return; // aria-disabled, not disabled, keeps focus on the button after saving (#641)
     setSaved(false);
     // An untouched stored price is kept even when today's minimum refuses it
     // (an NT$0 option from before #358), so it can still be switched off (#481).
@@ -339,7 +340,8 @@ function VariantRow({
           <Button
             type="button"
             pending={busy}
-            disabled={!dirty}
+            aria-disabled={!dirty}
+            className={dirty ? undefined : "opacity-50"}
             onClick={() => void save()}
             size="sm"
           >
@@ -365,11 +367,9 @@ function VariantRow({
           <ErrorSummary formId={`variant-${v.id}`} message={t(locale, fe.errors.form.key as MessageKey)} />
         </div>
       )}
-      {saved && (
-        <p role="status" className="mt-2 text-xs text-ink">
-          {t(locale, "cf.saved")}
-        </p>
-      )}
+      <p role="status" className="mt-2 text-xs text-ink empty:hidden">
+        {saved ? t(locale, "cf.saved") : ""}
+      </p>
     </li>
   );
 }
@@ -389,11 +389,13 @@ function AddVariantForm({
 }) {
   const [row, setRow] = useState<VariantDraft>({ grind: "WHOLE_BEAN", weightG: "", priceTwd: "", stock: "0" });
   const [busy, setBusy] = useState(false);
+  const [added, setAdded] = useState(false); // announced in the status region (#641)
   const fe = useFormErrors<"weight" | "price" | "stock">("variant-add", ADD_ORDER);
   useUnsavedChanges((row.weightG !== "" || row.priceTwd !== "" || row.stock !== "0") && !busy, t(locale, "dash.unsavedConfirm"));
 
   async function add(e: React.FormEvent) {
     e.preventDefault();
+    setAdded(false);
     // Validate together with the existing rows so duplicates are caught locally.
     const all: VariantDraft[] = [
       ...existing.map((v) => ({ grind: v.grind, weightG: String(v.weightG), priceTwd: String(v.priceTwd), stock: String(v.stock) })),
@@ -418,6 +420,7 @@ function AddVariantForm({
       });
       setRow({ grind: row.grind, weightG: "", priceTwd: "", stock: "0" });
       onAdded();
+      setAdded(true);
     } catch (err) {
       const { code, field, retryAfter } = toApiError(err);
       if (code === "CONFLICT") fe.failField("weight", { key: "cf.error.duplicate" });
@@ -497,6 +500,9 @@ function AddVariantForm({
         </Button>
       </div>
       <RowProblem id={fe.id(fe.first ?? "weight")}>{fe.first && fieldMessage(locale, fe.errors, fe.first)}</RowProblem>
+      <p role="status" className="mt-2 text-xs text-ink empty:hidden">
+        {added ? t(locale, "cf.variantAdded") : ""}
+      </p>
     </form>
   );
 }

@@ -138,6 +138,7 @@ export function Dashboard({ locale }: { locale: Locale }) {
     if (nodes === before.nodes || ordering) return;
     setOrdering(true);
     setOrderError(null);
+    setRowError(null); // a failed publish is stale once the seller moves on (#643)
     editCoffees((c) => restoreOrder(c, nodes.map((n) => n.id)));
     // A row moved to the top or bottom disables the arrow just pressed: focus its other arrow (#510).
     focusRowToggle(before.nodes[index].id, "[data-move]");
@@ -155,6 +156,7 @@ export function Dashboard({ locale }: { locale: Locale }) {
 
   async function loadMore() {
     setMore("loading");
+    setRowError(null);
     try {
       const r = await request(MY_SHOP_COFFEES, { offset: shop.coffees.nodes.length });
       const page = r.me?.shop?.coffees;
@@ -347,6 +349,7 @@ export function Dashboard({ locale }: { locale: Locale }) {
                         locale={locale}
                         onDeleted={() => {
                           deletedIds.current.add(c.id);
+                          setRowError(null);
                           editCoffees((list) => withoutCoffee(list, c.id));
                         }}
                       />

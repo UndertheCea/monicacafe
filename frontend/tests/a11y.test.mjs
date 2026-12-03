@@ -57,6 +57,19 @@ test("toggles that stay on screen use aria-disabled, not disabled, so focus is k
   }
 });
 
+test("option and shop-profile Save buttons keep focus; their status regions are always mounted (#641)", () => {
+  for (const f of ["components/dashboard/VariantManager.tsx", "components/dashboard/ShopProfileForm.tsx"]) {
+    const src = read(f);
+    assert.ok(!/(?<![-\w])disabled=\{!dirty\}/.test(src), `${f} has no disabled={!dirty}`);
+    assert.match(src, /aria-disabled=\{!dirty\}/, f);
+    assert.match(src, /if \(!dirty \|\| busy\) return/, f);
+    assert.ok(!/\{saved && \(\s*<p role="status"/.test(src), `${f} mounts the status with its text`);
+  }
+  const vm = read("components/dashboard/VariantManager.tsx");
+  assert.match(vm, /cf\.variantAdded/);
+  assert.ok(!/\{added && /.test(vm));
+});
+
 test("success messages sit in always-mounted role=status regions (#423)", () => {
   const account = read("components/account/AccountSettings.tsx");
   const details = read("components/dashboard/CoffeeDetailsForm.tsx");

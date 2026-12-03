@@ -133,7 +133,10 @@ export function CoffeeGallery({
             disabled={busy}
             onBusyChange={setUploading}
             label={t(locale, "img.addPhoto")}
-            onUploaded={(u) => save(appendImage(latest.current, u))}
+            onUploaded={async (u) => {
+              await save(appendImage(latest.current, u));
+              setError(null); // an old "couldn't save" goes once a save succeeds (#643)
+            }}
           />
         ) : (
           <p className="text-sm text-muted">{t(locale, "img.galleryFull", { max: MAX_COFFEE_IMAGES })}</p>

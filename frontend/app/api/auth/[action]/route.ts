@@ -30,7 +30,7 @@ import {
   clientAddress,
   jwtExpiryMs,
 } from "@/lib/auth/token";
-import { authErrorStatus } from "@/lib/errors";
+import { authErrorStatus, ORIGIN_REFUSED_FIELD } from "@/lib/errors";
 
 export const dynamic = "force-dynamic";
 
@@ -123,7 +123,10 @@ const str = (v: unknown) => (typeof v === "string" ? v : "");
 
 export async function POST(req: NextRequest, { params }: Ctx) {
   const { action } = await params;
-  if (!sameOrigin(req)) return fail(403, "FORBIDDEN", "cross-site request rejected");
+  // field "origin" tells this refusal apart from a backend FORBIDDEN (a suspended
+  // account at login, a shop owner deleting their account), so forms don't
+  // claim either (#646).
+  if (!sameOrigin(req)) return fail(403, "FORBIDDEN", "cross-site request rejected", ORIGIN_REFUSED_FIELD);
   // The backend rate-limits auth per client IP; pass on the address nginx saw
   // (X-Real-IP), never the client's own X-Forwarded-For (#211).
   const client = forwardingClient(clientAddress(req.headers.get("x-real-ip")));

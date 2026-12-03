@@ -56,7 +56,8 @@ export function deleteAccountErrorKey(
   field?: string,
 ): "account.error.deletePassword" | "account.delete.blockedShop" | "auth.error.unavailable" | "account.error.generic" {
   if (code === "BAD_USER_INPUT" && field === "password") return "account.error.deletePassword";
-  if (code === "FORBIDDEN") return "account.delete.blockedShop";
+  // The auth handler's Origin refusal (#646) is not the backend's "owns a shop".
+  if (code === "FORBIDDEN" && field !== "origin") return "account.delete.blockedShop";
   if (code === "UNAVAILABLE") return "auth.error.unavailable";
   return "account.error.generic";
 }

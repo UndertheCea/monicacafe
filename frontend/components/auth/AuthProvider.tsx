@@ -58,7 +58,7 @@ function withRefreshLock<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 // Resolves to the new session, or null when the server says the session is
-// over (401). Anything else (network error, 5xx, 429) rejects: the session may
+// over (401, or 403: the handler refused this host's Origin, #646). Anything else (network error, 5xx, 429) rejects: the session may
 // still be fine, so callers keep it and try again later (#228).
 function refreshSession(): Promise<SessionPayload | null> {
   if (!inflight) {

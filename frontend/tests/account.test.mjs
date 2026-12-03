@@ -64,6 +64,7 @@ test("deleteAccountErrorKey maps backend errors to messages", () => {
     [["BAD_USER_INPUT", "password"], "account.error.deletePassword"],
     [["BAD_USER_INPUT", "other"], "account.error.generic"],
     [["FORBIDDEN"], "account.delete.blockedShop"],
+    [["FORBIDDEN", "origin"], "account.error.generic"], // the BFF refused the Origin (#646)
     [["UNAVAILABLE"], "auth.error.unavailable"],
     [["INTERNAL"], "account.error.generic"],
   ];

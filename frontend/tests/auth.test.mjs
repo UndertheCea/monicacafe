@@ -163,11 +163,12 @@ test("the auth route sets and clears the hint with the refresh cookie (#234)", a
   assert.match(src, /cookies\.set\(SESSION_HINT_COOKIE, "1", \{[^}]*maxAge: REFRESH_MAX_AGE_S/s);
 });
 
-test("refreshOutcome: only a 401 ends the session (#228)", async () => {
+test("refreshOutcome: only a 401 (or the Origin 403) ends the session (#228, #646)", async () => {
   const { refreshOutcome } = await import("../lib/auth/token.ts");
   const cases = [
     [200, "session"],
     [401, "signedOut"],
+    [403, "signedOut"], // Origin refused: retrying can't pass it (#646)
     [null, "retry"], // network error
     [429, "retry"],
     [500, "retry"],

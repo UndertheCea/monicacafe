@@ -53,7 +53,7 @@ function Saved({ show, children }: { show: boolean; children: React.ReactNode })
 }
 
 export function AccountSettings({ locale }: { locale: Locale }) {
-  const { status } = useAuth();
+  const { status, signedOut } = useAuth();
   const router = useRouter();
   // Set while "sign out of all devices" / "delete account" runs: success sends
   // the user home, so the "signed out → log in" redirect below must not race it.
@@ -61,9 +61,9 @@ export function AccountSettings({ locale }: { locale: Locale }) {
   // it has to re-run the redirect, or the page stays on "Loading…" (#494).
   const [leaving, setLeaving] = useState(false);
   useEffect(() => {
-    const to = accountLoginRedirect(status, leaving);
+    const to = accountLoginRedirect(status, leaving, signedOut);
     if (to) router.replace(to);
-  }, [status, leaving, router]);
+  }, [status, leaving, signedOut, router]);
   if (status !== "authenticated") return <Notice>{t(locale, "dash.loading")}</Notice>;
   const onLeave = setLeaving;
   return (

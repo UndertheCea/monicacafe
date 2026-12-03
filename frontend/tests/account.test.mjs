@@ -123,3 +123,16 @@ test("accountLoginRedirect: a failed leave on an ended session still goes to log
     assert.equal(accountLoginRedirect(status, leaving), want, `${status} leaving=${leaving}`);
   }
 });
+
+test("accountLoginRedirect: a sign-out the user chose goes home, not to log in (#647)", () => {
+  const cases = [
+    ["anonymous", false, true, "/"],
+    ["anonymous", true, true, null], // sign out everywhere / delete running owns the redirect
+    ["anonymous", false, false, "/login?next=%2Faccount"],
+    ["authenticated", false, true, null],
+    ["loading", false, true, null],
+  ];
+  for (const [status, leaving, signedOut, want] of cases) {
+    assert.equal(accountLoginRedirect(status, leaving, signedOut), want, `${status} leaving=${leaving} signedOut=${signedOut}`);
+  }
+});

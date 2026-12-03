@@ -100,7 +100,13 @@ export function confirmFocusTarget(prev: ConfirmStep, next: ConfirmStep, returnF
  * Where /account sends a visitor whose session is gone, or null to stay (#494).
  * While "sign out of all devices" or "delete account" runs, that action owns the
  * redirect (home on success); once it fails, a signed-out visitor goes to log in.
+ * A visitor who signed out on purpose (the drawer's Log out, #647) goes home, not to log in.
  */
-export function accountLoginRedirect(status: "loading" | "anonymous" | "authenticated", leaving: boolean): string | null {
-  return status === "anonymous" && !leaving ? "/login?next=%2Faccount" : null;
+export function accountLoginRedirect(
+  status: "loading" | "anonymous" | "authenticated",
+  leaving: boolean,
+  signedOut = false,
+): string | null {
+  if (status !== "anonymous" || leaving) return null;
+  return signedOut ? "/" : "/login?next=%2Faccount";
 }

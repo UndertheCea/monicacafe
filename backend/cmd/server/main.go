@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/signal"
 	"runtime/debug"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -184,8 +185,9 @@ func run() error {
 		Playground:  cfg.AppEnv != "production",
 	})
 
+	apiPort, _ := cfg.ListenPort() // checked by cfg.Validate
 	httpSrv := &http.Server{
-		Addr:              ":" + cfg.Port,
+		Addr:              ":" + strconv.Itoa(apiPort),
 		Handler:           r,
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
@@ -195,7 +197,7 @@ func run() error {
 
 	errCh := make(chan error, 1)
 	go func() {
-		slog.Info("Moni Cafe API listening", "port", cfg.Port, "env", cfg.AppEnv)
+		slog.Info("Moni Cafe API listening", "port", apiPort, "env", cfg.AppEnv)
 		errCh <- httpSrv.ListenAndServe()
 	}()
 

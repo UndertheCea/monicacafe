@@ -355,10 +355,21 @@ func (c Config) MetricsListen() (string, error) {
 	if err != nil || perr != nil || n < 1 || n > 65535 {
 		return "", fmt.Errorf("config: METRICS_ADDR must be host:port (e.g. :9100) or empty to disable, got %q", c.MetricsAddr)
 	}
-	if port == strings.TrimSpace(c.Port) {
+	if api, err := c.ListenPort(); err == nil && api == n {
 		return "", fmt.Errorf("config: METRICS_ADDR port %s is the API's own PORT; metrics need a separate port", port)
 	}
 	return v, nil
+}
+
+// ListenPort validates PORT: a whole number from 1 to 65535 (the API listens
+// on ":" + PORT). Port 0 would bind a random port nginx can't find.
+func (c Config) ListenPort() (int, error) {
+	v := strings.TrimSpace(c.Port)
+	n, err := strconv.Atoi(v)
+	if err != nil || n < 1 || n > 65535 || strings.TrimLeft(v, "0123456789") != "" {
+		return 0, fmt.Errorf("config: PORT must be a port number from 1 to 65535, got %q", c.Port)
+	}
+	return n, nil
 }
 
 // DefaultTrustedProxies covers loopback and the private ranges docker
@@ -622,6 +633,9 @@ func (c Config) Validate() error {
 		return err
 	}
 	if _, err := c.RateLimits(); err != nil {
+		return err
+	}
+	if _, err := c.ListenPort(); err != nil {
 		return err
 	}
 	if _, err := c.MetricsListen(); err != nil {

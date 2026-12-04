@@ -15,6 +15,40 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 97 — 2026-12-04 — audit: dashboard save merges, flavour-note separators, comment "load more", tuning docs (six slices)
+PR: #671
+
+No session PR was open (only dependabot's #252), and no question has a new owner answer. Nothing was pickable (#219, #223, #226
+blocked on #199 / #200 / #201). Five Sonnet audits (seller dashboard frontend, dataloaders / shop + coffee visibility backend, scripts /
+compose / CI / backup docs, account + comments frontend, worker / sweeps / rate limits); the backend visibility, scripts and sweeps
+audits came back clean. Real gaps became slices.
+
+### Shipped (one line per slice: area — what — key files)
+- #665 frontend — the coffee details form and the gallery (and the shop profile form and its logo / banner) merge only the fields they
+  saved (`pickFields` / `omitFields`, `lib/dashboard/editorState.ts`): a slower details answer put back the old photo list, and the
+  next upload then sent it and dropped a photo on the server. The shop page now merges into the current shop.
+- #666 cross-cutting — `cleanFlavorNotes` refuses a note holding `,` `，` or `、` (the dashboard splits on them); `coffeeDetailsPatch`
+  compares against the notes as the box shows them, so a stored comma note isn't rewritten by an unrelated save.
+- #667 cross-cutting — DEPLOY.md "Tuning" table: range, default and the metric that says when to change `DB_*`, `RATE_LIMIT_*`,
+  `MEDIA_CLEANUP_*` and the prune intervals; the sweep metric lists `cart_prune`.
+- #668 frontend — a comment restore (after posting, or Back) that asks for fewer than a page and gets all of it no longer reads as the
+  end and hides "load more" (`fetchedPageSize`, `lib/comments.ts`).
+- #669 frontend — /account: NOT_FOUND from unfollow / unsave still removes the row (`removalDone`, `lib/saved.ts`); unfollowing a shop
+  suspended after the list loaded deletes the follow and answers NOT_FOUND (#282).
+- #670 frontend — the coffee page's "load more" counts deletes of loaded comments (`loadMoreOffset` / `loadMoreStale`, as #338) and
+  drops removed ids from the page (`withoutRemoved`).
+
+### Verification (what ran and passed; what was NOT tested and why)
+- Backend gofmt / build / vet / `go test -race ./...` with the integration tests against a local **PostgreSQL 16** test database.
+  Frontend `tsc`, lint, `npm test` (534 pass), `next build`; `docker compose config`; `check_brief.sh`.
+- Not run: smoke, Playwright (no Docker daemon); CI's `stack` job runs them. The races (#665, #670) are covered by pure-helper tests,
+  not a forced browser timing. No screenshots (no visual change).
+
+### Decisions / deferred (anything the next session or the owner should know)
+- Flavour notes can't contain `,` `，` `、` (#666); stored rows aren't rewritten. A delete on the server-rendered first comment page
+  while "load more" is in flight can still skip one comment until the refresh (#670 notes it). Legacy coffees missing #176's
+  required details must be completed before the edit form saves (by design). No new questions.
+
 ## Session 96 — 2026-12-04 — audit: FK race codes, comment edit probing + reported edits, ECPay URL hosts, METRICS_ADDR (five slices)
 PR: #664
 

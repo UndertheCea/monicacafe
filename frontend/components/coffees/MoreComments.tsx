@@ -1,14 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { COFFEE_COMMENTS, type CommentData } from "@/lib/api";
-import { COMMENTS_PAGE, appendComments, firstPageShifted, hasMoreComments, lastPageSize, loadedComments, withLoadedComments } from "@/lib/comments";
+import { COMMENTS_PAGE, appendComments, fetchedPageSize, firstPageShifted, hasMoreComments, lastPageSize, loadedComments, withLoadedComments, withoutRemoved } from "@/lib/comments";
 import { query } from "@/lib/graphql";
 import { t, type Locale } from "@/lib/i18n/dict";
 import { CommentItem } from "./CommentItem";
 import { Button } from "@/components/ui";
 import { focusLoadedRow } from "@/components/focusAfterRemoval";
-import { firstNewRow } from "@/lib/loadMore";
+import { firstNewRow, loadMoreOffset, loadMoreStale } from "@/lib/loadMore";
 
 /**
  * Comments after the server-rendered first page. Fetches anonymously (comments
@@ -64,10 +64,11 @@ export function MoreComments({
         let last = COMMENTS_PAGE;
         while (live && first.length + rows.length < want && last >= COMMENTS_PAGE) {
           const offset = first.length + rows.length;
-          const r = await query(COFFEE_COMMENTS, { id: coffeeId, limit: Math.min(COMMENTS_PAGE, want - offset), offset });
+          const limit = Math.min(COMMENTS_PAGE, want - offset);
+          const r = await query(COFFEE_COMMENTS, { id: coffeeId, limit, offset });
           const page = r.coffee?.comments ?? [];
           rows = appendComments(rows, page);
-          last = page.length;
+          last = fetchedPageSize(page.length, limit); // a smaller ask answered in full isn't the end (#668)
           if (page.length === 0) break;
         }
         if (live && rows.length > 0) {
@@ -84,19 +85,38 @@ export function MoreComments({
     // A new first page that shifted is a `reload`; one that didn't needs nothing fetched.
   }, [coffeeId, first.length, reload]);
 
+  // A loaded comment deleted while a page is in flight shifts the server's list left by one (#670): count removals
+  // so the fetch starts at the right offset and is retried if one overtook it, as the /account lists do (#338).
+  const removals = useRef(0);
+  const removedIds = useRef(new Set<string>());
+  function onDeleted(id: string) {
+    removals.current += 1;
+    removedIds.current.add(id);
+    setExtra((prev) => prev.filter((x) => x.id !== id));
+  }
+
   async function loadMore() {
     setBusy(true);
     setFailed(false);
     try {
-      const r = await query(COFFEE_COMMENTS, { id: coffeeId, limit: COMMENTS_PAGE, offset: shown.length });
-      const page = r.coffee?.comments ?? [];
-      setExtra((prev) => appendComments(prev, page));
+      const start = removals.current;
+      let page: CommentData[] = [];
+      for (let attempt = 0; ; attempt++) {
+        const before = removals.current;
+        const offset = loadMoreOffset(shown.length, start, before);
+        const r = await query(COFFEE_COMMENTS, { id: coffeeId, limit: COMMENTS_PAGE, offset });
+        page = r.coffee?.comments ?? [];
+        if (!loadMoreStale(before, removals.current, attempt)) break;
+      }
+      // A page read before a delete landed may still hold the deleted row: never bring it back.
+      const fresh = withoutRemoved(page, removedIds.current);
+      setExtra((prev) => appendComments(prev, fresh));
       setLastPage(page.length);
       // The last page removes the button: focus goes to the first comment it added (#510).
-      focusLoadedRow(firstNewRow(shown, page));
+      focusLoadedRow(firstNewRow(shown, fresh));
       try {
         window.history.replaceState(
-          withLoadedComments(window.history.state, coffeeId, appendComments(shown, page).length),
+          withLoadedComments(window.history.state, coffeeId, appendComments(withoutRemoved(shown, removedIds.current), fresh).length),
           "",
         );
       } catch {
@@ -119,7 +139,7 @@ export function MoreComments({
               comment={c}
               coffeePublished={coffeePublished}
               locale={locale}
-              onDeleted={(id) => setExtra((prev) => prev.filter((x) => x.id !== id))}
+              onDeleted={onDeleted}
             />
           ))}
         </ul>

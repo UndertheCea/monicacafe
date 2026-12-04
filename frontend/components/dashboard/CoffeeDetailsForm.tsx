@@ -5,6 +5,7 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { useUnsavedChanges } from "./useSellerSession";
 import { BREW_METHODS, FILTER_OPTIONS, ROAST_LEVELS } from "@/lib/api";
 import { UPDATE_COFFEE, type EditableCoffee } from "@/lib/dashboard/queries";
+import { omitFields } from "@/lib/dashboard/editorState";
 import {
   LIMITS,
   coffeeDetailsPatch,
@@ -122,7 +123,7 @@ export function CoffeeDetailsForm({
 }: {
   coffee: EditableCoffee;
   locale: Locale;
-  onSaved: (c: Omit<EditableCoffee, "variants">) => void;
+  onSaved: (c: Omit<EditableCoffee, "variants" | "imageUrls">) => void;
 }) {
   const { request } = useAuth();
   const [opts, setOpts] = useState<Options | null>(null);
@@ -179,7 +180,7 @@ export function CoffeeDetailsForm({
     fe.clear();
     try {
       const r = await request(UPDATE_COFFEE, { id: coffee.id, input: patch });
-      onSaved(r.updateCoffee);
+      onSaved(omitFields(r.updateCoffee, ["imageUrls"])); // the gallery owns the photos (#665)
       const s = detailsOf(r.updateCoffee);
       // Typing done while the request was in flight stays (#617).
       setDraft((cur) => mergeSavedDraft(cur, sentDraft, { ...s, notes: s.flavorNotes.join(", ") }));

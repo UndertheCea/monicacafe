@@ -6,6 +6,7 @@ import { toApiError } from "@/lib/graphql";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { UPDATE_COFFEE, type EditableCoffee } from "@/lib/dashboard/queries";
 import { MAX_COFFEE_IMAGES, appendImage, galleryLocked, moveItem, removeAt } from "@/lib/dashboard/upload";
+import { pickFields } from "@/lib/dashboard/editorState";
 import { t, type Locale } from "@/lib/i18n/dict";
 import { focusAfterRemoval, focusRowToggle } from "@/components/focusAfterRemoval";
 import { ImageUploader } from "./ImageUploader";
@@ -19,7 +20,7 @@ export function CoffeeGallery({
 }: {
   coffee: EditableCoffee;
   locale: Locale;
-  onSaved: (c: Omit<EditableCoffee, "variants">) => void;
+  onSaved: (c: Pick<EditableCoffee, "imageUrls">) => void;
 }) {
   const { request } = useAuth();
   const [busy, setBusy] = useState(false);
@@ -40,7 +41,7 @@ export function CoffeeGallery({
     const r = await request(UPDATE_COFFEE, { id: coffee.id, input: { imageUrls: next } });
     focusAfterRemoval(row); // a removed photo's <li> goes: keep the seller's place (#488)
     latest.current = r.updateCoffee.imageUrls;
-    onSaved(r.updateCoffee);
+    onSaved(pickFields(r.updateCoffee, ["imageUrls"])); // only the photos: the details form owns the rest (#665)
   }
 
   async function change(next: string[], row?: Element | null) {

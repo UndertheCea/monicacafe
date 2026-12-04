@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { MY_SHOP_PROFILE, UPDATE_SHOP, type EditableShop } from "@/lib/dashboard/queries";
+import { omitFields } from "@/lib/dashboard/editorState";
 import {
   LIMITS,
   inTaiwan,
@@ -115,7 +116,9 @@ export function ShopProfileForm({ locale }: { locale: Locale }) {
       </Notice>
     );
   }
-  const onSaved = (shop: EditableShop) => setLoad({ state: "ready", shop });
+  // Each part merges only the fields it saved into the CURRENT shop (#665).
+  const onSaved = (fields: Partial<EditableShop>) =>
+    setLoad((cur) => (cur.state === "ready" && cur.shop ? { state: "ready", shop: { ...cur.shop, ...fields } } : cur));
   // Session ended with the page open (#228): keep the editor (and what was
   // typed) mounted but disabled under an inline sign-in.
   const locked = view === "locked";
@@ -137,7 +140,7 @@ function ProfileEditor({
 }: {
   shop: EditableShop;
   locale: Locale;
-  onSaved: (s: EditableShop) => void;
+  onSaved: (s: Partial<EditableShop>) => void;
 }) {
   const { request } = useAuth();
   const [name, setName] = useState(shop.name);
@@ -196,7 +199,7 @@ function ProfileEditor({
     fe.clear();
     try {
       const r = await request(UPDATE_SHOP, { id: shop.id, input: patch });
-      onSaved(r.updateShop);
+      onSaved(omitFields(r.updateShop, ["logoUrl", "bannerUrl"])); // the image slots own those (#665)
       setSaved(true);
     } catch (err) {
       const e2 = toApiError(err);

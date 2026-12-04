@@ -370,3 +370,15 @@ test("coffeeTextHasBadChars: an API refusal of filled-in text with invisible cha
   assert.equal(coffeeTextHasBadChars("description", { description: "line one\r\nline two\n" }), false);
   assert.equal(coffeeTextHasBadChars("description", { description: "line\u200b one" }), true);
 });
+
+test("coffeeDetailsPatch leaves a stored note with a comma alone until the box changes (#666)", () => {
+  const before = { ...baseCoffee, flavorNotes: ["milk, dark", "Jasmine"] };
+  const shown = parseFlavorNotes(before.flavorNotes.join(", "));
+  assert.deepEqual(coffeeDetailsPatch(before, { ...before, flavorNotes: shown }), {});
+  assert.deepEqual(coffeeDetailsPatch(before, { ...before, flavorNotes: [...shown, "Plum"] }).flavorNotes, [
+    "milk",
+    "dark",
+    "Jasmine",
+    "Plum",
+  ]);
+});

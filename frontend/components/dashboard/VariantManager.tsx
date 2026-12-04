@@ -105,7 +105,7 @@ export function VariantManager({ coffeeId, locale }: { coffeeId: string; locale:
   const coffee = load.coffee;
   // Functional updates: rows save independently, so never build from this render's coffee.
   const replace = (v: DashboardVariant) => setLoad((cur) => replaceVariant(cur, v));
-  const merge = (c: Omit<EditableCoffee, "variants">) => setLoad((cur) => mergeCoffeeFields(cur, c));
+  const merge = (c: Partial<Omit<EditableCoffee, "variants">>) => setLoad((cur) => mergeCoffeeFields(cur, c));
 
   return (
     <div className="space-y-6">

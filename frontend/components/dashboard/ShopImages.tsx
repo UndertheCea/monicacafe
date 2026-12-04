@@ -5,6 +5,7 @@ import { dashWriteError, type DashWriteError } from "@/lib/dashboard/writeError"
 import { toApiError } from "@/lib/graphql";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { UPDATE_SHOP, type EditableShop } from "@/lib/dashboard/queries";
+import { pickFields } from "@/lib/dashboard/editorState";
 import { t, type Locale, type MessageKey } from "@/lib/i18n/dict";
 import { ImageUploader } from "./ImageUploader";
 import { Card, ConfirmButton, Picture, SectionTitle } from "@/components/ui";
@@ -17,7 +18,7 @@ export function ShopImages({
 }: {
   shop: EditableShop;
   locale: Locale;
-  onSaved: (s: EditableShop) => void;
+  onSaved: (s: Partial<EditableShop>) => void;
 }) {
   const { request } = useAuth();
   const [error, setError] = useState<DashWriteError | null>(null);
@@ -35,7 +36,7 @@ export function ShopImages({
 
   async function save(field: "logoUrl" | "bannerUrl", url: string) {
     const r = await request(UPDATE_SHOP, { id: shop.id, input: { [field]: url } });
-    onSaved(r.updateShop);
+    onSaved(pickFields(r.updateShop, [field])); // only this image: a slower answer must not undo another save (#665)
   }
 
   async function remove(field: "logoUrl" | "bannerUrl") {

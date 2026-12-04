@@ -270,8 +270,10 @@ export function coffeeDetailsPatch(before: CoffeeDetails, after: CoffeeDetails):
   // Variety, producer, region and altitude can be changed but not removed
   // (#176): a blank one is left to coffeeDetailsProblem, never sent.
   if (after.varietyId && after.varietyId !== before.varietyId) p.varietyId = after.varietyId;
-  const sameNotes =
-    after.flavorNotes.length === before.flavorNotes.length && after.flavorNotes.every((n, i) => n === before.flavorNotes[i]);
+  // Compared with the stored notes as the box shows them: a note stored with a comma (before #666) reads back as
+  // two, and an untouched box must not rewrite it.
+  const shown = parseFlavorNotes(before.flavorNotes.join(", "));
+  const sameNotes = after.flavorNotes.length === shown.length && after.flavorNotes.every((n, i) => n === shown[i]);
   if (!sameNotes) p.flavorNotes = after.flavorNotes;
   const producer = after.producer.trim();
   const region = after.region.trim();

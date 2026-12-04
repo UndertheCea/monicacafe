@@ -149,6 +149,25 @@ func TestCleanFlavorNotes(t *testing.T) {
 	}
 }
 
+// A note holding a separator the dashboard splits on is refused (#666).
+func TestCleanFlavorNotesSeparators(t *testing.T) {
+	for _, tt := range []struct {
+		note string
+		ok   bool
+	}{
+		{"milk chocolate", true},
+		{"黑糖．焦糖", true},
+		{"milk, dark", false},
+		{"莓果，柑橘", false},
+		{"莓果、柑橘", false},
+	} {
+		_, err := cleanFlavorNotes([]string{tt.note})
+		if (err == nil) != tt.ok {
+			t.Errorf("cleanFlavorNotes(%q) err = %v, want ok %v", tt.note, err, tt.ok)
+		}
+	}
+}
+
 func TestRequireFlavorNotes(t *testing.T) {
 	for _, tc := range []struct {
 		name  string

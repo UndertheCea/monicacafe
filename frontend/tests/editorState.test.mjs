@@ -50,3 +50,22 @@ test("withoutVariant drops only the deleted option and leaves other states alone
   assert.deepEqual(withoutVariant(cur, "zzz").coffee.variants, [{ id: "a" }, { id: "b" }]);
   for (const state of ["loading", "missing", "error"]) assert.deepEqual(withoutVariant({ state }, "a"), { state });
 });
+
+test("a slower details answer can't put back the gallery's photos (#665)", async () => {
+  const { pickFields, omitFields } = await import("../lib/dashboard/editorState.ts");
+  const start = ready([], { imageUrls: [], description: "old" });
+  // The gallery saved a photo first; the details save (sent before it) answers last with the old list.
+  const afterGallery = mergeCoffeeFields(start, pickFields({ id: "c", name: "Kenya", imageUrls: ["p1"], description: "old" }, ["imageUrls"]));
+  const afterDetails = mergeCoffeeFields(afterGallery, omitFields({ id: "c", name: "Kenya", imageUrls: [], description: "new" }, ["imageUrls"]));
+  assert.deepEqual(afterDetails.coffee.imageUrls, ["p1"]);
+  assert.equal(afterDetails.coffee.description, "new");
+});
+
+test("pickFields / omitFields copy, never mutate", async () => {
+  const { pickFields, omitFields } = await import("../lib/dashboard/editorState.ts");
+  const shop = { id: "s", name: "A", logoUrl: "l", bannerUrl: null };
+  assert.deepEqual(pickFields(shop, ["logoUrl"]), { logoUrl: "l" });
+  assert.deepEqual(pickFields(shop, ["bannerUrl"]), { bannerUrl: null }, "a cleared image is kept as null");
+  assert.deepEqual(omitFields(shop, ["logoUrl", "bannerUrl"]), { id: "s", name: "A" });
+  assert.deepEqual(shop, { id: "s", name: "A", logoUrl: "l", bannerUrl: null });
+});

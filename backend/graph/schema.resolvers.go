@@ -1333,7 +1333,7 @@ func (r *mutationResolver) AddComment(ctx context.Context, input model.AddCommen
 	}
 	cm, err := r.Store.CreateComment(ctx, c.UserID, co.ID, body)
 	if errors.Is(err, store.ErrInvalidReference) {
-		return nil, errUnauthenticated()
+		return nil, errMissingReference(err, "coffee")
 	}
 	if err != nil {
 		return nil, err
@@ -1484,8 +1484,8 @@ func (r *mutationResolver) SaveCoffee(ctx context.Context, id string) (*model.Co
 	}
 	if err := r.Store.SaveCoffee(ctx, c.UserID, co.ID); err != nil {
 		if errors.Is(err, store.ErrInvalidReference) {
-			// The account was deleted (or the coffee) between the checks.
-			return nil, errUnauthenticated()
+			// The account (or the coffee) was deleted between the checks.
+			return nil, errMissingReference(err, "coffee")
 		}
 		return nil, err
 	}
@@ -1554,8 +1554,8 @@ func (r *mutationResolver) FollowShop(ctx context.Context, id string) (*model.Sh
 	}
 	if err := r.Store.FollowShop(ctx, c.UserID, sh.ID); err != nil {
 		if errors.Is(err, store.ErrInvalidReference) {
-			// The account was deleted (or the shop) between the checks.
-			return nil, errUnauthenticated()
+			// The account (or the shop) was deleted between the checks.
+			return nil, errMissingReference(err, "shop")
 		}
 		return nil, err
 	}

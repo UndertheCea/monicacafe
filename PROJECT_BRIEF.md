@@ -47,7 +47,7 @@ in the seller's case (#111, #294); on the coffee page it is plain. Rules for any
 | Branded zh/en 404 + error boundary, Open Graph / canonical on detail pages, home and listings (search results `noindex`), Product + Store JSON-LD | Done (#92, #195) |
 | /login, /register, account menu, /account (display name, change password, saved coffees, my comments, download my data (#270), delete account) | Done |
 | Comments: add, delete, edit own (with "edited" marker), "店家 / Roaster" badge on the shop owner's replies | Done (#81, #82, #95, #96) |
-| Accessibility: skip link, one `main`; text ≥ 4.5:1 (tested from the tokens), 44 px tap targets, `lang` spans, count-only live region; axe clean on six pages | Done (#85, #231) |
+| Accessibility: skip link, one `main`; text ≥ 4.5:1 (tested from the tokens), 44 px tap targets, `lang` spans, count-only live region; axe clean on 13 pages (e2e) | Done (#85, #231, #264) |
 | Design system: tokens, flat cards, one `<Page>` width (#229); `components/ui` Button / Field / Card / headings / Badge / Picture, one box radius (#230); errors under each field + focus, `ConfirmButton` (#232) | Done |
 | Saved coffees + followed shops: toggles + counts, lists on /account, "Most saved" / "Most followed" sorts, home "From roasters you follow", follower count on cards + dashboard | Done (#87–#89, #97, #98, #102–#107) |
 | Account deletion for buyers (password re-check; comments, saves, sessions removed) | Done (#90, #91); sellers: #93 |

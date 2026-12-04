@@ -84,7 +84,7 @@ Goal: when the site is slow or broken, someone finds out from an alert, not from
 | `GET /health/ready` | API, and through nginx | Postgres answers **and** `schema_migrations` records the migration this build expects (`health.ExpectedMigration`). The object store is listed in the body (`ok` / `fail` / `disabled`) but never fails readiness: uploads break, browsing does not. Returns 503 when not ready. |
 | `GET /health` | API, and through nginx | Alias of `/health/ready`. |
 | `GET /api/health` | Next server, through nginx | `{"status","build","api"}`: the frontend build id and whether the API's `/health/ready` answered within 1.5 s. 503 when the API did not. |
-| `GET /metrics` | API, **internal port only** (`METRICS_ADDR`, `:9100` in compose) | Prometheus text format. Never routed by nginx and not published to the host: scrape it from inside the compose network (or a private network on your host), and keep that port closed in the firewall. |
+| `GET /metrics` | API, **internal port only** (`METRICS_ADDR`: `:9100` in compose, default `127.0.0.1:9100` (loopback) outside it) | Prometheus text format. Never routed by nginx and not published to the host: scrape it from inside the compose network (or a private network on your host), and keep that port closed in the firewall. |
 
 The health bodies name checks only, never error text; the reason is in the API log (`readiness check failed`).
 

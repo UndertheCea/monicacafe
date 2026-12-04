@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { COFFEE_COMMENTS, type CommentData } from "@/lib/api";
-import { COMMENTS_PAGE, appendComments, firstPageShifted, hasMoreComments, lastPageSize, loadedComments, withLoadedComments } from "@/lib/comments";
+import { COMMENTS_PAGE, appendComments, fetchedPageSize, firstPageShifted, hasMoreComments, lastPageSize, loadedComments, withLoadedComments } from "@/lib/comments";
 import { query } from "@/lib/graphql";
 import { t, type Locale } from "@/lib/i18n/dict";
 import { CommentItem } from "./CommentItem";
@@ -64,10 +64,11 @@ export function MoreComments({
         let last = COMMENTS_PAGE;
         while (live && first.length + rows.length < want && last >= COMMENTS_PAGE) {
           const offset = first.length + rows.length;
-          const r = await query(COFFEE_COMMENTS, { id: coffeeId, limit: Math.min(COMMENTS_PAGE, want - offset), offset });
+          const limit = Math.min(COMMENTS_PAGE, want - offset);
+          const r = await query(COFFEE_COMMENTS, { id: coffeeId, limit, offset });
           const page = r.coffee?.comments ?? [];
           rows = appendComments(rows, page);
-          last = page.length;
+          last = fetchedPageSize(page.length, limit); // a smaller ask answered in full isn't the end (#668)
           if (page.length === 0) break;
         }
         if (live && rows.length > 0) {

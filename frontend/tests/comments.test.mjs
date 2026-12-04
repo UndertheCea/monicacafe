@@ -194,3 +194,15 @@ test("deleteControl: author confirms, admin takedown needs a reason, others none
   assert.equal(deleteControl({ id: "x", role: "ADMIN" }, "a"), "takedown");
   assert.equal(deleteControl({ id: "x", role: "SELLER" }, "a"), "none");
 });
+
+test("fetchedPageSize: a smaller ask answered in full keeps 'load more' (#668)", async () => {
+  const { fetchedPageSize } = await import("../lib/comments.ts");
+  // 40 were on screen, one comment was posted: the restore asks offset 40 for 1 row and gets it.
+  assert.equal(fetchedPageSize(1, 1), COMMENTS_PAGE);
+  assert.equal(hasMoreComments(41, 101, fetchedPageSize(1, 1)), true);
+  assert.equal(fetchedPageSize(COMMENTS_PAGE, COMMENTS_PAGE), COMMENTS_PAGE);
+  // A short answer is the end.
+  assert.equal(fetchedPageSize(3, 7), 3);
+  assert.equal(hasMoreComments(44, 44, fetchedPageSize(3, 7)), false);
+  assert.equal(fetchedPageSize(0, 20), 0);
+});

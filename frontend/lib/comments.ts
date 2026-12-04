@@ -59,6 +59,15 @@ export function lastPageSize(fetched: number | null, firstLength: number): numbe
   return fetched ?? firstLength;
 }
 
+/**
+ * The page size to remember after a fetch that asked for `asked` rows (#668). Restoring the comments on screen asks
+ * for exactly as many as were shown, often fewer than a page; a full answer to that smaller ask says nothing about
+ * the end, so it counts as a full page and "load more" stays. Only a short answer means the list is done.
+ */
+export function fetchedPageSize(got: number, asked: number, pageSize = COMMENTS_PAGE): number {
+  return got >= asked ? pageSize : got;
+}
+
 /** Comments per page in the dashboard's "Recent comments" and /account's "My comments". */
 export const COMMENT_LIST_PAGE = 10;
 

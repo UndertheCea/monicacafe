@@ -206,3 +206,11 @@ test("fetchedPageSize: a smaller ask answered in full keeps 'load more' (#668)",
   assert.equal(hasMoreComments(44, 44, fetchedPageSize(3, 7)), false);
   assert.equal(fetchedPageSize(0, 20), 0);
 });
+
+test("withoutRemoved drops comments deleted while a page loaded (#670)", async () => {
+  const { withoutRemoved } = await import("../lib/comments.ts");
+  const page = [{ id: "a" }, { id: "b" }, { id: "c" }];
+  assert.deepEqual(withoutRemoved(page, new Set(["b"])), [{ id: "a" }, { id: "c" }]);
+  assert.deepEqual(withoutRemoved(page, new Set()), page);
+  assert.equal(page.length, 3, "input not mutated");
+});

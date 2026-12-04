@@ -206,3 +206,8 @@ export function firstPageShifted(
   const known = new Set([...prevFirst, ...extra].map((c) => c.id));
   return nextFirst.some((c) => !known.has(c.id));
 }
+
+/** A fetched page without the comments deleted on this page meanwhile (#670). */
+export function withoutRemoved<T extends { id: string }>(page: readonly T[], removed: ReadonlySet<string>): T[] {
+  return page.filter((c) => !removed.has(c.id));
+}

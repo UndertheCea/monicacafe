@@ -136,8 +136,8 @@ func TestSuspendUserClosesShopReports(t *testing.T) {
 	}
 }
 
-// TestReportedCommentStays (#630): the author can't delete a comment while a
-// report on it is open (CONFLICT, field "reports"); an unreported one goes as
+// TestReportedCommentStays (#630, #660): the author can't delete or edit a
+// comment while a report on it is open (CONFLICT, field "reports"); an unreported one goes as
 // before. Deleting the account still works and settles the open report, so
 // /admin isn't left with a report on nothing. Requires TEST_DATABASE_URL.
 func TestReportedCommentStays(t *testing.T) {
@@ -166,8 +166,26 @@ func TestReportedCommentStays(t *testing.T) {
 	reporter.mustDo(`mutation($tt: ReportTargetType!, $id: ID!) { report(targetType: $tt, targetId: $id, reason: SPAM) }`,
 		map[string]any{"tt": "COMMENT", "id": reported}, nil)
 
+	// Nor rewrite it (#660): the admin must see the text that was reported.
+	// Sending the same text is still a no-op, not a refusal; the other
+	// comment can be edited.
+	const upd = `mutation($id: ID!, $b: String!) { updateComment(id: $id, body: $b) { body } }`
+	r := author.do(upd, map[string]any{"id": reported, "b": "還可以"}, nil)
+	if len(r.Errors) == 0 || r.Errors[0].Extensions["code"] != "CONFLICT" || r.Errors[0].Extensions["field"] != "reports" {
+		t.Fatalf("editing a reported comment: errors = %+v, want CONFLICT on reports", r.Errors)
+	}
+	var body string
+	if err := pool.QueryRow(ctx, `SELECT body FROM comments WHERE id = $1`, reported).Scan(&body); err != nil {
+		t.Fatal(err)
+	}
+	if body != "很難喝" {
+		t.Fatalf("reported comment's body = %q, want it unchanged", body)
+	}
+	author.mustDo(upd, map[string]any{"id": reported, "b": "很難喝"}, nil)
+	author.mustDo(upd, map[string]any{"id": plain, "b": "還算不錯"}, nil)
+
 	const del = `mutation($id: ID!) { deleteComment(id: $id) }`
-	r := author.do(del, map[string]any{"id": reported}, nil)
+	r = author.do(del, map[string]any{"id": reported}, nil)
 	if len(r.Errors) == 0 || r.Errors[0].Extensions["code"] != "CONFLICT" || r.Errors[0].Extensions["field"] != "reports" {
 		t.Fatalf("deleting a reported comment: errors = %+v, want CONFLICT on reports", r.Errors)
 	}

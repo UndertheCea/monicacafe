@@ -115,10 +115,16 @@ export function commentInputErrorKey(body: string, max = COMMENT_MAX_CHARS): "co
   return commentLength(body) > max ? "comments.tooLong" : "comments.badChars";
 }
 
-/** Message key for a failed updateComment (RATE_LIMITED is handled by the caller with its wait time). */
-export function commentEditErrorKey(code: string): "comments.tooLong" | "comments.editGone" | "comments.editError" {
+/**
+ * Message key for a failed updateComment (RATE_LIMITED is handled by the caller with its wait time).
+ * CONFLICT: a report on the comment is open, so its text stays until an admin has looked (#660).
+ */
+export function commentEditErrorKey(
+  code: string,
+): "comments.tooLong" | "comments.editGone" | "comments.editReported" | "comments.editError" {
   if (code === "BAD_USER_INPUT") return "comments.tooLong";
   if (code === "NOT_FOUND") return "comments.editGone";
+  if (code === "CONFLICT") return "comments.editReported";
   return "comments.editError";
 }
 

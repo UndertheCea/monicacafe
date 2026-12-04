@@ -1389,6 +1389,10 @@ func (r *mutationResolver) UpdateComment(ctx context.Context, id string, body st
 		return nil, errNotFound("coffee")
 	}
 	updated, err := r.Store.UpdateCommentBody(ctx, id, text)
+	if errors.Is(err, store.ErrCommentReported) {
+		// The reported text stays until an admin has looked (#660, as #630).
+		return nil, errConflict("reports", "a report on this comment is waiting for an admin; try again later")
+	}
 	if errors.Is(err, store.ErrNotFound) {
 		return nil, errNotFound("comment")
 	}

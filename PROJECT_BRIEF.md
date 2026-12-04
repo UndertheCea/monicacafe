@@ -8,7 +8,7 @@ The order of the work ahead, and why, is in [`docs/ROADMAP.md`](docs/ROADMAP.md)
 Rewrite "Status", "Last session" and "Current focus" every session; keep this file under 250 lines
 (`scripts/check_brief.sh` enforces it in CI).
 
-Last updated: 2026-12-03 (after Session 95)
+Last updated: 2026-12-04 (after Session 96)
 
 ---
 
@@ -78,8 +78,8 @@ in the seller's case (#111, #294); on the coffee page it is plain. Rules for any
 
 ## Last session
 
-**Session 95**: no pickable slice, no owner answers. Six audits → five fixes: admin suspend prompt kept its action after a stale
-refusal (#652), announced prompt errors (#653), ECPay paid notification needs PaymentDate (#654), e2e ready waits (#655), search caps (#656).
+**Session 96**: no pickable slice, no owner answers. Four audits → five fixes: a coffee / shop deleted mid-request is NOT_FOUND, not a
+sign-out (#658); updateComment hides others' comments (#659); no editing a reported comment (#660); ECPay URLs need a host (#661); METRICS_ADDR loopback (#662).
 
 ## Current focus
 
@@ -90,7 +90,7 @@ refusal (#652), announced prompt errors (#653), ECPay paid notification needs Pa
    `ParsePaymentInfo`, reconcile with `QueryTrade`. **#12** (commission) and **#201** (legal) gate
    payouts and launch.
 2. **Hosting waits on #199** (HTTPS compose #219, blocked; checklist in `docs/DEPLOY.md`). Then a `worker` service.
-3. No pickable slice left. Sessions 43, 45–95 audited / fixed the code; stage 1 waits on
+3. No pickable slice left. Sessions 43, 45–96 audited / fixed the code; stage 1 waits on
    #219, #223, #226. Orders wait on #205; they take stock with `ReserveLines` (refuses non-public coffees, #326) and give it back with `ReleaseHold` (River job).
 4. Production: `TRUSTED_PROXIES` to the real proxies only; never publish :3000 / :4000 / :9100 (the BFF trusts X-Real-IP);
    `DB_MAX_CONNS` × API instances below `max_connections`; map tile provider (#10); owner: secret scanning + a branch

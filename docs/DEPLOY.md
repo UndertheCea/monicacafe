@@ -102,7 +102,7 @@ stays ready against a database that is already one migration ahead.
 | `moni_http_request_duration_seconds` | `route` | Latency per route. |
 | `moni_db_pool_*` | | Connections max / total / idle / in use, acquires, **empty acquires** (waited for a connection), cancelled acquires. |
 | `moni_rate_limit_rejections_total` | `bucket` (`login_ip`, `comment_user`, ...) | Who is being throttled. |
-| `moni_sweep_runs_total`, `moni_sweep_deleted_total` | `job` (`token_prune`, `media_cleanup`), `outcome` (`ok`, `error`, `skipped`) | Background sweeps. `skipped` = another instance held the advisory lock. |
+| `moni_sweep_runs_total`, `moni_sweep_deleted_total` | `job` (`token_prune`, `cart_prune`, `media_cleanup`), `outcome` (`ok`, `error`, `skipped`) | Background sweeps. `skipped` = another instance held the advisory lock. |
 | `moni_panics_total` | | Recovered panics. |
 
 No Prometheus or Grafana containers ship with the repo. Use your host's agent or a hosted Prometheus-compatible
@@ -157,6 +157,22 @@ git SHA) tags events with the build.
 The token-prune and orphaned-image sweeps take a Postgres advisory lock before each run, so with more than one API
 instance only one runs a given sweep at a time. On shutdown the API stops the sweeps and waits for them before it
 closes the database pool. Rate limits are still per instance (in memory).
+
+### Tuning (#667)
+
+The defaults suit one small VPS. Every value below is read at start (restart the `backend` service after a change);
+`.env.example` documents the format of each, and the API refuses to start on a value out of range.
+
+| Setting | Default | Change it when |
+|---|---|---|
+| `DB_MAX_CONNS` (5–1000) | 10 | `moni_db_pool_*` shows empty acquires climbing (requests waiting for a connection). Keep `DB_MAX_CONNS` × API instances (+ the worker, + `backup`, + a few for `psql`) below Postgres `max_connections` (100 by default). At least 5: the sweeps can hold 4 at once. |
+| `DB_STATEMENT_TIMEOUT` (≥ 1s, 0 = none) | 10s | Raise only if a slow log shows a legitimate query near the limit; it is what stops one bad query from holding a connection. |
+| `RATE_LIMIT_GRAPHQL_IP` | 600/1m | Many visitors share one address (an office, a carrier NAT) and get `RATE_LIMITED`; check `REAL_IP_FROM` / `TRUSTED_PROXIES` first, a wrong proxy list makes everyone one address. |
+| `RATE_LIMIT_LOGIN_*`, `RATE_LIMIT_REGISTER_IP`, `RATE_LIMIT_REFRESH_IP` | see `.env.example` | Only with a reason from the access log: lower under a credential-stuffing run, never off (0) in production. |
+| `RATE_LIMIT_*_USER` | see `.env.example` | `moni_rate_limit_rejections_total` shows a bucket throttling ordinary use. Limits are per instance, so N instances allow N× the burst. |
+| `MEDIA_CLEANUP_INTERVAL` (≥ 1m, 0 = off) / `MEDIA_CLEANUP_MIN_AGE` (≥ 1h) | 6h / 24h | Turn the sweep off (0) while restoring or moving the bucket; keep the age well above the 10-minute presign window. |
+| `MEDIA_CLEANUP_MAX_FRACTION` (0–1) / `MEDIA_CLEANUP_DRY_RUN` | 0.2 / false | A sweep logs that it refused to run (more than this share would go): run once with `DRY_RUN=true`, check the count, then raise the fraction for that one run. |
+| `TOKEN_PRUNE_INTERVAL` / `CART_PRUNE_INTERVAL` (≥ 1m, 0 = off) | 1h / 6h | Rarely; 0 only to stop a sweep while investigating. |
 
 ## Upgrading Postgres to a new major (manual, #317)
 

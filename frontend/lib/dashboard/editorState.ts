@@ -37,3 +37,22 @@ export function withoutVariant<C extends WithVariants>(cur: EditorLoad<C>, id: s
   if (cur.state !== "ready") return cur;
   return { state: "ready", coffee: { ...cur.coffee, variants: cur.coffee.variants.filter((x) => x.id !== id) } };
 }
+
+/**
+ * Only the fields one form saved, from a mutation's whole answer (#665). The coffee details form and the gallery (and
+ * the shop profile form and its logo / banner) save the same object independently; each answer carries every field as
+ * the server saw it at that moment, so merging all of it lets a slower answer put back a photo list (or profile) the
+ * other save already changed, and the next photo upload would then send the stale list and drop a photo on the server.
+ */
+export function pickFields<T extends object, K extends keyof T>(obj: T, keys: readonly K[]): Pick<T, K> {
+  const out = {} as Pick<T, K>;
+  for (const k of keys) if (k in obj) out[k] = obj[k];
+  return out;
+}
+
+/** Everything but the given fields (the details form's answer without the gallery's `imageUrls`). */
+export function omitFields<T extends object, K extends keyof T>(obj: T, keys: readonly K[]): Omit<T, K> {
+  const out = { ...obj };
+  for (const k of keys) delete out[k];
+  return out;
+}

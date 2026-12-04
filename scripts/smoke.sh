@@ -139,6 +139,13 @@ else
 fi
 check_status "$BASE_URL/coffees/00000000-0000-4000-8000-00000000dead" 404
 check_status "$BASE_URL/__no-such-page__" 404
+# The 404 page names itself in the tab, not just the site name (#673); zh-TW is the default locale.
+nf_title=$(curl -s --max-time 15 "$BASE_URL/__no-such-page__" | grep -o '<title>[^<]*</title>' | head -1 || true)
+if [[ "$nf_title" == "<title>找不到這個頁面 | "* ]]; then
+  echo "ok   404 title: $nf_title"
+else
+  echo "FAIL 404 title: ${nf_title:-none}"; fail=1
+fi
 
 # nginx (#64): text responses are gzipped when the client asks; the Server
 # header carries no version. Skipped when BASE_URL bypasses nginx.
@@ -604,7 +611,10 @@ fi
 static_path=$(grep -o '/_next/static/[^"]*\.\(js\|css\)' <<<"${home:-}" | head -1 || true)
 if [[ -n "$static_path" ]]; then
   static_hdrs=$(curl -s -o /dev/null -D - --max-time 15 "$BASE_URL$static_path") || static_hdrs=""
-  if [[ "$BASE_URL" != "$API_URL" ]] || grep -qi '^cache-control: public, max-age=31536000, immutable' <<<"$static_hdrs"; then
+  if [[ "$BASE_URL" != "$API_URL" ]]; then
+    # nginx sets this header; don't report a pass that wasn't checked (#674).
+    echo "skip /_next/static/ cache header (BASE_URL bypasses nginx)"
+  elif grep -qi '^cache-control: public, max-age=31536000, immutable' <<<"$static_hdrs"; then
     echo "ok   /_next/static/ asset has the long immutable cache header"
   else
     echo "FAIL $static_path cache-control: $(grep -i '^cache-control:' <<<"$static_hdrs" | tr -d '\r')"; fail=1

@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 97 — 2026-12-04 — audit: dashboard save merges, flavour-note separators, comment "load more", tuning docs (six slices)
-PR: #TBD
+PR: #671
 
 No session PR was open (only dependabot's #252), and no question has a new owner answer. Nothing was pickable (#219, #223, #226
 blocked on #199 / #200 / #201). Five Sonnet audits (seller dashboard frontend, dataloaders / shop + coffee visibility backend, scripts /

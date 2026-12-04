@@ -1333,7 +1333,7 @@ func (r *mutationResolver) AddComment(ctx context.Context, input model.AddCommen
 	}
 	cm, err := r.Store.CreateComment(ctx, c.UserID, co.ID, body)
 	if errors.Is(err, store.ErrInvalidReference) {
-		return nil, errUnauthenticated()
+		return nil, errMissingReference(err, "coffee")
 	}
 	if err != nil {
 		return nil, err
@@ -1367,8 +1367,10 @@ func (r *mutationResolver) UpdateComment(ctx context.Context, id string, body st
 	}
 	// Only the author: an admin may remove a comment but never put words in
 	// someone else's mouth.
+	// Someone else's comment answers like a missing one, as deleteComment
+	// does, so ids can't be probed (#659).
 	if cm.UserID != c.UserID {
-		return nil, errForbidden("you can only edit your own comments")
+		return nil, errNotFound("comment")
 	}
 	if cm.Body == text {
 		return toComment(cm), nil
@@ -1387,6 +1389,10 @@ func (r *mutationResolver) UpdateComment(ctx context.Context, id string, body st
 		return nil, errNotFound("coffee")
 	}
 	updated, err := r.Store.UpdateCommentBody(ctx, id, text)
+	if errors.Is(err, store.ErrCommentReported) {
+		// The reported text stays until an admin has looked (#660, as #630).
+		return nil, errConflict("reports", "a report on this comment is waiting for an admin; try again later")
+	}
 	if errors.Is(err, store.ErrNotFound) {
 		return nil, errNotFound("comment")
 	}
@@ -1484,8 +1490,8 @@ func (r *mutationResolver) SaveCoffee(ctx context.Context, id string) (*model.Co
 	}
 	if err := r.Store.SaveCoffee(ctx, c.UserID, co.ID); err != nil {
 		if errors.Is(err, store.ErrInvalidReference) {
-			// The account was deleted (or the coffee) between the checks.
-			return nil, errUnauthenticated()
+			// The account (or the coffee) was deleted between the checks.
+			return nil, errMissingReference(err, "coffee")
 		}
 		return nil, err
 	}
@@ -1554,8 +1560,8 @@ func (r *mutationResolver) FollowShop(ctx context.Context, id string) (*model.Sh
 	}
 	if err := r.Store.FollowShop(ctx, c.UserID, sh.ID); err != nil {
 		if errors.Is(err, store.ErrInvalidReference) {
-			// The account was deleted (or the shop) between the checks.
-			return nil, errUnauthenticated()
+			// The account (or the shop) was deleted between the checks.
+			return nil, errMissingReference(err, "shop")
 		}
 		return nil, err
 	}

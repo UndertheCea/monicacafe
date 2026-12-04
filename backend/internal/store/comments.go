@@ -61,18 +61,31 @@ func (s *Store) CommentsByIDs(ctx context.Context, ids []string) (map[string]*Co
 }
 
 // UpdateCommentBody replaces a comment's text and sets edited_at. Text equal
-// to the current body changes nothing (edited_at stays as it was). Returns
-// ErrNotFound if the comment does not exist.
+// to the current body changes nothing (edited_at stays as it was). A comment
+// with an open report keeps its text until an admin has looked at it (#660,
+// as deletes do, #630): ErrCommentReported. The check and the update are one
+// statement. Returns ErrNotFound if the comment does not exist.
 func (s *Store) UpdateCommentBody(ctx context.Context, id, body string) (*Comment, error) {
-	return scanComment(s.db.QueryRow(ctx, `
+	c, err := scanComment(s.db.QueryRow(ctx, `
 		WITH upd AS (
 			UPDATE comments SET body = $2, edited_at = now()
 			WHERE id = $1 AND body IS DISTINCT FROM $2
+			  AND NOT EXISTS (SELECT 1 FROM reports
+				WHERE target_type = 'COMMENT' AND target_id = $1 AND status = 'OPEN')
 			RETURNING id, user_id, coffee_id, body, created_at, edited_at
 		)
 		SELECT `+commentCols("upd")+` FROM upd
 		UNION ALL
 		SELECT `+commentColumns+` FROM comments WHERE id = $1 AND NOT EXISTS (SELECT 1 FROM upd)`, id, body))
+	if err != nil {
+		return nil, err
+	}
+	// The row came back unchanged although the text differs: only an open
+	// report stops the update.
+	if c.Body != body {
+		return nil, ErrCommentReported
+	}
+	return c, nil
 }
 
 // DeleteComment removes a comment. Returns ErrNotFound if it does not exist.
@@ -87,8 +100,9 @@ func (s *Store) DeleteComment(ctx context.Context, id string) error {
 	return nil
 }
 
-// ErrCommentReported: the author tried to delete a comment that has an open
-// report; it stays until an admin has looked at it (#630).
+// ErrCommentReported: the author tried to delete (#630) or edit (#660) a
+// comment that has an open report; it stays as it is until an admin has
+// looked at it.
 var ErrCommentReported = errors.New("store: the comment has an open report")
 
 // DeleteOwnComment removes a comment for its author unless a report on it is

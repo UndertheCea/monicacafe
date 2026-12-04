@@ -116,6 +116,7 @@ test("commentEditState gates Save", () => {
 test("commentEditErrorKey maps API codes", () => {
   assert.equal(commentEditErrorKey("BAD_USER_INPUT"), "comments.tooLong");
   assert.equal(commentEditErrorKey("NOT_FOUND"), "comments.editGone");
+  assert.equal(commentEditErrorKey("CONFLICT"), "comments.editReported");
   assert.equal(commentEditErrorKey("FORBIDDEN"), "comments.editError");
   assert.equal(commentEditErrorKey("INTERNAL"), "comments.editError");
 });

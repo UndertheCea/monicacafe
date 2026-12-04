@@ -1268,3 +1268,15 @@ func coffeeCapErr(n int, err error) error {
 	}
 	return nil
 }
+
+// errMissingReference maps a foreign-key refusal on a viewer's insert (a
+// comment, save or follow): the viewer's own row gone (the account was
+// deleted mid-request) is UNAUTHENTICATED; the target gone (the coffee or
+// shop was deleted between the lookup and the insert) is NOT_FOUND, so the
+// client doesn't sign out over someone else's delete (#658).
+func errMissingReference(err error, what string) error {
+	if strings.HasSuffix(store.ViolatedConstraint(err), "_user_id_fkey") {
+		return errUnauthenticated()
+	}
+	return errNotFound(what)
+}

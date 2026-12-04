@@ -147,7 +147,9 @@ type Mutation {
   addComment(input: AddCommentInput!): Comment!
   # Author only (admins can delete but not rewrite). Same body rules and rate
   # limit as addComment; the coffee must still be published. Unchanged text
-  # returns the comment as it is, without setting editedAt.
+  # returns the comment as it is, without setting editedAt. Anyone else's
+  # comment is NOT_FOUND (#659); one with an open report is CONFLICT (field
+  # "reports") until an admin has looked (#660).
   updateComment(id: ID!, body: String!): Comment!
   # The author, or an admin. An admin deleting someone else's comment is
   # recorded in the audit log and needs a reason (1–500 characters, #421);

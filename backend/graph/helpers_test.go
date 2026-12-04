@@ -1154,3 +1154,26 @@ func TestValidateCoords(t *testing.T) {
 		})
 	}
 }
+
+// A foreign-key refusal on a comment / save / follow insert: only the
+// viewer's own row gone signs them out; a deleted coffee or shop is
+// NOT_FOUND (#658).
+func TestErrMissingReference(t *testing.T) {
+	cases := []struct {
+		constraint, want string
+	}{
+		{"comments_user_id_fkey", CodeUnauthenticated},
+		{"saved_coffees_user_id_fkey", CodeUnauthenticated},
+		{"shop_follows_user_id_fkey", CodeUnauthenticated},
+		{"comments_coffee_id_fkey", CodeNotFound},
+		{"saved_coffees_coffee_id_fkey", CodeNotFound},
+		{"shop_follows_shop_id_fkey", CodeNotFound},
+		{"", CodeNotFound},
+	}
+	for _, tc := range cases {
+		err := errMissingReference(&store.ConstraintError{Kind: store.ErrInvalidReference, Constraint: tc.constraint}, "coffee")
+		if got := codeOf(err); got != tc.want {
+			t.Errorf("%q: code %s, want %s", tc.constraint, got, tc.want)
+		}
+	}
+}

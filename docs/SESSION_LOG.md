@@ -15,6 +15,37 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 96 — 2026-12-04 — audit: FK race codes, comment edit probing + reported edits, ECPay URL hosts, METRICS_ADDR (five slices)
+PR: #664
+
+No session PR was open (only dependabot's #252), and no question has a new owner answer. Nothing was pickable (#219, #223, #226
+blocked on #199 / #200 / #201). Four Sonnet audits (ECPay + money / twfmt / config, frontend listing helpers + SEO pages, store
+follows / saved / comments / users / reports / moderation, docs ↔ config drift); the listing helpers, money / twfmt and pagination /
+count agreement came back clean. Real gaps became slices; #663 (cards' "from NT$" vs stock) was filed, then closed: the API's
+`isAvailable` already means in stock (#456).
+
+### Shipped (one line per slice: area — what — key files)
+- #658 backend — `addComment` / `saveCoffee` / `followShop`: a foreign-key refusal is UNAUTHENTICATED only for the viewer's own
+  row (`*_user_id_fkey`); a coffee or shop deleted between lookup and insert is NOT_FOUND (`errMissingReference`, `graph/helpers.go`).
+- #659 backend — `updateComment` on someone else's comment answers NOT_FOUND like a missing one (as `deleteComment`), so ids can't be probed.
+- #660 cross-cutting — an author can't rewrite a comment while a report on it is open (reports keep no copy of the text):
+  `UpdateCommentBody` checks in the same statement → `ErrCommentReported` → CONFLICT on `reports`; the edit box says why
+  (`comments.editReported`, `commentEditErrorKey`). Same text is still a no-op.
+- #661 backend — ECPay checkout URLs need a host name (`https://:443/x` passed) and no `#fragment` (`httpsURL`).
+- #662 cross-cutting — `.env.example` no longer sets an active `METRICS_ADDR=:9100`, which overrode the loopback default for an
+  API run outside compose (compose sets `:9100` itself); DEPLOY.md names the default; the brief's axe count is 13 pages.
+
+### Verification (what ran and passed; what was NOT tested and why)
+- Backend gofmt / build / vet / `go test -race ./...` with the integration tests against a local **PostgreSQL 16** test database.
+  Frontend `tsc`, lint, `npm test` (528 pass), `next build`; `docker compose config`; `check_brief.sh`.
+- Not run: smoke, Playwright (no Docker daemon); CI's `stack` job runs them. No browser check of the new edit message; no
+  screenshots (no visual change). The #658 race is covered by a unit test of the mapping, not a forced concurrent delete.
+
+### Decisions / deferred (anything the next session or the owner should know)
+- Seen, not changed: a report created in the instant between `DeleteOwnComment`'s check and its commit can stay OPEN on a deleted
+  comment (/admin shows it with no target; very unlikely); `parseTrade` refuses a raw `;` in a QueryTradeInfo reply (fails safe);
+  DEPLOY.md lacks a tuning table for `DB_*`, `RATE_LIMIT_*`, `MEDIA_CLEANUP_*`. No new questions.
+
 ## Session 95 — 2026-12-03 — audit: admin prompt action flip, announced prompt errors, ECPay paid date, e2e ready waits, search caps (five slices)
 PR: #657
 

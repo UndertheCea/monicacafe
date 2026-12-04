@@ -44,3 +44,9 @@ test("hasMoreSaved needs a full last page and fewer shown than the total", () =>
   ];
   for (const [shown, total, last, want] of cases) assert.equal(hasMoreSaved(shown, total, last), want);
 });
+
+test("removalDone: NOT_FOUND still removes the row (#669)", async () => {
+  const { removalDone } = await import("../lib/saved.ts");
+  assert.equal(removalDone("NOT_FOUND"), true);
+  for (const code of ["RATE_LIMITED", "UNAUTHENTICATED", "INTERNAL_SERVER_ERROR", "NETWORK", ""]) assert.equal(removalDone(code), false, code);
+});

@@ -51,3 +51,12 @@ export function withoutSaved<T extends { id: string }>(list: { total: number; no
 export function hasMoreSaved(shown: number, total: number, lastPageSize: number, pageSize = SAVED_PAGE): boolean {
   return shown < total && lastPageSize >= pageSize;
 }
+
+/**
+ * Whether a failed unsave / unfollow from an /account list still removed the row (#669). Unfollowing a shop that was
+ * suspended after the list loaded deletes the follow, then answers NOT_FOUND (a suspended shop isn't returned, #282);
+ * a target that no longer exists has nothing left to remove either. Either way the row should go.
+ */
+export function removalDone(code: string): boolean {
+  return code === "NOT_FOUND";
+}

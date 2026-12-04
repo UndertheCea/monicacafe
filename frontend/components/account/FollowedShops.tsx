@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { toApiError } from "@/lib/graphql";
 import { useLoadMore } from "@/components/useLoadMore";
 import { focusAfterRemoval, focusLoadedRow } from "@/components/focusAfterRemoval";
 import { emptiedWithMore, firstNewRow } from "@/lib/loadMore";
 import { MY_FOLLOWED_SHOPS, UNFOLLOW_SHOP, type ShopSummary } from "@/lib/api";
 import { FOLLOWED_PAGE } from "@/lib/follows";
 import { t, type Locale } from "@/lib/i18n/dict";
-import { hasMoreSaved, withoutSaved } from "@/lib/saved";
+import { hasMoreSaved, removalDone, withoutSaved } from "@/lib/saved";
 import { ShopLogo } from "@/components/shops/ShopLogo";
 import { Button, Card, SectionTitle } from "@/components/ui";
 import { cardCount, pluralKey } from "@/lib/plural";
@@ -76,7 +77,11 @@ export function FollowedShops({ locale }: { locale: Locale }) {
     setRemoving(id);
     setRemoveError(false);
     try {
-      await request(UNFOLLOW_SHOP, { id });
+      try {
+        await request(UNFOLLOW_SHOP, { id });
+      } catch (err) {
+        if (!removalDone(toApiError(err).code)) throw err; // already gone: still remove the row (#669)
+      }
       focusAfterRemoval(row); // keep the visitor's place (#405)
       more.removed(id);
       setS((cur) => (cur.state === "ready" ? { ...cur, list: withoutSaved(cur.list, id) } : cur));

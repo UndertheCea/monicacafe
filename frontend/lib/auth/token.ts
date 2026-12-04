@@ -36,6 +36,17 @@ export function refreshRetryDelayMs(attempt: number): number {
  */
 export const SESSION_HINT_COOKIE = "mc_s";
 
+/**
+ * The `document.cookie` assignment that drops the session hint from page
+ * JavaScript (#672): when the logout request never reached the route handler
+ * (offline, proxy error), the httpOnly refresh cookie can't be cleared here,
+ * but without the hint the next page load doesn't refresh, so the browser
+ * stays signed out. The next sign-in overwrites the refresh cookie.
+ */
+export function clearSessionHintCookie(https: boolean): string {
+  return `${SESSION_HINT_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax${https ? "; Secure" : ""}`;
+}
+
 /** Whether a `document.cookie` string carries the session hint. */
 export function hasSessionHint(cookieHeader: string): boolean {
   return cookieHeader.split(";").some((c) => c.trim().startsWith(SESSION_HINT_COOKIE + "="));

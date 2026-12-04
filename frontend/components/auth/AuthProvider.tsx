@@ -7,7 +7,7 @@
 import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, authedClient, toApiError, unavailable, type TypedDocument } from "@/lib/graphql";
 import type { SessionErrorBody, SessionPayload, SessionUser } from "@/lib/auth/session";
-import { createAuthEpoch, hasSessionHint, nextSessionKey, type SessionKey, localExpiry, refreshDelayMs, refreshOutcome, refreshRetryDelayMs } from "@/lib/auth/token";
+import { clearSessionHintCookie, createAuthEpoch, hasSessionHint, nextSessionKey, type SessionKey, localExpiry, refreshDelayMs, refreshOutcome, refreshRetryDelayMs } from "@/lib/auth/token";
 import { rateLimitedFromStatus, retryAfterSeconds } from "@/lib/errors";
 import { forgetCartOnUserSwitch } from "@/lib/cartStore";
 
@@ -241,11 +241,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // result is dropped, and the logout waits for it (and, under the refresh
     // lock, for other tabs' refreshes) so it revokes the newest cookie.
     epoch.bump();
+    let cleared = false;
     try {
       await inflight?.catch(() => null);
       // The route handler revokes the session named by the httpOnly cookie.
-      await withRefreshLock(() => fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" }));
+      const res = await withRefreshLock(() => fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" }));
+      cleared = res.ok;
     } finally {
+      // Not cleared by the handler (offline, proxy error): drop the hint here,
+      // or the next page load refreshes and signs back in (#672).
+      if (!cleared) document.cookie = clearSessionHintCookie(location.protocol === "https:");
       epoch.bump();
       apply(null);
       setSignedOut(true);

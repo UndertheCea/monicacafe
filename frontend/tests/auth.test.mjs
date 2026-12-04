@@ -5,6 +5,7 @@ import {
   createAuthEpoch,
   SESSION_HINT_COOKIE,
   bearerToken,
+  clearSessionHintCookie,
   clientAddress,
   hasSessionHint,
   jwtExpiryMs,
@@ -280,4 +281,16 @@ test("a refresh without the refresh cookie clears the session hint too (#623)", 
   const src = await readFile(new URL("../app/api/auth/[action]/route.ts", import.meta.url), "utf8");
   const refresh = src.slice(src.indexOf('case "refresh"'), src.indexOf('case "password"'));
   assert.match(refresh, /if \(!token\) return clearCookie\(fail\(401/);
+});
+
+test("clearSessionHintCookie: expires the hint on the path it was set with (#672)", () => {
+  for (const [https, want] of [
+    [false, "mc_s=; Path=/; Max-Age=0; SameSite=Lax"],
+    [true, "mc_s=; Path=/; Max-Age=0; SameSite=Lax; Secure"],
+  ]) {
+    const got = clearSessionHintCookie(https);
+    assert.equal(got, want);
+    // Once applied, the browser's cookie string no longer carries the hint.
+    assert.equal(hasSessionHint(got.split(";")[0].replace("mc_s=", "other=")), false);
+  }
 });

@@ -167,14 +167,18 @@ func plainText(field, s string, max int) error {
 }
 
 // httpsURL: ECPay posts and redirects only to absolute https URLs of ≤ 200
-// characters.
+// characters, with a host name (not just ":443", #661) and no "#fragment",
+// which a server-to-server post can't carry.
 func httpsURL(field, raw string) error {
 	if len(raw) > maxURL {
 		return checkoutErr("%s is longer than %d characters", field, maxURL)
 	}
 	u, err := url.Parse(raw)
-	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil {
+	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil {
 		return checkoutErr("%s must be an absolute https:// URL", field)
+	}
+	if strings.Contains(raw, "#") {
+		return checkoutErr("%s must not have a #fragment", field)
 	}
 	return nil
 }

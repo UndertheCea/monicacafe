@@ -1367,8 +1367,10 @@ func (r *mutationResolver) UpdateComment(ctx context.Context, id string, body st
 	}
 	// Only the author: an admin may remove a comment but never put words in
 	// someone else's mouth.
+	// Someone else's comment answers like a missing one, as deleteComment
+	// does, so ids can't be probed (#659).
 	if cm.UserID != c.UserID {
-		return nil, errForbidden("you can only edit your own comments")
+		return nil, errNotFound("comment")
 	}
 	if cm.Body == text {
 		return toComment(cm), nil

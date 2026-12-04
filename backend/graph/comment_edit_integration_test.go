@@ -9,7 +9,7 @@ import (
 	"github.com/underthecea/monicacafe/backend/graph"
 )
 
-// TestUpdateComment covers updateComment: author only, body validation,
+// TestUpdateComment covers updateComment: author only (anyone else gets NOT_FOUND), body validation,
 // unchanged text leaves editedAt null, edits show on Coffee.comments, and a
 // coffee back in draft can't be commented on by editing. Requires TEST_DATABASE_URL.
 func TestUpdateComment(t *testing.T) {
@@ -66,8 +66,9 @@ func TestUpdateComment(t *testing.T) {
 		code   string
 	}{
 		{"signed out", anon, vars(id, "x"), graph.CodeUnauthenticated},
-		{"someone else", other, vars(id, "x"), graph.CodeForbidden},
-		{"shop owner", seller, vars(id, "x"), graph.CodeForbidden},
+		// Like a missing comment, so ids can't be probed (#659).
+		{"someone else", other, vars(id, "x"), graph.CodeNotFound},
+		{"shop owner", seller, vars(id, "x"), graph.CodeNotFound},
 		{"blank", author, vars(id, "   "), graph.CodeBadInput},
 		{"too long", author, vars(id, strings.Repeat("咖", 501)), graph.CodeBadInput},
 		{"unknown id", author, vars("00000000-0000-0000-0000-000000000000", "x"), graph.CodeNotFound},

@@ -284,3 +284,9 @@ test("shareMetadata uses the fallback only when the description is blank (#459)"
   assert.equal(m.twitter.description, "Floral");
   assert.equal(shareMetadata({ ...input, description: "", fallback: undefined }).description, "");
 });
+
+test("the root 404 titles itself \"page not found\" and isn't indexed (#673)", () => {
+  const src = readFileSync(new URL("../app/not-found.tsx", import.meta.url), "utf8");
+  assert.match(src, /export async function generateMetadata\(\)/);
+  assert.match(src, /errorPageMetadata\(t\(await getLocale\(\), "notFound\.title"\)\)/);
+});

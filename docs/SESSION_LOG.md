@@ -15,6 +15,37 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 98 — 2026-12-04 — audit: logout offline, 404 title, smoke honesty (three slices)
+PR: #675
+
+No session PR was open (only dependabot's #252), and no question has a new owner answer. Nothing was pickable (#219, #223, #226
+blocked on #199 / #200 / #201). Seven Sonnet audits on areas the last sessions hadn't covered: nginx / Dockerfiles / compose /
+migrate.sh / env drift, BFF auth routes + CSP proxy, /admin UI + admin resolvers, DB indexes vs store queries, i18n + form labels,
+frontend form limits vs backend validation, and tests that can't fail. Five came back clean. Each finding was checked in the code;
+two were false (admin `deleteComment` already spends the write token before `requireAdmin`; a suspended account's refresh answers
+401, not 403, so the BFF does clear its cookie). Three real ones became slices.
+
+### Shipped (one line per slice: area — what — key files)
+- #672 frontend — a logout POST that fails (offline, proxy error) left the readable `mc_s` hint, so the next page load refreshed and
+  signed the user back in; AuthProvider now drops the hint itself when the handler didn't answer 2xx (`clearSessionHintCookie`,
+  `lib/auth/token.ts`). The httpOnly refresh cookie is overwritten by the next sign-in and expires on its own.
+- #673 frontend — the root 404 (`app/not-found.tsx`) titles itself "找不到這個頁面 / Page not found" with noindex
+  (`errorPageMetadata`); before, the tab showed only the site name.
+- #674 cross-cutting — smoke.sh printed "ok" for the `/_next/static` cache header without reading it when `BASE_URL` bypasses nginx;
+  it now prints `skip`. Smoke also asserts the 404 title.
+
+### Verification (what ran and passed; what was NOT tested and why)
+- Backend gofmt / build / vet / `go test -race ./...` with the integration tests against a local **PostgreSQL 16** test database.
+  Frontend `tsc`, lint, `npm test` (536 pass), `next build`; `next start` + curl: the 404 title in zh-TW and English, noindex.
+  `docker compose config`; `check_brief.sh`; `bash -n scripts/smoke.sh`.
+- Not run: smoke, Playwright (no Docker daemon); CI's `stack` job runs them (incl. the new 404 title check). The offline logout was
+  not reproduced in a browser; the helper is unit-tested.
+
+### Decisions / deferred (anything the next session or the owner should know)
+- Seen, not changed: the admin taken-down-coffees queue sorts by `removed_at` without an index (admin-only, low volume); native
+  `minLength={8}` on password boxes counts UTF-16 units, so eight emoji are refused by the browser though the API accepts them
+  (theoretical). Audit returns are now mostly clean: further progress needs owner answers (#199, #200, #201, #205). No new questions.
+
 ## Session 97 — 2026-12-04 — audit: dashboard save merges, flavour-note separators, comment "load more", tuning docs (six slices)
 PR: #671
 

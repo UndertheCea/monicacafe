@@ -1,8 +1,15 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { t } from "@/lib/i18n/dict";
+import { errorPageMetadata } from "@/lib/seo";
 import { getLocale } from "@/lib/i18n/server";
 import { Page } from "@/components/Page";
 import { PageTitle } from "@/components/ui";
+
+/** The tab and screen readers say "page not found", not just the site name (#673). */
+export async function generateMetadata(): Promise<Metadata> {
+  return errorPageMetadata(t(await getLocale(), "notFound.title"));
+}
 
 /** Any unknown URL: branded, bilingual 404 (detail pages have their own). */
 export default async function NotFound() {

@@ -76,7 +76,7 @@ export function NavMenuList({
                         try {
                           await logout();
                         } catch {
-                          // Offline: the session is cleared locally anyway; still refresh.
+                          // Offline: signed out locally and the session hint dropped (#672); still refresh.
                         }
                         router.refresh();
                       }}

@@ -774,6 +774,9 @@ func (r *Resolver) coffeeImageURLs(urls []string, coffeeID string) ([]string, er
 const (
 	maxFlavorNotes   = 10
 	maxFlavorNoteLen = 30
+	// flavorNoteSeparators are what the dashboard splits its notes line on
+	// (parseFlavorNotes in frontend/lib/dashboard/validate.ts).
+	flavorNoteSeparators = ",，、"
 )
 
 // cleanFlavorNotes trims, de-duplicates (case-insensitively) and bounds flavor notes.
@@ -792,6 +795,11 @@ func cleanFlavorNotes(notes []string) ([]string, error) {
 			if badTextRune(r, false) {
 				return nil, errBadInput("flavorNotes", "flavorNotes contain characters that are not allowed")
 			}
+		}
+		// The dashboard edits notes as one comma / 、 separated line, so a note
+		// holding a separator would be split in two by the next save (#666).
+		if strings.ContainsAny(n, flavorNoteSeparators) {
+			return nil, errBadInput("flavorNotes", "a flavor note can't contain a comma or 、")
 		}
 		if utf8.RuneCountInString(n) > maxFlavorNoteLen {
 			return nil, errBadInput("flavorNotes", fmt.Sprintf("each flavor note must be at most %d characters", maxFlavorNoteLen))

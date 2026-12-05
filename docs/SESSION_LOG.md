@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 100 — 2026-12-05 — dependency bumps, sitemap outage answer (three slices)
-PR: #TBD
+PR: #680
 
 No session PR was open (only dependabot's #252, TypeScript 7, which typescript-eslint doesn't support yet), and no question has a new
 owner answer (#552's one comment is a session's own note). Nothing was pickable (#219, #223, #226 blocked on #199 / #200 / #201).

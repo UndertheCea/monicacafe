@@ -1,14 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { dashWriteError, type DashWriteError } from "@/lib/dashboard/writeError";
 import { toApiError } from "@/lib/graphql";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { UPDATE_SHOP, type EditableShop } from "@/lib/dashboard/queries";
-import { pickFields } from "@/lib/dashboard/editorState";
+import { pickFields, withFlag } from "@/lib/dashboard/editorState";
 import { t, type Locale, type MessageKey } from "@/lib/i18n/dict";
 import { ImageUploader } from "./ImageUploader";
 import { Card, ConfirmButton, Picture, SectionTitle } from "@/components/ui";
+
+type Field = "logoUrl" | "bannerUrl";
 
 /** Logo + banner for the shop profile page. Each change is saved immediately. */
 export function ShopImages({
@@ -23,6 +25,10 @@ export function ShopImages({
   const { request } = useAuth();
   const [error, setError] = useState<DashWriteError | null>(null);
   const [busy, setBusy] = useState(false);
+  // Each slot's upload, from file choice to its save: Remove waits for it, or the two saves race and the last one wins (#681).
+  const [uploading, setUploading] = useState<Partial<Record<Field, boolean>>>({});
+  const logoBusy = useCallback((on: boolean) => setUploading((cur) => withFlag(cur, "logoUrl", on)), []);
+  const bannerBusy = useCallback((on: boolean) => setUploading((cur) => withFlag(cur, "bannerUrl", on)), []);
   // Remove disappears with the image: once the save settles, focus moves to the slot's upload button (#488).
   const slots = useRef<Record<string, HTMLDivElement | null>>({});
   const refocus = useRef<string | null>(null);
@@ -39,7 +45,8 @@ export function ShopImages({
     onSaved(pickFields(r.updateShop, [field])); // only this image: a slower answer must not undo another save (#665)
   }
 
-  async function remove(field: "logoUrl" | "bannerUrl") {
+  async function remove(field: Field) {
+    if (uploading[field]) return;
     setBusy(true);
     setError(null);
     try {
@@ -81,6 +88,7 @@ export function ShopImages({
             targetId={shop.id}
             locale={locale}
             disabled={busy}
+            onBusyChange={field === "logoUrl" ? logoBusy : bannerBusy}
             label={t(locale, url ? "img.replace" : "img.upload")}
             onUploaded={async (u) => {
               await save(field, u);
@@ -92,7 +100,7 @@ export function ShopImages({
               question={t(locale, "img.removeConfirm")}
               confirmLabel={t(locale, "img.remove")}
               cancelLabel={t(locale, "confirm.cancel")}
-              busy={busy}
+              busy={busy || Boolean(uploading[field])}
               onConfirm={() => void remove(field)}
             >
               {t(locale, "img.remove")}

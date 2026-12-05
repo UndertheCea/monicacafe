@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 99 — 2026-12-05 — audit only: nothing to fix (no slices)
-PR: (this PR)
+PR: #676
 
 No session PR was open (only dependabot's #252), and no question has a new owner answer. Nothing was pickable (#219, #223, #226
 blocked on #199 / #200 / #201). Four Sonnet audits on areas the last sessions hadn't covered: /map + /shops + /shops/[slug] pages and

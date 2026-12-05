@@ -15,6 +15,30 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 100 — 2026-12-05 — dependency bumps, sitemap outage answer (three slices)
+PR: #680
+
+No session PR was open (only dependabot's #252, TypeScript 7, which typescript-eslint doesn't support yet), and no question has a new
+owner answer (#552's one comment is a session's own note). Nothing was pickable (#219, #223, #226 blocked on #199 / #200 / #201).
+`go list -m -u` and `npm outdated` showed updates dependabot hadn't opened; two Sonnet audits on angles not yet taken (time / dates /
+time zones end to end; dropped or mis-handled errors in Go and server components). The time audit was clean; the errors audit found one.
+
+### Shipped (one line per slice: area — what — key files)
+- #677 backend — `golang.org/x/crypto` v0.59.0 → v0.60.0 (`backend/go.mod`).
+- #678 frontend — `next` + `eslint-config-next` 16.4.6 → 16.5.0 (lock adds Next's optional `@next/safe-image-optimization-*` packages).
+- #679 frontend — `/sitemap.xml` rethrows a failed catalogue fetch (500) instead of a 200 with only the static pages, so crawlers keep
+  the previous sitemap during an outage (`app/sitemap.ts`).
+
+### Verification (what ran and passed; what was NOT tested and why)
+- Backend gofmt / build / vet / `go test ./...`, and `go test -race ./...` with the integration tests against a local **PostgreSQL 16**
+  test database. Frontend `tsc`, lint, `npm test` (536 pass), `next build`, `npm audit --omit=dev` (0). `next start` with an
+  unreachable API: `/sitemap.xml` 500 (error logged), `/robots.txt` 200. `docker compose config`; `check_brief.sh`.
+- Not run: smoke, Playwright (no Docker daemon); CI's `stack` job runs them (smoke checks the healthy sitemap).
+
+### Decisions / deferred (anything the next session or the owner should know)
+- Audit note not filed: the suspended-refresh path ignores a best-effort `RevokeUserRefreshTokens` error (tokens were already revoked
+  at suspension). No new questions.
+
 ## Session 99 — 2026-12-05 — audit only: nothing to fix (no slices)
 PR: #676
 

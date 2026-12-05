@@ -15,6 +15,29 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 99 — 2026-12-05 — audit only: nothing to fix (no slices)
+PR: #676
+
+No session PR was open (only dependabot's #252), and no question has a new owner answer. Nothing was pickable (#219, #223, #226
+blocked on #199 / #200 / #201). Four Sonnet audits on areas the last sessions hadn't covered: /map + /shops + /shops/[slug] pages and
+helpers; SEO (sitemap, robots, every `generateMetadata`, Product / Store JSON-LD); migrations 001–031 vs `internal/store` (CHECKs vs
+validation, FK actions on account deletion, triggers, indexes); open-a-shop + logo / banner / photo upload journeys end to end. All
+four came back clean. `npm audit` (frontend prod deps, e2e) reports 0 vulnerabilities.
+
+### Shipped (one line per slice: area — what — key files)
+- None. No real defect was found, so nothing was invented.
+
+### Verification (what ran and passed; what was NOT tested and why)
+- On master: backend gofmt / vet / `go test ./...`; frontend `tsc`, lint, `npm test` (536 pass); `check_brief.sh`.
+- Not run: integration tests, smoke, Playwright (no Docker daemon); govulncheck locally (CI's `security` job runs it).
+
+### Decisions / deferred (anything the next session or the owner should know)
+- Seen, not changed: a /shops card counts every published coffee (sold-out included) while the shop page's lineup header counts
+  in-stock ones, so a fully sold-out shop reads "5 coffees" on the card and "0" on its page; the page explains it ("Nothing in stock
+  right now…" + the archive count), so it was left as is. A reporter's `reports.note` stays (unlinked) after their account is deleted.
+- Audits have now covered the whole codebase several times with clean returns: further progress needs owner answers (#199, #200,
+  #201, #205). No new questions.
+
 ## Session 98 — 2026-12-04 — audit: logout offline, 404 title, smoke honesty (three slices)
 PR: #675
 

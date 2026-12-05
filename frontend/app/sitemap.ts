@@ -28,8 +28,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       collect(async (offset) => (await cachedServerQuery(SITEMAP_COFFEES, [CACHE_TAGS.sitemap], { limit: PAGE, offset })).coffees),
     ]);
   } catch (err) {
-    // API down: still serve the static pages rather than an error.
+    // API down: answer 500 rather than a valid sitemap with only the static
+    // pages. A crawler keeps its previous copy after an error and retries,
+    // instead of seeing every shop and coffee URL vanish (#679).
     console.error("sitemap: catalogue fetch failed", err);
+    throw err;
   }
   return sitemapEntries(base, shops, coffees);
 }

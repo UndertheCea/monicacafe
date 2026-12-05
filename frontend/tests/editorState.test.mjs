@@ -1,7 +1,7 @@
 // Coffee editor state updates (lib/dashboard/editorState.ts). Run with `npm test`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { afterReload, mergeCoffeeFields, replaceVariant, withoutVariant } from "../lib/dashboard/editorState.ts";
+import { afterReload, mergeCoffeeFields, reloadGuard, withFlag, replaceVariant, withoutVariant } from "../lib/dashboard/editorState.ts";
 
 const ready = (variants, extra = {}) => ({ state: "ready", coffee: { id: "c", name: "Kenya", variants, ...extra } });
 
@@ -37,9 +37,35 @@ test("afterReload only lets the first load fail the page", () => {
   const cur = ready([]);
   assert.equal(afterReload(cur, { state: "error" }), cur);
   assert.deepEqual(afterReload({ state: "loading" }, { state: "error" }), { state: "error" });
-  const fresh = ready([{ id: "a" }]);
-  assert.equal(afterReload(cur, fresh), fresh);
+  const fresh = ready([{ id: "a" }], { isPublished: false });
+  assert.deepEqual(afterReload(cur, fresh), fresh);
+  assert.equal(afterReload({ state: "loading" }, fresh), fresh);
   assert.deepEqual(afterReload(cur, { state: "missing" }), { state: "missing" });
+});
+
+test("a reload takes only the options and published flag once the editor shows (#682)", () => {
+  // The gallery saved a new photo while the reload (sent before it) was in flight.
+  const cur = ready([{ id: "a" }], { imageUrls: ["/media/1", "/media/2"], isPublished: false, producer: "New" });
+  const reloaded = ready([{ id: "a" }, { id: "b" }], { imageUrls: ["/media/1"], isPublished: true, producer: "Old" });
+  const got = afterReload(cur, reloaded);
+  assert.deepEqual(got.coffee.variants, [{ id: "a" }, { id: "b" }]);
+  assert.equal(got.coffee.isPublished, true);
+  assert.deepEqual(got.coffee.imageUrls, ["/media/1", "/media/2"], "the newer photo list stays");
+  assert.equal(got.coffee.producer, "New");
+});
+
+test("reloadGuard drops overtaken reloads and refetches after an option write (#682, #685)", () => {
+  const r = reloadGuard();
+  const first = r.start();
+  const second = r.start();
+  assert.equal(r.verdict(first), "drop", "a newer reload started");
+  assert.equal(r.verdict(second), "use");
+  const third = r.start();
+  r.wrote(); // an option save settled while the reload was in flight
+  assert.equal(r.verdict(third), "again");
+  const fourth = r.start();
+  assert.equal(r.verdict(fourth), "use", "a reload started after the write is current");
+  assert.equal(reloadGuard().verdict(first), "drop", "each editor counts on its own");
 });
 
 test("withoutVariant drops only the deleted option and leaves other states alone", () => {
@@ -68,4 +94,15 @@ test("pickFields / omitFields copy, never mutate", async () => {
   assert.deepEqual(pickFields(shop, ["bannerUrl"]), { bannerUrl: null }, "a cleared image is kept as null");
   assert.deepEqual(omitFields(shop, ["logoUrl", "bannerUrl"]), { id: "s", name: "A" });
   assert.deepEqual(shop, { id: "s", name: "A", logoUrl: "l", bannerUrl: null });
+});
+
+test("withFlag sets one slot's busy flag and keeps the object when nothing changes (#681)", () => {
+  const none = {};
+  assert.equal(withFlag(none, "logoUrl", false), none);
+  const logo = withFlag(none, "logoUrl", true);
+  assert.deepEqual(logo, { logoUrl: true });
+  assert.equal(withFlag(logo, "logoUrl", true), logo);
+  assert.deepEqual(withFlag(logo, "bannerUrl", true), { logoUrl: true, bannerUrl: true });
+  assert.deepEqual(withFlag(logo, "logoUrl", false), { logoUrl: false });
+  assert.deepEqual(none, {}, "input not mutated");
 });

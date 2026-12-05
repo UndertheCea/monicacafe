@@ -165,7 +165,8 @@ type Mutation {
   unsaveCoffee(id: ID!): Coffee
 
   # Followed shops (signed in). Following your own shop is BAD_USER_INPUT; an
-  # unknown shop is NOT_FOUND. Unfollowing returns null when the shop is gone.
+  # unknown shop is NOT_FOUND. Unfollowing returns null when the shop is gone;
+  # a suspended shop's follow is still removed, and the answer is NOT_FOUND.
   # Both are idempotent and return the shop with its new isFollowed /
   # followerCount.
   followShop(id: ID!): Shop!
@@ -463,7 +464,9 @@ type Coffee {
   # When it was taken down; null when takenDown is false (#497).
   takenDownAt: Time
   createdAt: Time!
-  # Last change to the coffee or any of its options (price, stock, …).
+  # Last change to the coffee or its options (price, availability, weight,
+  # grind, adding / removing one). A stock-only change leaves it alone:
+  # Variant.updatedAt moves with stock.
   updatedAt: Time!
 }
 

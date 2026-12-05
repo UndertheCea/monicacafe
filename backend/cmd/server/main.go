@@ -206,7 +206,7 @@ func run() error {
 	if addr, _ := cfg.MetricsListen(); addr != "" { // checked by cfg.Validate
 		mux := http.NewServeMux()
 		mux.Handle("/metrics", m.Handler())
-		metricsSrv = &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 5 * time.Second, WriteTimeout: 15 * time.Second}
+		metricsSrv = newMetricsServer(addr, mux)
 		go func() {
 			slog.Info("metrics listening", "addr", addr)
 			if err := metricsSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
@@ -297,4 +297,17 @@ func mediaJob(media *storage.Media, st *store.Store, every time.Duration, opts m
 			}
 			return res.Deleted, err
 		}}
+}
+
+// newMetricsServer builds the internal metrics listener with every timeout set,
+// so a stalled scraper cannot hold connections open (#684).
+func newMetricsServer(addr string, h http.Handler) *http.Server {
+	return &http.Server{
+		Addr:              addr,
+		Handler:           h,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      15 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
 }

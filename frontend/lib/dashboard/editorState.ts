@@ -27,9 +27,38 @@ export function mergeCoffeeFields<C extends WithVariants>(cur: EditorLoad<C>, fi
  * The state after a reload finishes. Only the first load may replace the page
  * with an error; once the editor is showing, a failed reload keeps it (and its
  * unsaved input) and the caller shows an inline error instead.
+ *
+ * Reloads follow option changes (add, delete, STOCK_CHANGED), so once the editor is showing a reload takes only the
+ * options and the published flag (#682). The details form and the gallery own the other fields: a photo saved while the
+ * reload was in flight must not be replaced by the reload's older list, or the next upload would send that list and
+ * drop the photo on the server (as #665 for saves).
  */
-export function afterReload<C>(cur: EditorLoad<C>, next: EditorLoad<C>): EditorLoad<C> {
-  return next.state === "error" && cur.state === "ready" ? cur : next;
+export function afterReload<C extends WithVariants & { isPublished: boolean }>(
+  cur: EditorLoad<C>,
+  next: EditorLoad<C>,
+): EditorLoad<C> {
+  if (cur.state !== "ready") return next;
+  if (next.state === "error") return cur;
+  if (next.state !== "ready") return next;
+  return { state: "ready", coffee: { ...cur.coffee, variants: next.coffee.variants, isPublished: next.coffee.isPublished } };
+}
+
+/**
+ * Orders the editor's reloads against each other and against option writes (#682, #685). Each reload takes a ticket;
+ * its answer is dropped when a newer reload started ("drop"), and fetched again when an option save, add or delete
+ * settled after the reload began ("again"): the answer may have been read before that write committed and would put
+ * the old price / stock back. Otherwise it is applied ("use").
+ */
+export type ReloadVerdict = "use" | "drop" | "again";
+export function reloadGuard() {
+  let reloads = 0;
+  let writes = 0;
+  return {
+    start: () => ({ reload: ++reloads, writes }),
+    wrote: () => void ++writes,
+    verdict: (ticket: { reload: number; writes: number }): ReloadVerdict =>
+      ticket.reload !== reloads ? "drop" : ticket.writes !== writes ? "again" : "use",
+  };
 }
 
 /** Drop one option from the current state (after a delete succeeded); any other state is left alone. */
@@ -55,4 +84,13 @@ export function omitFields<T extends object, K extends keyof T>(obj: T, keys: re
   const out = { ...obj };
   for (const k of keys) delete out[k];
   return out;
+}
+
+/**
+ * One slot's busy flag in a map of them, returning the same object when nothing changed so a repeated report doesn't
+ * re-render (#681: the shop logo and banner each lock their Remove while their own upload runs).
+ */
+export function withFlag<K extends string>(cur: Partial<Record<K, boolean>>, key: K, on: boolean): Partial<Record<K, boolean>> {
+  if (Boolean(cur[key]) === on) return cur;
+  return { ...cur, [key]: on };
 }

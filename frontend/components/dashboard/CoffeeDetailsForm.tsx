@@ -123,7 +123,7 @@ export function CoffeeDetailsForm({
 }: {
   coffee: EditableCoffee;
   locale: Locale;
-  onSaved: (c: Omit<EditableCoffee, "variants" | "imageUrls">) => void;
+  onSaved: (c: Omit<EditableCoffee, "variants" | "imageUrls" | "isPublished">) => void;
 }) {
   const { request } = useAuth();
   const [opts, setOpts] = useState<Options | null>(null);
@@ -180,7 +180,7 @@ export function CoffeeDetailsForm({
     fe.clear();
     try {
       const r = await request(UPDATE_COFFEE, { id: coffee.id, input: patch });
-      onSaved(omitFields(r.updateCoffee, ["imageUrls"])); // the gallery owns the photos (#665)
+      onSaved(omitFields(r.updateCoffee, ["imageUrls", "isPublished"])); // the gallery owns the photos (#665), reloads the published flag (#685)
       const s = detailsOf(r.updateCoffee);
       // Typing done while the request was in flight stays (#617).
       setDraft((cur) => mergeSavedDraft(cur, sentDraft, { ...s, notes: s.flavorNotes.join(", ") }));

@@ -15,6 +15,38 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 101 — 2026-12-05 — audit: dashboard save / reload races, API doc drift, metrics timeouts (five slices)
+PR: #686
+
+No session PR was open (only dependabot's #252, TypeScript 7), and no question has a new owner answer. Nothing was pickable (#219,
+#223, #226 blocked on #199 / #200 / #201); no direct Go / npm dependency had an update. Three Sonnet audits on angles not yet taken
+(Go concurrency / lifecycle / timeouts; client-side async lifecycle; the GraphQL contract schema ↔ resolvers ↔ frontend types), then a
+fourth on the race class the second one found. The Go concurrency audit was clean apart from the metrics listener's timeouts.
+
+### Shipped (one line per slice: area — what — key files)
+- #681 frontend — shop logo / banner: Remove is locked while that slot's upload runs (`withFlag`, `onBusyChange`), so the two saves
+  can't race and drop the photo just uploaded (`components/dashboard/ShopImages.tsx`).
+- #682 frontend — coffee editor: once showing, an options reload takes only `variants` + `isPublished` (`afterReload`), so a photo
+  saved meanwhile isn't replaced by the reload's older list (the next upload would then drop it on the server, as #665).
+- #685 frontend — the editor's reloads are ordered (`reloadGuard`): an overtaken reload is dropped, one an option save / add / delete
+  overtook is fetched again (it held the old price / stock); the details form leaves `isPublished` to the reloads.
+- #683 backend — schema comments: `Coffee.updatedAt` doesn't move on stock-only changes (#290); `unfollowShop` on a suspended shop
+  removes the follow and answers NOT_FOUND (#282). Generated code regenerated (comments only).
+- #684 backend — the internal metrics listener sets ReadTimeout and IdleTimeout (idle keep-alives were held forever;
+  `newMetricsServer`, `cmd/server`).
+
+### Verification (what ran and passed; what was NOT tested and why)
+- Backend gofmt / build / vet / `go test -race ./...` with the integration tests against a local **PostgreSQL 16** test database (on
+  master before the slices; the follow / takedown integration tests and `cmd/server` again after). Frontend `tsc`, lint, `npm test`
+  (539 pass), `next build`; `docker compose config`; `check_brief.sh`.
+- Not run: smoke, Playwright (no Docker daemon); CI's `stack` job runs them. The races are covered by pure-helper tests, not forced
+  browser timing. No screenshots (no visual change: Remove shows its existing busy state).
+
+### Decisions / deferred (anything the next session or the owner should know)
+- `unfollowShop` keeps answering NOT_FOUND for a suspended shop (documented rather than changed; the frontend already treats it as
+  done, #669). `onceLoader` caches a cancelled-context error for the rest of that one request (per-request loaders; left as is).
+  No new questions.
+
 ## Session 100 — 2026-12-05 — dependency bumps, sitemap outage answer (three slices)
 PR: #680
 

@@ -14,7 +14,7 @@ import {
 } from "@/lib/dashboard/queries";
 import { canManageCoffee } from "@/lib/dashboard/preview";
 import { LIMITS, parseWhole, variantProblems, type VariantDraft } from "@/lib/dashboard/validate";
-import { afterReload, latestOnly, mergeCoffeeFields, replaceVariant, withoutVariant, type EditorLoad } from "@/lib/dashboard/editorState";
+import { afterReload, mergeCoffeeFields, reloadGuard, replaceVariant, withoutVariant, type EditorLoad } from "@/lib/dashboard/editorState";
 import { addVariantErrorKey, followStored, rowPrice, variantRowDirty, variantSaveErrorKey, variantUpdateInput } from "@/lib/dashboard/variantSave";
 import { toApiError } from "@/lib/graphql";
 import { dashWriteError } from "@/lib/dashboard/writeError";
@@ -65,12 +65,15 @@ export function VariantManager({ coffeeId, locale }: { coffeeId: string; locale:
   }, [coffeeId, request]);
   // Reloads after add / delete / STOCK_CHANGED: a failure keeps the editor (and unsaved input) and shows an inline retry (#387).
   const [reloadFailed, setReloadFailed] = useState(false);
-  // Only the newest reload's answer is used: an older one finishing last would bring back a deleted option (#682).
-  const [reloads] = useState(latestOnly);
-  const fetchCoffee = useCallback(() => {
+  // Only the newest reload's answer is used (an older one would bring back a deleted option, #682), and one that an
+  // option write overtook is fetched again (it may hold the price / stock from before that save, #685).
+  const [reloads] = useState(reloadGuard);
+  const fetchCoffee = useCallback((): Promise<void> => {
     const ticket = reloads.start();
     return loadCoffee().then((next) => {
-      if (!reloads.isLatest(ticket)) return;
+      const verdict = reloads.verdict(ticket);
+      if (verdict === "again") return fetchCoffee();
+      if (verdict === "drop") return;
       setReloadFailed(next.state === "error");
       setLoad((cur) => afterReload(cur, next));
     });
@@ -106,7 +109,10 @@ export function VariantManager({ coffeeId, locale }: { coffeeId: string; locale:
 
   const coffee = load.coffee;
   // Functional updates: rows save independently, so never build from this render's coffee.
-  const replace = (v: DashboardVariant) => setLoad((cur) => replaceVariant(cur, v));
+  const replace = (v: DashboardVariant) => {
+    reloads.wrote();
+    setLoad((cur) => replaceVariant(cur, v));
+  };
   const merge = (c: Partial<Omit<EditableCoffee, "variants">>) => setLoad((cur) => mergeCoffeeFields(cur, c));
 
   return (
@@ -168,6 +174,7 @@ export function VariantManager({ coffeeId, locale }: { coffeeId: string; locale:
                   onSaved={replace}
                   onDeleted={() => {
                     // Drop the row now, so it goes even if the reload below fails.
+                    reloads.wrote();
                     setLoad((cur) => withoutVariant(cur, v.id));
                     void fetchCoffee();
                   }}
@@ -185,7 +192,10 @@ export function VariantManager({ coffeeId, locale }: { coffeeId: string; locale:
             existing={coffee.variants}
             locale={locale}
             request={request}
-            onAdded={() => void fetchCoffee()}
+            onAdded={() => {
+              reloads.wrote();
+              void fetchCoffee();
+            }}
           />
         ) : (
           // At the limit the add form goes away; say why instead of leaving a gap (#196).

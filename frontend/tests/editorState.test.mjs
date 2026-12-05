@@ -1,7 +1,7 @@
 // Coffee editor state updates (lib/dashboard/editorState.ts). Run with `npm test`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { afterReload, latestOnly, mergeCoffeeFields, withFlag, replaceVariant, withoutVariant } from "../lib/dashboard/editorState.ts";
+import { afterReload, mergeCoffeeFields, reloadGuard, withFlag, replaceVariant, withoutVariant } from "../lib/dashboard/editorState.ts";
 
 const ready = (variants, extra = {}) => ({ state: "ready", coffee: { id: "c", name: "Kenya", variants, ...extra } });
 
@@ -54,13 +54,18 @@ test("a reload takes only the options and published flag once the editor shows (
   assert.equal(got.coffee.producer, "New");
 });
 
-test("latestOnly drops answers from reloads that were overtaken (#682)", () => {
-  const r = latestOnly();
+test("reloadGuard drops overtaken reloads and refetches after an option write (#682, #685)", () => {
+  const r = reloadGuard();
   const first = r.start();
   const second = r.start();
-  assert.equal(r.isLatest(first), false);
-  assert.equal(r.isLatest(second), true);
-  assert.equal(latestOnly().isLatest(first), false, "each editor counts on its own");
+  assert.equal(r.verdict(first), "drop", "a newer reload started");
+  assert.equal(r.verdict(second), "use");
+  const third = r.start();
+  r.wrote(); // an option save settled while the reload was in flight
+  assert.equal(r.verdict(third), "again");
+  const fourth = r.start();
+  assert.equal(r.verdict(fourth), "use", "a reload started after the write is current");
+  assert.equal(reloadGuard().verdict(first), "drop", "each editor counts on its own");
 });
 
 test("withoutVariant drops only the deleted option and leaves other states alone", () => {

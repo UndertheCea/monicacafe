@@ -44,14 +44,20 @@ export function afterReload<C extends WithVariants & { isPublished: boolean }>(
 }
 
 /**
- * Hands out a number per reload and says whether an answer is still the latest, so two overlapping reloads can't
- * finish out of order and bring back an option the newer one no longer has (#682).
+ * Orders the editor's reloads against each other and against option writes (#682, #685). Each reload takes a ticket;
+ * its answer is dropped when a newer reload started ("drop"), and fetched again when an option save, add or delete
+ * settled after the reload began ("again"): the answer may have been read before that write committed and would put
+ * the old price / stock back. Otherwise it is applied ("use").
  */
-export function latestOnly() {
-  let n = 0;
+export type ReloadVerdict = "use" | "drop" | "again";
+export function reloadGuard() {
+  let reloads = 0;
+  let writes = 0;
   return {
-    start: () => ++n,
-    isLatest: (ticket: number) => ticket === n,
+    start: () => ({ reload: ++reloads, writes }),
+    wrote: () => void ++writes,
+    verdict: (ticket: { reload: number; writes: number }): ReloadVerdict =>
+      ticket.reload !== reloads ? "drop" : ticket.writes !== writes ? "again" : "use",
   };
 }
 

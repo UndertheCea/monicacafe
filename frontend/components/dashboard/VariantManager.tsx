@@ -14,7 +14,7 @@ import {
 } from "@/lib/dashboard/queries";
 import { canManageCoffee } from "@/lib/dashboard/preview";
 import { LIMITS, parseWhole, variantProblems, type VariantDraft } from "@/lib/dashboard/validate";
-import { afterReload, mergeCoffeeFields, replaceVariant, withoutVariant, type EditorLoad } from "@/lib/dashboard/editorState";
+import { afterReload, latestOnly, mergeCoffeeFields, replaceVariant, withoutVariant, type EditorLoad } from "@/lib/dashboard/editorState";
 import { addVariantErrorKey, followStored, rowPrice, variantRowDirty, variantSaveErrorKey, variantUpdateInput } from "@/lib/dashboard/variantSave";
 import { toApiError } from "@/lib/graphql";
 import { dashWriteError } from "@/lib/dashboard/writeError";
@@ -65,14 +65,16 @@ export function VariantManager({ coffeeId, locale }: { coffeeId: string; locale:
   }, [coffeeId, request]);
   // Reloads after add / delete / STOCK_CHANGED: a failure keeps the editor (and unsaved input) and shows an inline retry (#387).
   const [reloadFailed, setReloadFailed] = useState(false);
-  const fetchCoffee = useCallback(
-    () =>
-      loadCoffee().then((next) => {
-        setReloadFailed(next.state === "error");
-        setLoad((cur) => afterReload(cur, next));
-      }),
-    [loadCoffee],
-  );
+  // Only the newest reload's answer is used: an older one finishing last would bring back a deleted option (#682).
+  const [reloads] = useState(latestOnly);
+  const fetchCoffee = useCallback(() => {
+    const ticket = reloads.start();
+    return loadCoffee().then((next) => {
+      if (!reloads.isLatest(ticket)) return;
+      setReloadFailed(next.state === "error");
+      setLoad((cur) => afterReload(cur, next));
+    });
+  }, [loadCoffee, reloads]);
 
   // Fetch on sign-in; setState happens in the promise callback, and a stale
   // response (status changed meanwhile) is dropped.

@@ -27,9 +27,32 @@ export function mergeCoffeeFields<C extends WithVariants>(cur: EditorLoad<C>, fi
  * The state after a reload finishes. Only the first load may replace the page
  * with an error; once the editor is showing, a failed reload keeps it (and its
  * unsaved input) and the caller shows an inline error instead.
+ *
+ * Reloads follow option changes (add, delete, STOCK_CHANGED), so once the editor is showing a reload takes only the
+ * options and the published flag (#682). The details form and the gallery own the other fields: a photo saved while the
+ * reload was in flight must not be replaced by the reload's older list, or the next upload would send that list and
+ * drop the photo on the server (as #665 for saves).
  */
-export function afterReload<C>(cur: EditorLoad<C>, next: EditorLoad<C>): EditorLoad<C> {
-  return next.state === "error" && cur.state === "ready" ? cur : next;
+export function afterReload<C extends WithVariants & { isPublished: boolean }>(
+  cur: EditorLoad<C>,
+  next: EditorLoad<C>,
+): EditorLoad<C> {
+  if (cur.state !== "ready") return next;
+  if (next.state === "error") return cur;
+  if (next.state !== "ready") return next;
+  return { state: "ready", coffee: { ...cur.coffee, variants: next.coffee.variants, isPublished: next.coffee.isPublished } };
+}
+
+/**
+ * Hands out a number per reload and says whether an answer is still the latest, so two overlapping reloads can't
+ * finish out of order and bring back an option the newer one no longer has (#682).
+ */
+export function latestOnly() {
+  let n = 0;
+  return {
+    start: () => ++n,
+    isLatest: (ticket: number) => ticket === n,
+  };
 }
 
 /** Drop one option from the current state (after a delete succeeded); any other state is left alone. */
@@ -55,4 +78,13 @@ export function omitFields<T extends object, K extends keyof T>(obj: T, keys: re
   const out = { ...obj };
   for (const k of keys) delete out[k];
   return out;
+}
+
+/**
+ * One slot's busy flag in a map of them, returning the same object when nothing changed so a repeated report doesn't
+ * re-render (#681: the shop logo and banner each lock their Remove while their own upload runs).
+ */
+export function withFlag<K extends string>(cur: Partial<Record<K, boolean>>, key: K, on: boolean): Partial<Record<K, boolean>> {
+  if (Boolean(cur[key]) === on) return cur;
+  return { ...cur, [key]: on };
 }

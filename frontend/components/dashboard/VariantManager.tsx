@@ -68,15 +68,17 @@ export function VariantManager({ coffeeId, locale }: { coffeeId: string; locale:
   // Only the newest reload's answer is used (an older one would bring back a deleted option, #682), and one that an
   // option write overtook is fetched again (it may hold the price / stock from before that save, #685).
   const [reloads] = useState(reloadGuard);
-  const fetchCoffee = useCallback((): Promise<void> => {
-    const ticket = reloads.start();
-    return loadCoffee().then((next) => {
+  const fetchCoffee = useCallback(async (): Promise<void> => {
+    for (;;) {
+      const ticket = reloads.start();
+      const next = await loadCoffee();
       const verdict = reloads.verdict(ticket);
-      if (verdict === "again") return fetchCoffee();
+      if (verdict === "again") continue;
       if (verdict === "drop") return;
       setReloadFailed(next.state === "error");
       setLoad((cur) => afterReload(cur, next));
-    });
+      return;
+    }
   }, [loadCoffee, reloads]);
 
   // Fetch on sign-in; setState happens in the promise callback, and a stale

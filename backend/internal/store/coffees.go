@@ -252,20 +252,53 @@ const commentCountJoin = ` LEFT JOIN LATERAL (SELECT count(*) AS n FROM comments
 const saveCountJoin = ` LEFT JOIN LATERAL (SELECT count(*) AS n FROM saved_coffees sv
 		WHERE sv.coffee_id = c.id AND sv.user_id NOT IN (` + suspendedUserIDs + `)) sc ON true`
 
-// orderBy returns the extra join a sort needs and its ORDER BY list. Every
-// order ends on newest-then-id so offset paging is stable; sold-out coffees
-// go last in both price directions. Unknown values sort newest first.
-func (s CoffeeSort) orderBy() (join, order string) {
+// The same three as grouped joins (#690). A LATERAL join runs one index
+// lookup per matching coffee: ~1 ms for a shop, ~500 ms for 76k coffees. A
+// grouped join reads the whole table once whatever the filter: ~40 ms for the
+// counts and ~80 ms for the price at 100k comments / 270k options, rising to
+// only ~100 / ~170 ms for the whole catalogue. ListCoffees picks by the match count
+// it has already taken (groupedSortFrom). A coffee without rows gets no
+// match, so the counts are COALESCEd; the price stays NULL (sold out, last).
+const fromPriceGroupedJoin = ` LEFT JOIN (SELECT v.coffee_id, min(v.price_twd) AS p FROM variants v
+		WHERE ` + buyableVariant + ` GROUP BY v.coffee_id) fp ON fp.coffee_id = c.id`
+
+const commentCountGroupedJoin = ` LEFT JOIN (SELECT cm.coffee_id, count(*) AS n FROM comments cm
+		WHERE cm.user_id NOT IN (` + suspendedUserIDs + `) GROUP BY cm.coffee_id) cc ON cc.coffee_id = c.id`
+
+const saveCountGroupedJoin = ` LEFT JOIN (SELECT sv.coffee_id, count(*) AS n FROM saved_coffees sv
+		WHERE sv.user_id NOT IN (` + suspendedUserIDs + `) GROUP BY sv.coffee_id) sc ON sc.coffee_id = c.id`
+
+// Match counts from which a grouped join is cheaper than one LATERAL lookup
+// per coffee (~6.5 µs each, measured at 80k coffees): about 40 ms / 6.5 µs for
+// the counts and 80 ms / 6.5 µs for the price, rounded down. Variables only so
+// a test can run the grouped SQL on a handful of coffees.
+var (
+	groupedCountSortFrom = 5000
+	groupedPriceSortFrom = 10000
+)
+
+// orderBy returns the extra join a sort needs and its ORDER BY list for a
+// listing of `matches` coffees. Every order ends on newest-then-id so offset
+// paging is stable; sold-out coffees go last in both price directions.
+// Unknown values sort newest first.
+func (s CoffeeSort) orderBy(matches int) (join, order string) {
 	const tail = "c.created_at DESC, c.id"
+	price, comments, saves := fromPriceJoin, commentCountJoin, saveCountJoin
+	if matches >= groupedPriceSortFrom {
+		price = fromPriceGroupedJoin
+	}
+	if matches >= groupedCountSortFrom {
+		comments, saves = commentCountGroupedJoin, saveCountGroupedJoin
+	}
 	switch s {
 	case SortPriceAsc:
-		return fromPriceJoin, "fp.p ASC NULLS LAST, " + tail
+		return price, "fp.p ASC NULLS LAST, " + tail
 	case SortPriceDesc:
-		return fromPriceJoin, "fp.p DESC NULLS LAST, " + tail
+		return price, "fp.p DESC NULLS LAST, " + tail
 	case SortMostDiscussed:
-		return commentCountJoin, "cc.n DESC, " + tail
+		return comments, "COALESCE(cc.n, 0) DESC, " + tail
 	case SortMostSaved:
-		return saveCountJoin, "sc.n DESC, " + tail
+		return saves, "COALESCE(sc.n, 0) DESC, " + tail
 	case SortShopOrder:
 		return "", "c.shop_position, " + tail
 	default:
@@ -277,7 +310,6 @@ func (s CoffeeSort) orderBy() (join, order string) {
 // order, plus the total number of matches.
 func (s *Store) ListCoffees(ctx context.Context, f CoffeeFilter, sort CoffeeSort, limit, offset int) ([]*Coffee, int, error) {
 	where, args := f.where()
-	join, order := sort.orderBy()
 	n := len(args)
 	var (
 		total int
@@ -287,6 +319,7 @@ func (s *Store) ListCoffees(ctx context.Context, f CoffeeFilter, sort CoffeeSort
 		if err := db.QueryRow(ctx, `SELECT count(*) FROM coffees c`+where, args...).Scan(&total); err != nil {
 			return mapErr(err)
 		}
+		join, order := sort.orderBy(total)
 		rows, err := db.Query(ctx, fmt.Sprintf(`SELECT %s FROM coffees c%s%s
 		ORDER BY %s LIMIT $%d OFFSET $%d`, coffeeColumns, join, where, order, n+1, n+2), append(args, limit, offset)...)
 		if err != nil {
@@ -334,11 +367,23 @@ const (
 // (case-insensitive, 1 each, at most 3). Coffees scoring below 2 are left
 // out. In-stock coffees come first, then by score plus 1 for the same brew
 // method, then newest.
+//
+// The WHERE clause restricts scoring to the union of three index lookups
+// instead of every public coffee (#692). The union is written out as a
+// subquery because a plain OR over the columns and src.notes is not indexable
+// (measured: it seq-scanned and was slower than no prefilter). From the
+// constants: origin (3) and process (2) each reach similarMinScore (2) alone; roast (1)
+// alone doesn't; notes add at most similarMaxNotes, and a single shared note
+// (1) only qualifies together with a roast match (1+1). So every qualifying
+// coffee has the same origin, the same process or at least one shared
+// lower-cased note, and the candidate set drops only coffees that score < 2
+// anyway. (It is a superset: one shared note on its own is a candidate and is
+// then removed by the score test.) Keep it in step with the constants.
 func (s *Store) SimilarCoffees(ctx context.Context, coffeeID string, limit int) ([]*Coffee, error) {
 	rows, err := s.db.Query(ctx, `
 		WITH src AS (
 			SELECT shop_id, origin_country_id, processing_method_id, roast_level, brew_method,
-				ARRAY(SELECT DISTINCT lower(n) FROM unnest(flavor_notes) n) AS notes
+				coffee_notes_lower(flavor_notes) AS notes
 			FROM coffees WHERE id = $1
 		)
 		SELECT `+coffeeColumns+`
@@ -352,7 +397,12 @@ func (s *Store) SimilarCoffees(ctx context.Context, coffeeID string, limit int) 
 				WHERE lower(n) = ANY(src.notes)))::int AS score) sc
 		CROSS JOIN LATERAL (SELECT EXISTS (SELECT 1 FROM variants v
 			WHERE v.coffee_id = c.id AND `+buyableVariant+`) AS ok) st
-		WHERE `+publicCoffee+` AND c.shop_id <> src.shop_id AND sc.score >= $7
+		WHERE `+publicCoffee+` AND c.shop_id <> src.shop_id
+			AND c.id IN (
+				SELECT id FROM coffees WHERE origin_country_id = (SELECT origin_country_id FROM src)
+				UNION SELECT id FROM coffees WHERE processing_method_id = (SELECT processing_method_id FROM src)
+				UNION SELECT id FROM coffees WHERE coffee_notes_lower(flavor_notes) && (SELECT notes FROM src))
+			AND sc.score >= $7
 		ORDER BY st.ok DESC,
 			sc.score + CASE WHEN c.brew_method = src.brew_method THEN $8::int ELSE 0 END DESC,
 			c.created_at DESC, c.id

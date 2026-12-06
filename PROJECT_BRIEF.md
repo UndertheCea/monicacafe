@@ -8,7 +8,7 @@ The order of the work ahead, and why, is in [`docs/ROADMAP.md`](docs/ROADMAP.md)
 Rewrite "Status", "Last session" and "Current focus" every session; keep this file under 250 lines
 (`scripts/check_brief.sh` enforces it in CI).
 
-Last updated: 2026-12-05 (after Session 101)
+Last updated: 2026-12-06 (after Session 102)
 
 ---
 
@@ -37,7 +37,7 @@ in the seller's case (#111, #294); on the coffee page it is plain. Rules for any
 
 | Area | State |
 |---|---|
-| DB schema + migrations 001–031, tracked in `schema_migrations` and applied on every `docker compose up` (`scripts/migrate.sh`) | Done (#209) |
+| DB schema + migrations 001–032, tracked in `schema_migrations` and applied on every `docker compose up` (`scripts/migrate.sh`) | Done (#209) |
 | Go store (pgx) + GraphQL API for Stage 1 | Done — incl. variant CRUD, delete draft / duplicate coffee |
 | Auth (JWT + refresh rotation with 20 s replay grace; BFF cookie flow in Next) | Done — per-device logout + "sign out everywhere" (#73, #74); expired tokens pruned hourly; only a 401 (or the BFF's Origin 403, #646) signs out, hiccups retry (#228); no refresh call without the `mc_s` hint (#234); a refresh racing "sign out everywhere" is refused (#581) |
 | Coffee listing details: provenance (#116–#120), brew method (#122–#127), harvest year (#129–#134) on the API, forms, coffee page + JSON-LD; cup profile removed (#189); `minAltitudeM` / brew / harvest filters in the API only (#167) | Done |
@@ -78,8 +78,8 @@ in the seller's case (#111, #294); on the coffee page it is plain. Rules for any
 
 ## Last session
 
-**Session 101**: no pickable slice or owner answer. Audits found dashboard races (shop image Remove vs upload #681; editor reloads
-putting back an old photo list or option price #682, #685); API comments match the resolvers (#683); metrics idle timeout (#684).
+**Session 102**: query-plan audit (80k synthetic coffees): big listings sort through grouped joins (#690), similar coffees score only
+index-found candidates (#692, migration 032); tests for JWT refusals / auth middleware (#687–#689). Search's full scan: #691 (p3).
 
 ## Current focus
 
@@ -90,7 +90,7 @@ putting back an old photo list or option price #682, #685); API comments match t
    `ParsePaymentInfo`, reconcile with `QueryTrade`. **#12** (commission) and **#201** (legal) gate
    payouts and launch.
 2. **Hosting waits on #199** (HTTPS compose #219, blocked; checklist in `docs/DEPLOY.md`). Then a `worker` service.
-3. No pickable slice left. Sessions 43, 45–101 audited / fixed the code; stage 1 waits on
+3. No pickable slice left. Sessions 43, 45–102 audited / fixed the code; stage 1 waits on
    #219, #223, #226. Orders wait on #205; they take stock with `ReserveLines` (refuses non-public coffees, #326) and give it back with `ReleaseHold` (River job).
 4. Production: `TRUSTED_PROXIES` to the real proxies only; never publish :3000 / :4000 / :9100 (the BFF trusts X-Real-IP);
    `DB_MAX_CONNS` × API instances below `max_connections`; map tile provider (#10); owner: secret scanning + a branch

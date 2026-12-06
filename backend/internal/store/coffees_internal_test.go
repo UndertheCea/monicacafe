@@ -8,22 +8,30 @@ import (
 )
 
 func TestCoffeeSortOrderBy(t *testing.T) {
+	few, many, most := 26, groupedCountSortFrom, groupedPriceSortFrom
 	cases := []struct {
 		sort      CoffeeSort
+		matches   int
 		joinHas   string
 		orderWant string
 	}{
-		{SortNewest, "", "c.created_at DESC, c.id"},
-		{CoffeeSort("bogus"), "", "c.created_at DESC, c.id"},
-		{SortPriceAsc, "min(v.price_twd)", "fp.p ASC NULLS LAST, c.created_at DESC, c.id"},
-		{SortPriceDesc, "min(v.price_twd)", "fp.p DESC NULLS LAST, c.created_at DESC, c.id"},
-		{SortMostDiscussed, "count(*)", "cc.n DESC, c.created_at DESC, c.id"},
-		{SortMostSaved, "saved_coffees", "sc.n DESC, c.created_at DESC, c.id"},
-		{SortShopOrder, "", "c.shop_position, c.created_at DESC, c.id"},
+		{SortNewest, most, "", "c.created_at DESC, c.id"},
+		{CoffeeSort("bogus"), few, "", "c.created_at DESC, c.id"},
+		{SortPriceAsc, few, "LATERAL (SELECT min(v.price_twd)", "fp.p ASC NULLS LAST, c.created_at DESC, c.id"},
+		{SortPriceAsc, many, "LATERAL (SELECT min(v.price_twd)", "fp.p ASC NULLS LAST, c.created_at DESC, c.id"},
+		{SortPriceAsc, most, "GROUP BY v.coffee_id", "fp.p ASC NULLS LAST, c.created_at DESC, c.id"},
+		{SortPriceDesc, few, "LATERAL (SELECT min(v.price_twd)", "fp.p DESC NULLS LAST, c.created_at DESC, c.id"},
+		{SortPriceDesc, most, "GROUP BY v.coffee_id", "fp.p DESC NULLS LAST, c.created_at DESC, c.id"},
+		{SortMostDiscussed, few, "LATERAL (SELECT count(*) AS n FROM comments", "COALESCE(cc.n, 0) DESC, c.created_at DESC, c.id"},
+		{SortMostDiscussed, many - 1, "LATERAL (SELECT count(*) AS n FROM comments", "COALESCE(cc.n, 0) DESC, c.created_at DESC, c.id"},
+		{SortMostDiscussed, many, "GROUP BY cm.coffee_id", "COALESCE(cc.n, 0) DESC, c.created_at DESC, c.id"},
+		{SortMostSaved, few, "LATERAL (SELECT count(*) AS n FROM saved_coffees", "COALESCE(sc.n, 0) DESC, c.created_at DESC, c.id"},
+		{SortMostSaved, many, "GROUP BY sv.coffee_id", "COALESCE(sc.n, 0) DESC, c.created_at DESC, c.id"},
+		{SortShopOrder, most, "", "c.shop_position, c.created_at DESC, c.id"},
 	}
 	for _, tc := range cases {
-		t.Run(string(tc.sort), func(t *testing.T) {
-			join, order := tc.sort.orderBy()
+		t.Run(fmt.Sprintf("%s/%d", tc.sort, tc.matches), func(t *testing.T) {
+			join, order := tc.sort.orderBy(tc.matches)
 			if order != tc.orderWant {
 				t.Errorf("order = %q, want %q", order, tc.orderWant)
 			}
@@ -35,6 +43,9 @@ func TestCoffeeSortOrderBy(t *testing.T) {
 			}
 			if strings.Contains(order, "fp.") && !strings.Contains(join, buyableVariant) {
 				t.Errorf("price sort must only count available, in-stock variants: %q", join)
+			}
+			if (strings.Contains(order, "cc.") || strings.Contains(order, "sc.")) && !strings.Contains(join, suspendedUserIDs) {
+				t.Errorf("counts must leave out suspended accounts (#327): %q", join)
 			}
 		})
 	}

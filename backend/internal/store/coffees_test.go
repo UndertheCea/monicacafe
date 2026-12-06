@@ -102,25 +102,40 @@ func TestListCoffeesSort(t *testing.T) {
 		}{
 			{store.SortPriceAsc, func(g []string) bool { return slices.Equal(g, []string{"b", "a", "d", "c"}) }, "b a d c"},
 			{store.SortPriceDesc, func(g []string) bool { return slices.Equal(g, []string{"d", "a", "b", "c"}) }, "d a b c"},
-			{store.SortMostDiscussed, func(g []string) bool { return len(g) == 4 && g[0] == "c" && g[1] == "a" }, "c a …"},
-			{store.SortMostSaved, func(g []string) bool { return len(g) == 4 && g[0] == "b" && g[1] == "d" }, "b d …"},
+			{store.SortMostDiscussed, func(g []string) bool {
+				return len(g) == 4 && g[0] == "c" && g[1] == "a" && slices.Contains(g[2:], "b") && slices.Contains(g[2:], "d")
+			}, "c a, then the uncommented b and d"},
+			{store.SortMostSaved, func(g []string) bool {
+				return len(g) == 4 && g[0] == "b" && g[1] == "d" && slices.Contains(g[2:], "a") && slices.Contains(g[2:], "c")
+			}, "b d, then the unsaved a and c"},
 			{store.SortNewest, func(g []string) bool { return len(g) == 4 }, "all four"},
 		} {
-			cs, total, err := tx.ListCoffees(ctx, f, tc.sort, 10, 0)
-			if err != nil {
-				return fmt.Errorf("%q: %w", tc.sort, err)
-			}
-			var got []string
-			for _, c := range cs {
-				got = append(got, ids[c.ID])
-			}
-			if total != 4 || !tc.check(got) {
-				return fmt.Errorf("sort %q: got %v (total %d), want %s", tc.sort, got, total, tc.want)
-			}
-			// Paging stays consistent with the full order.
-			p2, _, err := tx.ListCoffees(ctx, f, tc.sort, 2, 2)
-			if err != nil || len(p2) != 2 || p2[0].ID != cs[2].ID || p2[1].ID != cs[3].ID {
-				return fmt.Errorf("sort %q: page 2 disagrees with the full list (%v)", tc.sort, err)
+			// Four matches take the per-coffee LATERAL joins; the grouped ones
+			// (#690) serve big listings and must order the same.
+			for _, grouped := range []bool{false, true} {
+				restore := func() {}
+				if grouped {
+					restore = store.GroupedSortsForTest()
+				}
+				cs, total, err := tx.ListCoffees(ctx, f, tc.sort, 10, 0)
+				if err != nil {
+					restore()
+					return fmt.Errorf("%q (grouped %v): %w", tc.sort, grouped, err)
+				}
+				var got []string
+				for _, c := range cs {
+					got = append(got, ids[c.ID])
+				}
+				if total != 4 || !tc.check(got) {
+					restore()
+					return fmt.Errorf("sort %q (grouped %v): got %v (total %d), want %s", tc.sort, grouped, got, total, tc.want)
+				}
+				// Paging stays consistent with the full order.
+				p2, _, err := tx.ListCoffees(ctx, f, tc.sort, 2, 2)
+				restore()
+				if err != nil || len(p2) != 2 || p2[0].ID != cs[2].ID || p2[1].ID != cs[3].ID {
+					return fmt.Errorf("sort %q (grouped %v): page 2 disagrees with the full list (%v)", tc.sort, grouped, err)
+				}
 			}
 		}
 		// InStock drops c (its only variant has no stock); d's available variant keeps it.

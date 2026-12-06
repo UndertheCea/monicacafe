@@ -15,6 +15,40 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 102 — 2026-12-06 — audit: catalogue query plans, auth test gaps (five slices)
+PR: #693
+
+No session PR was open (only dependabot's #252, TypeScript 7), and no question has a new owner answer. Nothing was pickable (#219,
+#223, #226 blocked on #199 / #200 / #201); no direct Go / npm dependency had an update. Two Sonnet audits on angles not yet taken:
+EXPLAIN ANALYZE of the store's hot SQL on a synthetic catalogue (100k coffees, 200k comments, 5k shops), and test quality (tests that
+can't fail, untested security branches). Sonnet sub-agents wrote the tests and the two query changes; the sort join choice was reworked
+by hand after the first version made filtered pages slower.
+
+### Shipped (one line per slice: area — what — key files)
+- #687 backend — table test: token parsing refuses alg none, HS512, no exp, another issuer, an empty subject, a refresh token without
+  jti; expiry boundary ±1 s. Each case was checked to fail with its protection removed (`internal/auth/jwt_test.go`).
+- #688 backend — `middleware.Auth` unit test: missing / Basic / bare Bearer / garbage / expired / refresh tokens stay anonymous, `next`
+  always runs, never 401; `WithClaims(ctx, nil)` clears claims (`internal/middleware/auth_test.go`).
+- #689 backend — the login timing equaliser's dummy hash is built by `mustDummyHash` (panics at init) and tested at `BcryptCost`.
+- #690 backend — PRICE / MOST_DISCUSSED / MOST_SAVED: `ListCoffees` picks the join by its match count: grouped joins from 5000
+  (counts) / 10000 (price) matches, per-coffee LATERAL below. Measured at 80k coffees: unfiltered 470–530 → 100–170 ms; shop / origin
+  pages keep 1–10 ms (an all-grouped version took them to 40–80 ms). The integration sort test runs both kinds (`GroupedSortsForTest`).
+- #692 backend — `SimilarCoffees` scores only the union of three index lookups (same origin, same process, shared lower-cased note;
+  the only ways to reach score 2). Migration 032: `coffee_notes_lower()` (IMMUTABLE wrapper) + GIN index. ~500 → 95–300 ms at 80k
+  coffees (a plain OR prefilter seq-scanned and was slower). Test per qualifying / non-qualifying path.
+
+### Verification (what ran and passed; what was NOT tested and why)
+- Backend gofmt / build / vet / `go test -race ./...` with the integration tests against a fresh local **PostgreSQL 16** test database
+  (migrated to 032). Migration 032 applied over the seeded dev DB; a `pg_dump` / `pg_restore` round trip recreates its index.
+  Frontend `tsc`, lint, `npm test` (539 pass) on the session start (no frontend change); `docker compose config`; `check_brief.sh`.
+- Timings come from EXPLAIN ANALYZE on synthetic data on one noisy machine; the thresholds (5000 / 10000) are derived from them, not
+  from production. Not run: smoke, Playwright (no Docker daemon); CI's `stack` job runs them and the restore drill.
+
+### Decisions / deferred (anything the next session or the owner should know)
+- #691 (keyword search: a full filter per word, ~300 ms at 30k coffees) stays open at p3 / stage-3: Meilisearch (#66) is the plan; a
+  trigram index or a capped count are the alternatives written in the issue. `PopularCoffees` (82 ms at 100k) and MOST_FOLLOWED shops
+  were left as they are. Counter columns are the next step if the sorts need more. No new questions.
+
 ## Session 101 — 2026-12-05 — audit: dashboard save / reload races, API doc drift, metrics timeouts (five slices)
 PR: #686
 

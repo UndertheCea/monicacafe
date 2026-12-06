@@ -367,11 +367,23 @@ const (
 // (case-insensitive, 1 each, at most 3). Coffees scoring below 2 are left
 // out. In-stock coffees come first, then by score plus 1 for the same brew
 // method, then newest.
+//
+// The WHERE clause restricts scoring to the union of three index lookups
+// instead of every public coffee (#692). The union is written out as a
+// subquery because a plain OR over the columns and src.notes is not indexable
+// (measured: it seq-scanned and was slower than no prefilter). From the
+// constants: origin (3) and process (2) each reach similarMinScore (2) alone; roast (1)
+// alone doesn't; notes add at most similarMaxNotes, and a single shared note
+// (1) only qualifies together with a roast match (1+1). So every qualifying
+// coffee has the same origin, the same process or at least one shared
+// lower-cased note, and the candidate set drops only coffees that score < 2
+// anyway. (It is a superset: one shared note on its own is a candidate and is
+// then removed by the score test.) Keep it in step with the constants.
 func (s *Store) SimilarCoffees(ctx context.Context, coffeeID string, limit int) ([]*Coffee, error) {
 	rows, err := s.db.Query(ctx, `
 		WITH src AS (
 			SELECT shop_id, origin_country_id, processing_method_id, roast_level, brew_method,
-				ARRAY(SELECT DISTINCT lower(n) FROM unnest(flavor_notes) n) AS notes
+				coffee_notes_lower(flavor_notes) AS notes
 			FROM coffees WHERE id = $1
 		)
 		SELECT `+coffeeColumns+`
@@ -385,7 +397,12 @@ func (s *Store) SimilarCoffees(ctx context.Context, coffeeID string, limit int) 
 				WHERE lower(n) = ANY(src.notes)))::int AS score) sc
 		CROSS JOIN LATERAL (SELECT EXISTS (SELECT 1 FROM variants v
 			WHERE v.coffee_id = c.id AND `+buyableVariant+`) AS ok) st
-		WHERE `+publicCoffee+` AND c.shop_id <> src.shop_id AND sc.score >= $7
+		WHERE `+publicCoffee+` AND c.shop_id <> src.shop_id
+			AND c.id IN (
+				SELECT id FROM coffees WHERE origin_country_id = (SELECT origin_country_id FROM src)
+				UNION SELECT id FROM coffees WHERE processing_method_id = (SELECT processing_method_id FROM src)
+				UNION SELECT id FROM coffees WHERE coffee_notes_lower(flavor_notes) && (SELECT notes FROM src))
+			AND sc.score >= $7
 		ORDER BY st.ok DESC,
 			sc.score + CASE WHEN c.brew_method = src.brew_method THEN $8::int ELSE 0 END DESC,
 			c.created_at DESC, c.id

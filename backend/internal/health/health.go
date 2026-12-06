@@ -25,7 +25,7 @@ import (
 // a forgotten bump. Readiness asks whether *this* migration is recorded in
 // schema_migrations (not whether it is the newest), so during a rolling deploy
 // old instances stay ready against a database that is already ahead of them.
-const ExpectedMigration = "031_list_and_slug_limits"
+const ExpectedMigration = "032_similar_notes_index"
 
 // Status of one check.
 type Status string

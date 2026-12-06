@@ -2,7 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { t, type Locale } from "@/lib/i18n/dict";
+import { t, type Locale } from "@/lib/i18n/core";
 import { sessionStore, takeWelcome } from "@/lib/welcome";
 
 /**

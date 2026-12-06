@@ -10,7 +10,7 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { nextLoadKey, submitSearch } from "@/lib/retry";
 import { FormError, Notice } from "@/components/dashboard/ui";
 import { Badge, Button, Card, Input, Label, SectionTitle } from "@/components/ui";
-import { t, type Locale, type MessageKey } from "@/lib/i18n/dict";
+import { t, type Locale, type MessageKey } from "@/lib/i18n/core";
 import {
   mergeAdminPage,
   nextReloadVersion,

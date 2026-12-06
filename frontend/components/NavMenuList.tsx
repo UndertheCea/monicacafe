@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useId } from "react";
-import { t, type Locale } from "@/lib/i18n/dict";
+import { t, type Locale } from "@/lib/i18n/core";
 import { authHref, NAV_HOME, NAV_LANGUAGE_LABEL, navMenu, type NavViewer } from "@/lib/navMenu";
 import { useAuth } from "./auth/AuthProvider";
 import { LanguageToggle } from "./LanguageToggle";

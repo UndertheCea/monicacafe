@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { DEFAULT_LOCALE, localeFromLang, type Locale } from "./dict";
+import { DEFAULT_LOCALE, localeFromLang, type Locale } from "./core";
 
 const noSubscribe = () => () => {};
 

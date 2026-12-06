@@ -10,7 +10,7 @@ import { setCartSnapshot } from "@/lib/cartStore";
 import { rateLimitMessage } from "@/lib/errors";
 import { nextLoadKey } from "@/lib/retry";
 import { toApiError } from "@/lib/graphql";
-import { t, type Locale, type MessageKey } from "@/lib/i18n/dict";
+import { t, type Locale, type MessageKey } from "@/lib/i18n/core";
 import { formatTWD } from "@/lib/utils";
 import { Button, Card, Select, SectionTitle } from "@/components/ui";
 import { RetryButton } from "@/components/RetryButton";

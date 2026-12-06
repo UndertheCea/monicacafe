@@ -23,7 +23,7 @@ import { accountLoginRedirect, exportFileName, formatExport } from "@/lib/auth/a
 import { rateLimitMessage } from "@/lib/errors";
 import { hasInvisibleChars } from "@/lib/textInput";
 import { toApiError } from "@/lib/graphql";
-import { t, type Locale, type MessageKey } from "@/lib/i18n/dict";
+import { t, type Locale, type MessageKey } from "@/lib/i18n/core";
 import { Button, Field, Input, SectionTitle, useFormErrors } from "@/components/ui";
 import { FormSummary, fieldMessage } from "@/components/FormSummary";
 import { placeError } from "@/lib/formErrors";

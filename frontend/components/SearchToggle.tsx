@@ -2,7 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { Suspense, useRef, useState } from "react";
-import { t, type Locale } from "@/lib/i18n/dict";
+import { t, type Locale } from "@/lib/i18n/core";
 import { HeaderSearch, HeaderSearchForm } from "./HeaderSearch";
 import { ICON_BUTTON } from "@/lib/ui";
 

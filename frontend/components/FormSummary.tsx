@@ -2,7 +2,7 @@
 
 import { ErrorSummary } from "@/components/ui";
 import { fieldDomId, type FormErrors } from "@/lib/formErrors";
-import { t, type Locale, type MessageKey } from "@/lib/i18n/dict";
+import { t, type Locale, type MessageKey } from "@/lib/i18n/core";
 
 /** The translated message of one field's error, for `<Field error>`; undefined when the field is fine. */
 export function fieldMessage<F extends string>(locale: Locale, errors: FormErrors<F>, field: F) {

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { COFFEE_COMMENTS, type CommentData } from "@/lib/api";
 import { COMMENTS_PAGE, appendComments, fetchedPageSize, firstPageShifted, hasMoreComments, lastPageSize, loadedComments, withLoadedComments, withoutRemoved } from "@/lib/comments";
 import { query } from "@/lib/graphql";
-import { t, type Locale } from "@/lib/i18n/dict";
+import { t, type Locale } from "@/lib/i18n/core";
 import { CommentItem } from "./CommentItem";
 import { Button } from "@/components/ui";
 import { focusLoadedRow } from "@/components/focusAfterRemoval";

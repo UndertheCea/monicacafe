@@ -22,7 +22,7 @@ import { dashWriteError } from "@/lib/dashboard/writeError";
 import { MAX_COFFEES_PER_SHOP } from "@/lib/dashboard/duplicateCoffee";
 import { draftKey, isEmptyDraft, makeDraft, parseDraft } from "@/lib/dashboard/session";
 import { capInput } from "@/lib/textInput";
-import { pick, t, type Locale, type MessageKey } from "@/lib/i18n/dict";
+import { pick, t, type Locale, type MessageKey } from "@/lib/i18n/core";
 import { nextLoadKey } from "@/lib/retry";
 import { focusIndexAfterRemoval, freshKeys, removeAt } from "@/lib/dashboard/optionRows";
 import { brewOptions, coffeeBadInput, detailsMessage } from "./CoffeeDetailsForm";

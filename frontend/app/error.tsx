@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect } from "react";
-import { t } from "@/lib/i18n/dict";
+import { t } from "@/lib/i18n/core";
 import { useHtmlLocale } from "@/lib/i18n/useLocale";
 import { Page } from "@/components/Page";
 import { Button } from "@/components/ui";

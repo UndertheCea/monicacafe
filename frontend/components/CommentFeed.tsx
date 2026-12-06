@@ -11,7 +11,7 @@ import { emptiedWithMore, firstNewRow } from "@/lib/loadMore";
 import { COMMENT_LIST_PAGE, commentCoffeeHref, hasMoreComments, withEditedComment, withoutComment } from "@/lib/comments";
 import type { CommentPage } from "@/lib/dashboard/queries";
 import { nextLoadKey } from "@/lib/retry";
-import { t, type Locale, type MessageKey } from "@/lib/i18n/dict";
+import { t, type Locale, type MessageKey } from "@/lib/i18n/core";
 import { formatTaipeiDate } from "@/lib/utils";
 import { Badge, Button, Card, SectionTitle } from "@/components/ui";
 import { RetryButton } from "@/components/RetryButton";

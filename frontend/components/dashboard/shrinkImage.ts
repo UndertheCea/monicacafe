@@ -1,6 +1,6 @@
 // Browser-only: scale a photo down before it is uploaded (#212). The rules
 // (sizes, formats, which file wins) are pure helpers in lib/dashboard/upload.ts.
-import { THUMB_QUALITY, MAX_THUMB_BYTES, thumbSize } from "@/lib/thumb";
+import { THUMB_QUALITY, MAX_THUMB_BYTES, MAX_MID_BYTES, MID_QUALITY, midSize, thumbSize } from "@/lib/thumb";
 import { stripMetadata } from "@/lib/dashboard/stripMetadata";
 import { IMAGE_TYPES, RESIZE_QUALITY, encodeType, needsShrinking, pickUpload, scaledSize } from "@/lib/dashboard/upload";
 
@@ -17,6 +17,24 @@ function renamed(name: string, type: string): string {
  * simply uses the original) or the result is over the API's thumbnail limit.
  */
 export async function makeThumbnail(file: File): Promise<Blob | null> {
+  return makeWebp(file, thumbSize, THUMB_QUALITY, MAX_THUMB_BYTES);
+}
+
+/**
+ * A 1280 px-wide WebP copy of `file` for 2x / 3x phones (#698), or null when the
+ * photo is no wider than that (the original serves), the browser can't decode or
+ * encode it, or the result is over the API's limit.
+ */
+export async function makeMid(file: File): Promise<Blob | null> {
+  return makeWebp(file, midSize, MID_QUALITY, MAX_MID_BYTES);
+}
+
+async function makeWebp(
+  file: File,
+  size: (w: number, h: number) => { width: number; height: number } | null,
+  quality: number,
+  maxBytes: number,
+): Promise<Blob | null> {
   let bitmap: ImageBitmap;
   try {
     bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
@@ -24,7 +42,9 @@ export async function makeThumbnail(file: File): Promise<Blob | null> {
     return null;
   }
   try {
-    const { width, height } = thumbSize(bitmap.width, bitmap.height);
+    const target = size(bitmap.width, bitmap.height);
+    if (!target) return null;
+    const { width, height } = target;
     const canvas = document.createElement("canvas");
     canvas.width = width;
     canvas.height = height;
@@ -32,8 +52,8 @@ export async function makeThumbnail(file: File): Promise<Blob | null> {
     if (!ctx) return null;
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(bitmap, 0, 0, width, height);
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/webp", THUMB_QUALITY));
-    return blob && blob.type === "image/webp" && blob.size > 0 && blob.size <= MAX_THUMB_BYTES ? blob : null;
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/webp", quality));
+    return blob && blob.type === "image/webp" && blob.size > 0 && blob.size <= maxBytes ? blob : null;
   } finally {
     bitmap.close();
   }
@@ -113,7 +133,16 @@ export async function stripImage(file: File): Promise<File | null> {
 
 /** Thumbnail bytes through the same stripper (a canvas WebP carries none, but nothing is assumed). */
 export async function stripThumbnail(blob: Blob | null): Promise<Blob | null> {
+  return stripDerived(blob, MAX_THUMB_BYTES);
+}
+
+/** Mid-size bytes through the same stripper (#698). */
+export async function stripMid(blob: Blob | null): Promise<Blob | null> {
+  return stripDerived(blob, MAX_MID_BYTES);
+}
+
+async function stripDerived(blob: Blob | null, maxBytes: number): Promise<Blob | null> {
   if (!blob) return null;
   const clean = await stripImage(new File([blob], "thumb.webp", { type: blob.type }));
-  return clean && clean.size <= MAX_THUMB_BYTES ? clean : null;
+  return clean && clean.size <= maxBytes ? clean : null;
 }

@@ -5,6 +5,7 @@ import { AuthProvider } from "@/components/auth/AuthProvider";
 import { WelcomeNotice } from "@/components/auth/WelcomeNotice";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
+import { LocaleMessages } from "@/components/i18n/LocaleMessages";
 import { pageTitle } from "@/lib/brand";
 import { t } from "@/lib/i18n/dict";
 import { getLocale } from "@/lib/i18n/server";
@@ -49,6 +50,8 @@ export default async function RootLayout({
         >
           {t(locale, "a11y.skipToMain")}
         </a>
+        {/* Client components read the active locale's messages from here, one language per visitor (#697). */}
+        <LocaleMessages locale={locale}>
         <AuthProvider>
           <SiteHeader locale={locale} />
           {/* The page's only main landmark (pages render a div); tabIndex lets the skip link move focus here. */}
@@ -58,6 +61,7 @@ export default async function RootLayout({
           </main>
           <SiteFooter locale={locale} />
         </AuthProvider>
+        </LocaleMessages>
       </body>
     </html>
   );

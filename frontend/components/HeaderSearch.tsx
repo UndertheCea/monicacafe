@@ -3,7 +3,7 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { type FormEvent } from "react";
 import { parseSearchParam, searchHref } from "@/lib/coffeeQuery";
-import { t, type Locale } from "@/lib/i18n/dict";
+import { t, type Locale } from "@/lib/i18n/core";
 import { Input } from "@/components/ui";
 
 /**

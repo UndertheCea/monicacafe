@@ -5,7 +5,7 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { validateCredentials } from "@/lib/auth/token";
 import { authErrorMessage, type AuthErrorMessage } from "@/lib/errors";
 import { toApiError } from "@/lib/graphql";
-import { t, type Locale } from "@/lib/i18n/dict";
+import { t, type Locale } from "@/lib/i18n/core";
 import { FormError } from "./ui";
 import { Button, Input } from "@/components/ui";
 import { FIELD_LABEL } from "@/lib/ui";

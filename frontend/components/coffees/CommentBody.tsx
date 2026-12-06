@@ -6,7 +6,7 @@ import { UPDATE_COMMENT } from "@/lib/api";
 import { COMMENT_MAX_CHARS, canEditComment, commentEditErrorKey, commentEditState, commentInputErrorKey, pickComment } from "@/lib/comments";
 import { rateLimitMessage } from "@/lib/errors";
 import { toApiError } from "@/lib/graphql";
-import { t, type Locale } from "@/lib/i18n/dict";
+import { t, type Locale } from "@/lib/i18n/core";
 import { formatTaipeiDate } from "@/lib/utils";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { isContactInfoError } from "@/lib/moderation";

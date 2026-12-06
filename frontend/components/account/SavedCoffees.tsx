@@ -9,7 +9,7 @@ import { useLoadMore } from "@/components/useLoadMore";
 import { focusAfterRemoval, focusLoadedRow } from "@/components/focusAfterRemoval";
 import { emptiedWithMore, firstNewRow } from "@/lib/loadMore";
 import { MY_SAVED_COFFEES, UNSAVE_COFFEE, fromPrice, type CoffeeCardData } from "@/lib/api";
-import { pick, t, type Locale } from "@/lib/i18n/dict";
+import { pick, t, type Locale } from "@/lib/i18n/core";
 import { nextLoadKey } from "@/lib/retry";
 import { SAVED_PAGE, hasMoreSaved, removalDone, withoutSaved } from "@/lib/saved";
 import { formatTWD } from "@/lib/utils";

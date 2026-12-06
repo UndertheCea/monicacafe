@@ -18,7 +18,7 @@ import { afterReload, mergeCoffeeFields, reloadGuard, replaceVariant, withoutVar
 import { addVariantErrorKey, followStored, rowPrice, variantRowDirty, variantSaveErrorKey, variantUpdateInput } from "@/lib/dashboard/variantSave";
 import { toApiError } from "@/lib/graphql";
 import { dashWriteError } from "@/lib/dashboard/writeError";
-import { t, type Locale, type MessageKey } from "@/lib/i18n/dict";
+import { t, type Locale, type MessageKey } from "@/lib/i18n/core";
 import { nextLoadKey } from "@/lib/retry";
 import { focusAfterRemoval } from "@/components/focusAfterRemoval";
 import { CoffeeDetailsForm } from "./CoffeeDetailsForm";

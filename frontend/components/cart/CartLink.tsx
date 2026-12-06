@@ -6,7 +6,7 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { cartBadgeText, cartLinkLabel } from "@/lib/cart";
 import { CART } from "@/lib/cartQueries";
 import { getCartSnapshot, getCartVersion, getServerCartSnapshot, setCartSnapshot, setCartSnapshotIfCurrent, subscribeCart } from "@/lib/cartStore";
-import { t, type Locale } from "@/lib/i18n/dict";
+import { t, type Locale } from "@/lib/i18n/core";
 import { ICON_BUTTON } from "@/lib/ui";
 
 /**

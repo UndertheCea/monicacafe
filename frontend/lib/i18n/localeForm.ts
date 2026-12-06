@@ -2,7 +2,7 @@
 // JavaScript, so the toggle posts {locale, next} to /api/locale, which sets the
 // same `locale` cookie the script path sets. Pure, so `npm test` can load it.
 import { safeNext } from "../auth/token.ts";
-import { isLocale, type Locale } from "./dict.ts";
+import { isLocale, type Locale } from "./core.ts";
 
 /** The cookie's attributes, shared by the script path and the route handler. */
 export const LOCALE_COOKIE_PATH = "/";

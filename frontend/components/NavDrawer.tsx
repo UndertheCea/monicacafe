@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useState, useSyncExternalStore } from "react";
-import { t, type Locale } from "@/lib/i18n/dict";
+import { t, type Locale } from "@/lib/i18n/core";
 import { Drawer } from "./Drawer";
 import { NavMenuList } from "./NavMenuList";
 import { menuHref, pageWithQuery } from "@/lib/navMenu";

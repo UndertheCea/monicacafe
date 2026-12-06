@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useTransition } from "react";
-import { LOCALE_COOKIE, t, type Locale } from "@/lib/i18n/dict";
+import { LOCALE_COOKIE, t, type Locale } from "@/lib/i18n/core";
 import { localeCookieString, nextWithSearch } from "@/lib/i18n/localeForm";
 import { Button } from "@/components/ui";
 

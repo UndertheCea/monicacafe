@@ -1,4 +1,4 @@
-import { t, type Locale, type MessageKey } from "./i18n/dict.ts";
+import { t, type Locale, type MessageKey } from "./i18n/core.ts";
 
 /**
  * Message bases that have both a `<base>.one` and a `<base>.other` entry in

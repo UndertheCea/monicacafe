@@ -3,7 +3,7 @@
 import type { ComponentProps, RefObject } from "react";
 import { Button } from "@/components/ui";
 import { retryFocusStep } from "@/lib/retryFocus";
-import { t, type Locale } from "@/lib/i18n/dict";
+import { t, type Locale } from "@/lib/i18n/core";
 
 const WAIT_MS = 15_000;
 

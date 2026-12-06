@@ -148,6 +148,7 @@ type ComplexityRoot struct {
 	ImageUpload struct {
 		ExpiresAt func(childComplexity int) int
 		Headers   func(childComplexity int) int
+		Mid       func(childComplexity int) int
 		PublicURL func(childComplexity int) int
 		Thumbnail func(childComplexity int) int
 		UploadURL func(childComplexity int) int
@@ -906,6 +907,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.ImageUpload.Headers(childComplexity), true
+	case "ImageUpload.mid":
+		if e.ComplexityRoot.ImageUpload.Mid == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ImageUpload.Mid(childComplexity), true
 	case "ImageUpload.publicUrl":
 		if e.ComplexityRoot.ImageUpload.PublicURL == nil {
 			break
@@ -2660,6 +2667,10 @@ type ImageUpload {
   # Present when the input asked for a thumbnail: PUT the 640 px WebP there the
   # same way. Its URL is derived from publicUrl and is never saved anywhere.
   thumbnail: ImageUpload
+  # Present when the input asked for a mid-size: PUT the ~1280 px WebP there the
+  # same way. Its URL is derived from publicUrl (which then carries an "m" before
+  # the extension) and is never saved anywhere.
+  mid: ImageUpload
 }
 
 type UploadHeader {
@@ -2841,6 +2852,10 @@ input ImageUploadInput {
   # beside the original; the result's ` + "`" + `thumbnail` + "`" + ` is its presigned PUT. Counts
   # toward the shop's daily upload budget.
   thumbnailByteSize: Int
+  # Exact size in bytes (max 1 MB) of a ~1280 px image/webp to store beside the
+  # original for 2x / 3x phones (#698); the result's ` + "`" + `mid` + "`" + ` is its presigned PUT.
+  # Counts toward the shop's daily upload budget.
+  midByteSize: Int
 }
 
 input VariantInput {
@@ -3140,6 +3155,8 @@ func (ec *executionContext) childFields_ImageUpload(ctx context.Context, field g
 		return ec.fieldContext_ImageUpload_expiresAt(ctx, field)
 	case "thumbnail":
 		return ec.fieldContext_ImageUpload_thumbnail(ctx, field)
+	case "mid":
+		return ec.fieldContext_ImageUpload_mid(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type ImageUpload", field.Name)
 }
@@ -6579,6 +6596,38 @@ func (ec *executionContext) _ImageUpload_thumbnail(ctx context.Context, field gr
 	)
 }
 func (ec *executionContext) fieldContext_ImageUpload_thumbnail(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ImageUpload",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_ImageUpload(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ImageUpload_mid(ctx context.Context, field graphql.CollectedField, obj *model.ImageUpload) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ImageUpload_mid(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Mid, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.ImageUpload) graphql.Marshaler {
+			return ec.marshalOImageUpload2ᚖgithubᚗcomᚋundertheceaᚋmonicacafeᚋbackendᚋgraphᚋmodelᚐImageUpload(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_ImageUpload_mid(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "ImageUpload",
 		Field:      field,
@@ -12511,7 +12560,7 @@ func (ec *executionContext) unmarshalInputImageUploadInput(ctx context.Context, 
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"kind", "targetId", "contentType", "byteSize", "thumbnailByteSize"}
+	fieldsInOrder := [...]string{"kind", "targetId", "contentType", "byteSize", "thumbnailByteSize", "midByteSize"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -12553,6 +12602,13 @@ func (ec *executionContext) unmarshalInputImageUploadInput(ctx context.Context, 
 				return it, err
 			}
 			it.ThumbnailByteSize = data
+		case "midByteSize":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("midByteSize"))
+			data, err := ec.unmarshalOInt2ᚖint(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.MidByteSize = data
 		}
 	}
 	return it, nil
@@ -13759,6 +13815,11 @@ func (ec *executionContext) _ImageUpload(ctx context.Context, sel ast.SelectionS
 			}
 		case "thumbnail":
 			out.Values[i] = ec._ImageUpload_thumbnail(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "mid":
+			out.Values[i] = ec._ImageUpload_mid(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}

@@ -3,7 +3,7 @@
 import { createContext, useContext, useId, useState } from "react";
 import { Button, Field, Input } from "@/components/ui";
 import { toApiError } from "@/lib/graphql";
-import { t, type Locale, type MessageKey } from "@/lib/i18n/dict";
+import { t, type Locale, type MessageKey } from "@/lib/i18n/core";
 import { MODERATION_REASON_MAX, adminError, isStaleRefusal, moderationReasonProblem } from "@/lib/moderation";
 
 /** Reloads the admin lists; a prompt calls it when its action was refused because the row changed (#636). */

@@ -6,7 +6,7 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { CoffeeDetailView } from "@/components/coffees/CoffeeDetailView";
 import { COFFEE, isUUID, type CoffeeDetail } from "@/lib/api";
 import { canManageCoffee, previewBannerKey } from "@/lib/dashboard/preview";
-import { t, type Locale } from "@/lib/i18n/dict";
+import { t, type Locale } from "@/lib/i18n/core";
 import { nextLoadKey } from "@/lib/retry";
 import { LoginNeeded, LoadFailed, Notice } from "./ui";
 

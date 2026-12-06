@@ -17,7 +17,12 @@ const (
 	MaxThumbBytes = 512 << 10
 	// ThumbContentType is the only type a thumbnail may have.
 	ThumbContentType = "image/webp"
-	UploadTTL        = 10 * time.Minute
+	// MaxMidBytes caps the ~1280 px WebP mid-size derivative uploaded beside an
+	// original (#698).
+	MaxMidBytes = 1 << 20
+	// MidContentType is the only type a mid-size derivative may have.
+	MidContentType = "image/webp"
+	UploadTTL      = 10 * time.Minute
 )
 
 // imageTypes maps the accepted content types to file extensions.
@@ -29,6 +34,7 @@ var imageTypes = map[string]string{
 
 var (
 	ErrThumbSize   = fmt.Errorf("thumbnail must be 1 byte to %d KB", MaxThumbBytes>>10)
+	ErrMidSize     = fmt.Errorf("mid-size image must be 1 byte to %d KB", MaxMidBytes>>10)
 	ErrContentType = errors.New("content type must be image/jpeg, image/png or image/webp")
 	ErrSize        = fmt.Errorf("image must be 1 byte to %d MB", MaxImageBytes>>20)
 )
@@ -183,4 +189,21 @@ func NewKey(prefix, kind, ext string) (string, error) {
 		return "", err
 	}
 	return prefix + kind + "-" + hex.EncodeToString(b) + "." + ext, nil
+}
+
+// MidMarker ends the random part of an original's key when a mid-size
+// derivative was requested with it ("…/photo-<hex>m.jpg", #698). Old photos
+// have no ".mid.webp", and only the original's URL is ever saved, so the
+// marker is how the URL alone tells the frontend that the file exists.
+const MidMarker = "m"
+
+// NewMidKey is NewKey for an upload that also gets a mid-size derivative: the
+// key carries MidMarker, so MidKey works for it and for nothing else.
+func NewMidKey(prefix, kind, ext string) (string, error) {
+	key, err := NewKey(prefix, kind, ext)
+	if err != nil {
+		return "", err
+	}
+	i := strings.LastIndex(key, ".")
+	return key[:i] + MidMarker + key[i:], nil
 }

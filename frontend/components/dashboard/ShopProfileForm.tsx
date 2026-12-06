@@ -18,7 +18,7 @@ import {
 import { mapControlLabels } from "@/lib/mapControls";
 import { toApiError } from "@/lib/graphql";
 import { dashWriteError } from "@/lib/dashboard/writeError";
-import { t, type Locale, type MessageKey } from "@/lib/i18n/dict";
+import { t, type Locale, type MessageKey } from "@/lib/i18n/core";
 import { nextLoadKey } from "@/lib/retry";
 import { ShopImages } from "./ShopImages";
 import { SignInAgain } from "./SignInAgain";

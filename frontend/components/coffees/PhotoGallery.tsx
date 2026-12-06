@@ -45,6 +45,7 @@ export function PhotoGallery({
             src={hero}
             width={1000}
             height={1000}
+            sizes="(min-width: 1024px) 560px, 100vw"
             priority
             alt={current === 0 ? name : t(locale, "img.photoAlt", { name, n: current + 1 })}
           />

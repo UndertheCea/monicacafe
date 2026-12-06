@@ -116,7 +116,7 @@ export default async function ShopPage({
       {/* No banner: no block at all, just white space (#112). */}
       {shop.bannerUrl && (
         <div className="relative h-48 border-b border-line md:h-64">
-          <Picture src={shop.bannerUrl} priority width={1200} height={256} alt="" />
+          <Picture src={shop.bannerUrl} sizes="100vw" priority width={1200} height={256} alt="" />
         </div>
       )}
 

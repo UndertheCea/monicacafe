@@ -15,6 +15,59 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 103 — 2026-12-06 — keyword-search index (#691) + audit fixes: /graphql no-store, backup locale, hero srcset (four slices)
+PR: #TBD
+
+No session PR was open (only dependabot's #252, TypeScript 7), and no question has a new owner answer. #691 (p3, stage-3) was the only
+pickable slice; #219, #223 and #226 are still blocked. There were no direct Go or npm dependency updates. Five Sonnet audits covered
+angles not taken before:
+- text length units across frontend / Go / DB: clean;
+- HTTP caching headers: found `/graphql` sends no `Cache-Control`;
+- shell scripts: found the backup weekday depends on the locale;
+- River jobs and sweeps: clean;
+- frontend page weight: found the hero and banner load the full original, and the dictionary ships in both languages.
+Sonnet sub-agents built #694, #695 and #696. #691 was built by hand.
+
+### Shipped (one line per slice: area — what — key files)
+- #691 backend — the keyword search uses a pg_trgm index. Migration 033 adds the `pg_trgm` extension, `coffee_search_text()` (a
+  coffee's own text joined by U+001F, IMMUTABLE wrapper), a GIN trigram index on it, and one on `shops.name`. A word takes the
+  indexed form when two things hold:
+  - every alternative has a 3-letter / 3-digit run (`trigramSearchable`);
+  - a capped probe finds < 5000 matches (`searchIndexCap`). Postgres keeps no statistics for values this wide, so it always guesses
+    "rare".
+  The indexed form looks up the word's shop / origin / variety / process ids first, so the planner ORs index scans. Other words
+  keep a row-by-row filter, now one ILIKE instead of six. A word containing U+001F matches nothing, as before. Tests: an integration
+  test sends every field through both paths, plus negative cases across fields; a mutation was checked to fail it. Unit tests cover
+  `trigramSearchable` and the `where()` forms. Files: `internal/store/coffees.go`, `migrations/033_coffee_search_index.sql`,
+  `scripts/migrate.sh` marker, `health.ExpectedMigration`, `docs/DEPLOY.md` (managed Postgres needs `pg_trgm`).
+- #695 backend — `middleware.NoStore("/graphql")`, registered before CORS / limits, so preflights, 413s and refusals carry
+  `Cache-Control: no-store` too. Router table test (`cmd/server/router.go`, `internal/middleware/headers.go`).
+- #694 cross-cutting — `backup.sh` takes the stamp and the weekday from one `LC_ALL=C date` call, so the weekly `_sun` keep works on
+  a zh_TW host. The self-test runs a backup under zh_TW variables.
+- #696 frontend — `Picture` gets a `sizes` mode: `srcSet` = 640 px thumbnail + 2000 px original. It drops the srcSet and shows the
+  original if the chosen candidate fails. The coffee hero and shop banner use it; `thumbSrcSet` has a table test (`lib/thumb.ts`,
+  `components/ui/Picture.tsx`).
+
+### Verification (what ran and passed; what was NOT tested and why)
+- Backend gofmt / build / vet / `go test -race ./...` passed, including the integration tests against a fresh local **PostgreSQL 16**
+  test DB (migrated to 033). A `pg_dump` / `pg_restore --single-transaction` round trip recreates both trigram indexes. Frontend
+  `tsc`, lint, `npm test` (541 pass) and `next build` passed; so did `backup_selftest.sh` and `check_brief.sh`.
+- #691 measurements come from a synthetic catalogue (80k coffees, 5k shops) on one machine. Results matched the old SQL on all 22
+  test queries. Times for count + page:
+  - selective words: 690–1400 → 2–140 ms;
+  - broad / short words: 500–1000 → 300–650 ms.
+  Multi-word queries with a broad word were 2–3× slower before the probe was added; now they are no slower than before.
+- Not run: smoke and Playwright (no Docker daemon); CI's `stack` job runs them. #696 has no browser check or screenshots (no backend
+  here; no visual change is intended), and the `onError` fallback is reasoned, not exercised.
+
+### Decisions / deferred (anything the next session or the owner should know)
+- Words with a two-character synonym (Kenya ↔ 肯亞, Huila ↔ 薇拉, 水洗) and words matching ≥ 5000 coffees still filter (~150 ms per
+  word at 80k coffees). Meilisearch (#66) remains the long-term plan.
+- #696 helps only DPR-1 screens and Chrome at 2×, because a 390 px phone at 3× needs ~1170 px: #698 (p3) adds a ~1280 px
+  derivative.
+- #697 (p3): ship one locale's dictionary (~10 KB gzipped per route).
+- No new questions.
+
 ## Session 102 — 2026-12-06 — audit: catalogue query plans, auth test gaps (five slices)
 PR: #693
 

@@ -1120,6 +1120,13 @@ func (r *mutationResolver) CreateImageUpload(ctx context.Context, input model.Im
 			reserve += n
 		}
 	}
+	if input.MidByteSize != nil {
+		if n := int64(*input.MidByteSize); n <= 0 || n > storage.MaxMidBytes {
+			return nil, errBadInput("midByteSize", storage.ErrMidSize.Error())
+		} else {
+			reserve += n
+		}
+	}
 	var prefix, kind, shopID string
 	switch input.Kind {
 	case model.ImageKindShopLogo, model.ImageKindShopBanner:
@@ -1143,9 +1150,19 @@ func (r *mutationResolver) CreateImageUpload(ctx context.Context, input model.Im
 	// Prefixes come from the loaded rows (canonical lowercase ids), never
 	// the client's spelling of the id: the sweep, thumbnails and the
 	// saved-URL checks only recognise canonical keys (#333).
-	key, err := storage.NewKey(prefix, kind, ext)
+	newKey := storage.NewKey
+	if input.MidByteSize != nil {
+		newKey = storage.NewMidKey // the marker tells readers the mid-size exists (#698)
+	}
+	key, err := newKey(prefix, kind, ext)
 	if err != nil {
 		return nil, err
+	}
+	midKey := ""
+	if input.MidByteSize != nil {
+		if midKey = storage.MidKey(key); midKey == "" {
+			return nil, errBadInput("targetId", "cannot derive a mid-size key")
+		}
 	}
 	thumbKey := ""
 	if input.ThumbnailByteSize != nil {
@@ -1177,6 +1194,13 @@ func (r *mutationResolver) CreateImageUpload(ctx context.Context, input model.Im
 		out.Thumbnail = &model.ImageUpload{
 			UploadURL: tu.UploadURL, PublicURL: tu.PublicURL, ExpiresAt: tu.ExpiresAt,
 			Headers: []*model.UploadHeader{{Name: "Content-Type", Value: storage.ThumbContentType}},
+		}
+	}
+	if midKey != "" {
+		mu := r.Media.PresignPut(midKey, storage.MidContentType, int64(*input.MidByteSize))
+		out.Mid = &model.ImageUpload{
+			UploadURL: mu.UploadURL, PublicURL: mu.PublicURL, ExpiresAt: mu.ExpiresAt,
+			Headers: []*model.UploadHeader{{Name: "Content-Type", Value: storage.MidContentType}},
 		}
 	}
 	return out, nil

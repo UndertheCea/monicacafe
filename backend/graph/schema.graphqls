@@ -549,6 +549,10 @@ type ImageUpload {
   # Present when the input asked for a thumbnail: PUT the 640 px WebP there the
   # same way. Its URL is derived from publicUrl and is never saved anywhere.
   thumbnail: ImageUpload
+  # Present when the input asked for a mid-size: PUT the ~1280 px WebP there the
+  # same way. Its URL is derived from publicUrl (which then carries an "m" before
+  # the extension) and is never saved anywhere.
+  mid: ImageUpload
 }
 
 type UploadHeader {
@@ -730,6 +734,10 @@ input ImageUploadInput {
   # beside the original; the result's `thumbnail` is its presigned PUT. Counts
   # toward the shop's daily upload budget.
   thumbnailByteSize: Int
+  # Exact size in bytes (max 1 MB) of a ~1280 px image/webp to store beside the
+  # original for 2x / 3x phones (#698); the result's `mid` is its presigned PUT.
+  # Counts toward the shop's daily upload budget.
+  midByteSize: Int
 }
 
 input VariantInput {

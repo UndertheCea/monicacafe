@@ -143,6 +143,22 @@ func TestImageUploads(t *testing.T) {
 			t.Fatalf("%s %s: key not canonical: %+v", tc.kind, tc.target, u)
 		}
 	}
+	// A mid-size (#698): the key carries the marker, the derived URL is never saveable.
+	var midUp struct {
+		CreateImageUpload struct {
+			PublicURL string
+			Mid       *struct{ PublicURL string }
+		}
+	}
+	const midQ = `mutation($in: ImageUploadInput!) { createImageUpload(input: $in) { publicUrl mid { publicUrl } } }`
+	mv := in("COFFEE_PHOTO", coffeeID, "image/webp", 1000)
+	mv["in"].(map[string]any)["midByteSize"] = 800
+	seller.mustDo(midQ, mv, &midUp)
+	if mu := midUp.CreateImageUpload; mu.Mid == nil || !strings.HasSuffix(mu.PublicURL, "m.webp") || mu.Mid.PublicURL != strings.TrimSuffix(mu.PublicURL, ".webp")+".mid.webp" {
+		t.Fatalf("mid-size upload: %+v", midUp)
+	}
+	mv["in"].(map[string]any)["midByteSize"] = 2 << 20
+	seller.expectCode(graph.CodeBadInput, midQ, mv)
 	// Saving through an id in another spelling checks against the canonical prefix.
 	var upper struct {
 		UpdateShop struct{ LogoURL *string }

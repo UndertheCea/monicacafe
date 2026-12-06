@@ -568,6 +568,21 @@ if [[ "${SMOKE_UPLOAD:-1}" != "0" ]]; then
       echo "FAIL upload: thumbnail PUT → $tcode, GET $thumb_pub → ${tgot:0:100} (original $orig_pub)"; fail=1
     fi
 
+    # Mid-size (#698): the key gets an "m" marker and a ".mid.webp" is signed beside it.
+    mid_payload="smoke-mid-$run"
+    msize=${#mid_payload}
+    mup=$(gql "$token" "$(printf '{"query":"mutation($in: ImageUploadInput!) { createImageUpload(input: $in) { publicUrl mid { uploadUrl publicUrl } } }","variables":{"in":{"kind":"SHOP_LOGO","targetId":"%s","contentType":"image/png","byteSize":%d,"midByteSize":%d}}}' "$shop_id" "$size" "$msize")")
+    mid_put=$(grep -o '"uploadUrl":"[^"]*"' <<<"$mup" | head -1 | cut -d'"' -f4 | sed 's/\\u0026/\&/g')
+    mid_pub=$(grep -o '"publicUrl":"[^"]*"' <<<"$mup" | sed -n 2p | cut -d'"' -f4)
+    mid_orig=$(field publicUrl <<<"$mup")
+    mcode=$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 -X PUT -H 'Content-Type: image/webp' --data-binary "$mid_payload" "$mid_put") || mcode="000"
+    mgot=$(curl -s --max-time 15 "$mid_pub") || mgot=""
+    if [[ -n "$mid_put" && "${mid_orig%.*}" == *m && "$mid_pub" == "${mid_orig%.*}.mid.webp" && "$mcode" == "200" && "$mgot" == "$mid_payload" ]]; then
+      echo "ok   upload: mid-size PUT + GET beside the original"
+    else
+      echo "FAIL upload: mid-size PUT → $mcode, GET $mid_pub → ${mgot:0:100} (original $mid_orig)"; fail=1
+    fi
+
     # A good read carries the year-long cache header (#288: only a 200 / 206 does).
     if grep -qi '^cache-control: public, max-age=31536000, immutable' <<<"$media_hdrs"; then
       echo "ok   /media/ 200 is cached for a year"

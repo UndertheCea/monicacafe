@@ -736,7 +736,7 @@ func (r *Resolver) checkMediaURL(field, v, keyPrefix string) error {
 		return errBadInput(field, "image uploads are not configured on this server")
 	}
 	// Only keys createImageUpload issues (NewKey's shape) under this listing's
-	// prefix are saved (#410); thumbnails (…thumb.webp) are derived from an
+	// prefix are saved (#410); thumbnails and mid-sizes (…thumb.webp, …mid.webp) are derived from an
 	// original and never match that shape.
 	key := r.Media.KeyOf(v)
 	if len(v) > 2048 || !strings.HasPrefix(key, keyPrefix) || !storage.IsImageKey(key) {

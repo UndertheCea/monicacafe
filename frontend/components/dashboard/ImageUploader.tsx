@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { CREATE_IMAGE_UPLOAD, type ImageKind } from "@/lib/dashboard/queries";
 import { IMAGE_TYPES, MAX_IMAGE_BYTES, MAX_IMAGE_SIDE, MAX_SOURCE_BYTES, imageFileProblem, percent, uploadSignErrorKey } from "@/lib/dashboard/upload";
-import { makeThumbnail, shrinkImage, stripImage, stripThumbnail } from "./shrinkImage";
+import { makeMid, makeThumbnail, shrinkImage, stripImage, stripMid, stripThumbnail } from "./shrinkImage";
 import { toApiError } from "@/lib/graphql";
 import { dashWriteError } from "@/lib/dashboard/writeError";
 import { t, type Locale, type MessageKey } from "@/lib/i18n/core";
@@ -87,16 +87,21 @@ export function ImageUploader({
       if (imageFileProblem(file)) return setError({ key: "img.error.tooBig", vars: { mb: MAX_IMAGE_BYTES / MB } });
       // A 640 px WebP stored beside the original, for cards and lists (#235); none if the browser can't make one.
       const thumb = await stripThumbnail(await makeThumbnail(file));
+      // A 1280 px WebP for 2x / 3x phones, only for photos wider than that (#698).
+      const mid = await stripMid(await makeMid(file));
       setPhase("uploading");
       // Signed for the file actually sent: its type and size may differ from the chosen one.
       const r = await request(CREATE_IMAGE_UPLOAD, {
-        input: { kind, targetId, contentType: file.type.toLowerCase(), byteSize: file.size, ...(thumb ? { thumbnailByteSize: thumb.size } : {}) },
+        input: { kind, targetId, contentType: file.type.toLowerCase(), byteSize: file.size, ...(thumb ? { thumbnailByteSize: thumb.size } : {}), ...(mid ? { midByteSize: mid.size } : {}) },
       });
       step = "put";
       await putFile(r.createImageUpload, file, setProgress);
       const thumbUp = r.createImageUpload.thumbnail;
       // Best effort: without a thumbnail pages fall back to the original.
       if (thumb && thumbUp) await putFile(thumbUp, thumb, () => {}).catch(() => {});
+      const midUp = r.createImageUpload.mid;
+      // Best effort too: if this PUT fails the page's 1280w candidate 404s and <Picture> falls back to the original.
+      if (mid && midUp) await putFile(midUp, mid, () => {}).catch(() => {});
       step = "save";
       await onUploaded(r.createImageUpload.publicUrl);
     } catch (err) {

@@ -96,6 +96,7 @@ type ImageUpload struct {
 	Headers   []*UploadHeader `json:"headers"`
 	ExpiresAt time.Time       `json:"expiresAt"`
 	Thumbnail *ImageUpload    `json:"thumbnail,omitempty"`
+	Mid       *ImageUpload    `json:"mid,omitempty"`
 }
 
 type ImageUploadInput struct {
@@ -104,6 +105,7 @@ type ImageUploadInput struct {
 	ContentType       string    `json:"contentType"`
 	ByteSize          int       `json:"byteSize"`
 	ThumbnailByteSize *int      `json:"thumbnailByteSize,omitempty"`
+	MidByteSize       *int      `json:"midByteSize,omitempty"`
 }
 
 type LoginInput struct {

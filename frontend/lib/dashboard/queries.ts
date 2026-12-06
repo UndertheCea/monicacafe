@@ -274,16 +274,19 @@ export interface ImageUpload {
   headers: { name: string; value: string }[];
   /** The 640 px WebP's upload, when thumbnailByteSize was sent (#235). */
   thumbnail?: { uploadUrl: string; publicUrl: string; headers: { name: string; value: string }[] } | null;
+  /** The ~1280 px WebP's upload, when midByteSize was sent (#698). */
+  mid?: { uploadUrl: string; publicUrl: string; headers: { name: string; value: string }[] } | null;
 }
 
 export const CREATE_IMAGE_UPLOAD = typed<
   { createImageUpload: ImageUpload },
-  { input: { kind: ImageKind; targetId: string; contentType: string; byteSize: number; thumbnailByteSize?: number } }
+  { input: { kind: ImageKind; targetId: string; contentType: string; byteSize: number; thumbnailByteSize?: number; midByteSize?: number } }
 >(/* GraphQL */ `
   mutation CreateImageUpload($input: ImageUploadInput!) {
     createImageUpload(input: $input) {
       uploadUrl publicUrl headers { name value }
       thumbnail { uploadUrl publicUrl headers { name value } }
+      mid { uploadUrl publicUrl headers { name value } }
     }
   }
 `);

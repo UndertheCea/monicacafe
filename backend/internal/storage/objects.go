@@ -119,11 +119,15 @@ func (m *Media) do(ctx context.Context, method, key string, q url.Values, ok ...
 }
 
 // keyRe matches the object keys NewKey creates under ShopPrefix / CoffeePrefix.
-var keyRe = regexp.MustCompile(`(?:shops|coffees)/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[a-z]+-[0-9a-f]{24}\.(?:jpg|png|webp)$`)
+var keyRe = regexp.MustCompile(`(?:shops|coffees)/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[a-z]+-[0-9a-f]{24}m?\.(?:jpg|png|webp)$`)
 
 // thumbKeyRe matches the thumbnail key ThumbKey derives from an original key;
 // group 1 is the original's key without its extension.
-var thumbKeyRe = regexp.MustCompile(`^((?:shops|coffees)/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[a-z]+-[0-9a-f]{24})\.thumb\.webp$`)
+var thumbKeyRe = regexp.MustCompile(`^((?:shops|coffees)/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[a-z]+-[0-9a-f]{24}m?)\.thumb\.webp$`)
+
+// midKeyRe matches the mid-size key MidKey derives from an original key (#698);
+// group 1 is the original's key without its extension.
+var midKeyRe = regexp.MustCompile(`^((?:shops|coffees)/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[a-z]+-[0-9a-f]{24}m)\.mid\.webp$`)
 
 // ThumbKey is the key of the 640 px thumbnail stored next to an original
 // ("…/photo-<hex>.jpg" becomes "…/photo-<hex>.thumb.webp"), or "" when key
@@ -136,6 +140,17 @@ func ThumbKey(key string) string {
 	return key[:strings.LastIndex(key, ".")] + ".thumb.webp"
 }
 
+// MidKey is the key of the ~1280 px derivative stored next to an original
+// ("…/photo-<hex>m.jpg" becomes "…/photo-<hex>m.mid.webp"), or "" when key
+// isn't an original's key or was issued without a mid-size (no MidMarker:
+// every photo uploaded before #698). Derived, never saved to the database.
+func MidKey(key string) string {
+	if keyRe.FindString(key) != key || !strings.HasSuffix(key[:strings.LastIndex(key, ".")], MidMarker) {
+		return ""
+	}
+	return key[:strings.LastIndex(key, ".")] + ".mid.webp"
+}
+
 // IsImageKey reports whether key is exactly an original's key as NewKey
 // creates it under ShopPrefix / CoffeePrefix ("<prefix><kind>-<24 hex>.<ext>"),
 // so only keys createImageUpload can have issued are ever saved (#410).
@@ -144,12 +159,18 @@ func IsImageKey(key string) bool { return keyRe.FindString(key) == key && key !=
 // IsThumbKey reports whether key has the shape ThumbKey produces.
 func IsThumbKey(key string) bool { return thumbKeyRe.MatchString(key) }
 
+// IsMidKey reports whether key has the shape MidKey produces.
+func IsMidKey(key string) bool { return midKeyRe.MatchString(key) }
+
 // ReferenceKey maps an object key to what the database can reference: a
-// thumbnail is referenced iff its original is, so it is looked up as the
+// thumbnail or mid-size is referenced iff its original is, so it is looked up as the
 // original's stem (the reference query matches by substring, so "…/photo-<hex>"
 // finds the saved "….jpg" URL). Other keys map to themselves.
 func ReferenceKey(key string) string {
 	if m := thumbKeyRe.FindStringSubmatch(key); m != nil {
+		return m[1]
+	}
+	if m := midKeyRe.FindStringSubmatch(key); m != nil {
 		return m[1]
 	}
 	return key
@@ -174,7 +195,7 @@ func Orphans(objects []Object, referenced map[string]bool, now time.Time, minAge
 		if referenced[o.Key] || now.Sub(o.LastModified) < minAge {
 			continue
 		}
-		if keyRe.FindString(o.Key) != o.Key && !IsThumbKey(o.Key) {
+		if keyRe.FindString(o.Key) != o.Key && !IsThumbKey(o.Key) && !IsMidKey(o.Key) {
 			continue // not ours (or a different layout): leave it alone
 		}
 		out = append(out, o.Key)

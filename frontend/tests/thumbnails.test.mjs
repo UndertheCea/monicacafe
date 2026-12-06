@@ -4,7 +4,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { CACHE_TAGS, CATALOGUE_REVALIDATE, catalogueFetchOptions } from "../lib/catalogueCache.ts";
-import { ORIGINAL_WIDTH, THUMB_WIDTH, thumbSize, thumbSrcSet, thumbUrl } from "../lib/thumb.ts";
+import { MID_WIDTH, ORIGINAL_WIDTH, THUMB_WIDTH, midSize, midUrl, thumbSize, thumbSrcSet, thumbUrl } from "../lib/thumb.ts";
 
 const SHOP = "0b6f9a5e-3c1d-4e2f-9a8b-7c6d5e4f3a2b";
 
@@ -31,6 +31,44 @@ test("thumbSize scales to 640 wide and never enlarges", () => {
   assert.deepEqual(thumbSize(640, 640), { width: 640, height: 640 });
   assert.deepEqual(thumbSize(4000, 1), { width: THUMB_WIDTH, height: 1 });
   assert.deepEqual(thumbSize(0, 10), { width: 0, height: 10 });
+});
+
+const OLD = `https://cdn.monicafe.tw/coffees/${SHOP}/photo-89abcdef0123456789abcdef.jpg`;
+const NEW = `https://cdn.monicafe.tw/coffees/${SHOP}/photo-89abcdef0123456789abcdefm.jpg`;
+
+test("midUrl exists only for keys carrying the mid-size marker (#698)", () => {
+  const cases = [
+    [NEW, `https://cdn.monicafe.tw/coffees/${SHOP}/photo-89abcdef0123456789abcdefm.mid.webp`],
+    [OLD, null],
+    [`https://cdn.monicafe.tw/coffees/${SHOP}/photo-89abcdef0123456789abcdefm.mid.webp`, null],
+    [`https://cdn.monicafe.tw/coffees/${SHOP}/photo-89abcdef0123456789abcdefm.jpg?v=2`, null],
+    ["https://example.com/photo-89abcdef0123456789abcdefm.jpg", null],
+    ["", null],
+    [null, null],
+    [undefined, null],
+  ];
+  for (const [input, want] of cases) assert.equal(midUrl(input), want, String(input));
+  // The marker doesn't hide the thumbnail.
+  assert.equal(thumbUrl(NEW), `https://cdn.monicafe.tw/coffees/${SHOP}/photo-89abcdef0123456789abcdefm.thumb.webp`);
+});
+
+test("midSize scales to 1280 wide and is null for photos that need none", () => {
+  assert.deepEqual(midSize(2000, 1500), { width: MID_WIDTH, height: 960 });
+  assert.deepEqual(midSize(1600, 2400), { width: MID_WIDTH, height: 1920 });
+  assert.deepEqual(midSize(4000, 1), { width: MID_WIDTH, height: 1 });
+  assert.equal(midSize(1280, 960), null);
+  assert.equal(midSize(800, 600), null);
+  assert.equal(midSize(0, 10), null);
+});
+
+test("thumbSrcSet offers 640w / 1280w / 2000w, and 640w / 2000w for old photos", () => {
+  assert.equal(
+    thumbSrcSet(NEW),
+    `${thumbUrl(NEW)} ${THUMB_WIDTH}w, ${midUrl(NEW)} ${MID_WIDTH}w, ${NEW} ${ORIGINAL_WIDTH}w`,
+  );
+  assert.equal(thumbSrcSet(OLD), `${thumbUrl(OLD)} ${THUMB_WIDTH}w, ${OLD} ${ORIGINAL_WIDTH}w`);
+  assert.equal(thumbSrcSet("https://example.com/photo.jpg"), null);
+  assert.equal(thumbSrcSet(null), null);
 });
 
 test("catalogue fetches revalidate every minute with their tags", () => {

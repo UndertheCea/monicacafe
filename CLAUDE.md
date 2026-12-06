@@ -42,7 +42,8 @@ every `Closes #N` in the PR body) so merging the PR closes the issue. If you sto
 
 1. No stubs: a resolver works, or carries a comment explaining why it's deferred.
 2. Prices are `INTEGER` NT$ in Postgres and `money.TWD` (int64) in Go. No float math on prices.
-3. Every user-facing string goes through `t()` (`frontend/lib/i18n/dict.ts`) with zh-TW and English.
+3. Every user-facing string goes through `t()` with zh-TW and English (`frontend/lib/i18n/messages.{zh-TW,en}.ts`). Server code
+   imports `t` from `lib/i18n/dict`, client components from `lib/i18n/core` (one locale per visitor, #697).
 4. UUID primary keys (`gen_random_uuid()`), never serial.
 5. Cart, order and payment code is Stage 2 (opened by the owner on #197). Payments are ECPay (綠界) only: never Stripe,
    never USD. Take stock only with `store.ReserveStock` inside the order's transaction.

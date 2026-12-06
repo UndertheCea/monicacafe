@@ -8,7 +8,7 @@ The order of the work ahead, and why, is in [`docs/ROADMAP.md`](docs/ROADMAP.md)
 Rewrite "Status", "Last session" and "Current focus" every session; keep this file under 250 lines
 (`scripts/check_brief.sh` enforces it in CI).
 
-Last updated: 2026-12-06 (after Session 103)
+Last updated: 2026-12-06 (after Session 104)
 
 ---
 
@@ -53,7 +53,7 @@ in the seller's case (#111, #294); on the coffee page it is plain. Rules for any
 | Account deletion for buyers (password re-check; comments, saves, sessions removed) | Done (#90, #91); sellers: #93 |
 | Seller dashboard: open shop, coffees (new / edit / options / publish / duplicate / delete draft, paged, stock badges, comments + saves per coffee), shop profile + location, recent comments; draft preview (owner, #8 (b)) | Done (#99) |
 | Seller-curated shop pages: no buyer filters (#160), seller's order via `reorderShopCoffees` + dashboard ↑ / ↓ (#161, #162), sold-out archive section (#163) | Done |
-| Image uploads: presigned API, S3 store (SeaweedFS) behind nginx `/media/`, uploader UI; photos scaled to 2000 px in the browser first; 6-hourly orphan sweep; 640 px thumbnails, one `<Picture>`, 60 s catalogue cache | Done (#29, #212, #235) |
+| Image uploads: presigned API, S3 store (SeaweedFS) behind nginx `/media/`, uploader UI; photos scaled to 2000 px in the browser first; 6-hourly orphan sweep; 640 px thumbnails + 1280 px mids (#698), one `<Picture>`, 60 s catalogue cache | Done (#29, #212, #235) |
 | Content-Security-Policy (nonce'd, from the Next 16 proxy), Permissions-Policy, no X-Powered-By, API nosniff; Next.js 16 sitemap + robots | Done (#100, #35) |
 | Rate limiting: login / register / refresh per IP (+ failed logins per email and per email + IP); comments, uploads, password, seller writes per user; every `/graphql` request per IP; IPv6 by /64, ≤ 100k keys | Done (#207, #213) |
 | Abuse caps: 200 coffees per shop (`LIMIT_REACHED`); empty shops hidden from /shops, /map, sitemap; bcrypt 12 + rehash; 1,000 common passwords refused | Done (#213) |
@@ -78,8 +78,8 @@ in the seller's case (#111, #294); on the coffee page it is plain. Rules for any
 
 ## Last session
 
-**Session 103**: keyword search uses a pg_trgm index for selective words (#691, migration 033: ~700 ms → ~2–140 ms at 80k coffees);
-`/graphql` sends `no-store` (#695); backup weekday English under any locale (#694); hero / banner `srcset` (#696).
+**Session 104**: the browser gets one locale's messages (#697: client code imports `lib/i18n/core`; ~32 KB chunk, not 70 KB);
+photos wider than 1280 px also store a `.mid.webp`, marked by an `m` in the key, for 2x / 3x phones (#698).
 
 ## Current focus
 
@@ -90,7 +90,7 @@ in the seller's case (#111, #294); on the coffee page it is plain. Rules for any
    `ParsePaymentInfo`, reconcile with `QueryTrade`. **#12** (commission) and **#201** (legal) gate
    payouts and launch.
 2. **Hosting waits on #199** (HTTPS compose #219, blocked; checklist in `docs/DEPLOY.md`). Then a `worker` service.
-3. No pickable slice left (#697, #698 are p3 stage-3). Sessions 43, 45–103 audited / fixed the code; stage 1 waits on
+3. No pickable slice left. Sessions 43, 45–104 audited / fixed the code; stage 1 waits on
    #219, #223, #226. Orders wait on #205; they take stock with `ReserveLines` (refuses non-public coffees, #326) and give it back with `ReleaseHold` (River job).
 4. Production: `TRUSTED_PROXIES` to the real proxies only; never publish :3000 / :4000 / :9100 (the BFF trusts X-Real-IP);
    `DB_MAX_CONNS` × API instances below `max_connections`; map tile provider (#10); owner: secret scanning + a branch

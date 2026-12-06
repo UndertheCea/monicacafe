@@ -15,6 +15,38 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 104 — 2026-12-06 — one locale per visitor (#697) + 1280 px photo derivative (#698) (two slices)
+PR: #PR
+
+No session PR was open (only dependabot's #252, TypeScript 7), and no question has a new owner answer. #697 and #698 (p3, stage-3)
+were the only pickable slices; #219, #223 and #226 are still blocked. No new gaps worth a slice turned up, so two slices, not six.
+A Sonnet sub-agent built #698; #697 was built by hand.
+
+### Shipped (one line per slice: area — what — key files)
+- #697 frontend — messages split into `lib/i18n/messages.{zh-TW,en}.ts`; `lib/i18n/core.ts` holds `t()` over a per-locale
+  registry. `dict.ts` (server + tests) registers both; the root layout renders `components/i18n/LocaleMessages`, which loads
+  `ZhTWMessages` or `EnMessages` through `next/dynamic`. A static import of both providers put both in the layout chunk
+  (Turbopack groups a layout's client references), hence the dynamic import; Next preloads the rendered one in the HTML.
+  Measured on `next start`: /login loads one ~32 KB locale chunk instead of a 70 KB chunk with both. 50 client modules (and
+  the shared helpers they reach: plural, mapControls, CoffeeCard, CoffeeDetailView, AuthorBadge, dashboard/ui, localeForm,
+  useLocale) import `core`. `tests/i18nBundle.test.mjs` walks the client import graph so nothing reaches `dict.ts` and only
+  the providers import a messages file. `t()` falls back to the default locale, then the key, outside the provider.
+- #698 cross-cutting — uploads of photos wider than 1280 px also store `<key>.mid.webp` (≤ 1 MB, counts in the daily budget).
+  Only the original's URL is saved, so the key says whether a mid exists: `storage.NewMidKey` ends the random part with `m`
+  (not a hex digit), and `thumbSrcSet` offers 640w / 1280w / 2000w only for such keys; old photos keep 640w / 2000w. The sweep
+  treats a mid like a thumbnail via `ReferenceKey` / `Orphans`. GraphQL `ImageUploadInput.midByteSize` / `ImageUpload.mid`.
+  Tests: `storage/mid_test.go`, `mediaclean/mid_test.go`, an integration case, `thumbnails.test.mjs`, smoke PUT + GET.
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, go build / vet / test; tsc, lint, `npm test` (548), `npm run build`; compose config; check_brief.
+- #697 by hand with Playwright on `next start`: both locales hydrate, the drawer reads in the right language, switching
+  language with `router.refresh()` swaps the messages, and each locale's HTML references only its own chunk.
+- Not run here (no Docker / Postgres): Go integration tests (incl. the new mid-size case), `smoke.sh`, e2e. CI `stack` runs them.
+
+### Decisions / deferred
+- A failed mid PUT leaves a 1280w candidate that 404s; `<Picture>`'s onError falls back to the original (same as thumbnails).
+- Narrower photos get no mid and an unmarked key, since the original already serves 2x / 3x phones.
+
 ## Session 103 — 2026-12-06 — keyword-search index (#691) + audit fixes: /graphql no-store, backup locale, hero srcset (four slices)
 PR: #699
 

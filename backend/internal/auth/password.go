@@ -94,7 +94,17 @@ func CheckPassword(hash, pw string) bool {
 // dummyHash is compared against when a login email is unknown so that
 // response timing does not reveal which emails are registered. Same cost as
 // real hashes, or the timing would differ.
-var dummyHash, _ = bcrypt.GenerateFromPassword([]byte("moni-cafe-timing-equaliser"), BcryptCost)
+var dummyHash = mustDummyHash()
+
+// mustDummyHash panics if bcrypt cannot generate the hash: a nil hash would
+// make the comparison fail instantly and defeat the timing equaliser.
+func mustDummyHash() []byte {
+	h, err := bcrypt.GenerateFromPassword([]byte("moni-cafe-timing-equaliser"), BcryptCost)
+	if err != nil {
+		panic("auth: cannot generate dummy bcrypt hash: " + err.Error())
+	}
+	return h
+}
 
 // EqualiseTiming performs a throwaway bcrypt comparison.
 func EqualiseTiming(pw string) {

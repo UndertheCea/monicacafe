@@ -7,7 +7,7 @@ import { copyName, duplicateCoffeeError } from "@/lib/dashboard/duplicateCoffee"
 import type { DashWriteError } from "@/lib/dashboard/writeError";
 import { DUPLICATE_COFFEE } from "@/lib/dashboard/queries";
 import { toApiError } from "@/lib/graphql";
-import { t, type Locale } from "@/lib/i18n/dict";
+import { t, type Locale } from "@/lib/i18n/core";
 import { FormError } from "./ui";
 import { Button } from "@/components/ui";
 

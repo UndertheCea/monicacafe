@@ -6,7 +6,7 @@ import { toApiError } from "@/lib/graphql";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { UPDATE_SHOP, type EditableShop } from "@/lib/dashboard/queries";
 import { pickFields, withFlag } from "@/lib/dashboard/editorState";
-import { t, type Locale, type MessageKey } from "@/lib/i18n/dict";
+import { t, type Locale, type MessageKey } from "@/lib/i18n/core";
 import { ImageUploader } from "./ImageUploader";
 import { Card, ConfirmButton, Picture, SectionTitle } from "@/components/ui";
 

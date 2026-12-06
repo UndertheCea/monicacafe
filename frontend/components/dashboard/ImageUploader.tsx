@@ -7,7 +7,7 @@ import { IMAGE_TYPES, MAX_IMAGE_BYTES, MAX_IMAGE_SIDE, MAX_SOURCE_BYTES, imageFi
 import { makeThumbnail, shrinkImage, stripImage, stripThumbnail } from "./shrinkImage";
 import { toApiError } from "@/lib/graphql";
 import { dashWriteError } from "@/lib/dashboard/writeError";
-import { t, type Locale, type MessageKey } from "@/lib/i18n/dict";
+import { t, type Locale, type MessageKey } from "@/lib/i18n/core";
 import { Button } from "@/components/ui";
 
 /** PUT a file to a presigned URL, reporting progress (fetch can't report upload progress). */

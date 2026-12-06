@@ -7,7 +7,7 @@ import { ADD_COMMENT, COMMENT_MAX, DELETE_COMMENT as DELETE_COMMENT_DOC } from "
 import { commentInputErrorKey, deleteControl, deleteOutcome } from "@/lib/comments";
 import { toApiError } from "@/lib/graphql";
 import { rateLimitMessage } from "@/lib/errors";
-import { t, type Locale, type MessageKey } from "@/lib/i18n/dict";
+import { t, type Locale, type MessageKey } from "@/lib/i18n/core";
 import { showSignInLink } from "@/lib/navMenu";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { focusAfterRemoval } from "@/components/focusAfterRemoval";

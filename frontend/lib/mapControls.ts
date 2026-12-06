@@ -1,5 +1,5 @@
 // Labels for Leaflet's built-in controls (#363), which are English-only by default.
-import { t, type Locale, type MessageKey } from "./i18n/dict.ts";
+import { t, type Locale, type MessageKey } from "./i18n/core.ts";
 
 export interface MapControlLabels {
   zoomIn: string;

@@ -1,7 +1,7 @@
 // Presentational helpers shared by the seller dashboard pages. The form primitives live in components/ui (#230);
 // they are re-exported here so dashboard files have one import.
 import { Button, Card } from "@/components/ui";
-import { t, type Locale } from "@/lib/i18n/dict";
+import { t, type Locale } from "@/lib/i18n/core";
 import { RetryButton } from "@/components/RetryButton";
 
 export { Button, Card, Field, Input, Select, Textarea } from "@/components/ui";

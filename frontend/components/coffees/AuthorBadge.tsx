@@ -1,5 +1,5 @@
 import { commentAuthorBadge } from "@/lib/comments";
-import { t, type Locale } from "@/lib/i18n/dict";
+import { t, type Locale } from "@/lib/i18n/core";
 import { Badge } from "@/components/ui";
 
 /** "店家 / Roaster" next to the author's name on the shop owner's own comments. */

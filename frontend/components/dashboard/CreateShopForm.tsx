@@ -7,7 +7,7 @@ import { createShopConflict } from "@/lib/dashboard/createShop";
 import { LIMITS, normaliseShopSlug, runes, suggestSlug } from "@/lib/dashboard/validate";
 import { toApiError } from "@/lib/graphql";
 import { dashWriteError } from "@/lib/dashboard/writeError";
-import { t, type Locale } from "@/lib/i18n/dict";
+import { t, type Locale } from "@/lib/i18n/core";
 import { Button, Card, Field, Input, SectionTitle, Textarea, useFormErrors } from "@/components/ui";
 import { FormSummary, fieldMessage } from "@/components/FormSummary";
 import { placeError } from "@/lib/formErrors";

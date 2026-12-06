@@ -7,7 +7,7 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { UPDATE_COFFEE, type EditableCoffee } from "@/lib/dashboard/queries";
 import { MAX_COFFEE_IMAGES, appendImage, galleryLocked, moveItem, removeAt } from "@/lib/dashboard/upload";
 import { pickFields } from "@/lib/dashboard/editorState";
-import { t, type Locale } from "@/lib/i18n/dict";
+import { t, type Locale } from "@/lib/i18n/core";
 import { focusAfterRemoval, focusRowToggle } from "@/components/focusAfterRemoval";
 import { ImageUploader } from "./ImageUploader";
 import { Badge, Button, Card, ConfirmButton, Picture } from "@/components/ui";

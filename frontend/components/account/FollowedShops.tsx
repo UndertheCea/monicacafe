@@ -9,7 +9,7 @@ import { focusAfterRemoval, focusLoadedRow } from "@/components/focusAfterRemova
 import { emptiedWithMore, firstNewRow } from "@/lib/loadMore";
 import { MY_FOLLOWED_SHOPS, UNFOLLOW_SHOP, type ShopSummary } from "@/lib/api";
 import { FOLLOWED_PAGE } from "@/lib/follows";
-import { t, type Locale } from "@/lib/i18n/dict";
+import { t, type Locale } from "@/lib/i18n/core";
 import { hasMoreSaved, removalDone, withoutSaved } from "@/lib/saved";
 import { ShopLogo } from "@/components/shops/ShopLogo";
 import { Button, Card, SectionTitle } from "@/components/ui";

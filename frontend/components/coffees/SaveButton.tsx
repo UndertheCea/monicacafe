@@ -7,7 +7,7 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { COFFEE_SAVED, SAVE_COFFEE, UNSAVE_COFFEE } from "@/lib/api";
 import { rateLimitMessage } from "@/lib/errors";
 import { toApiError } from "@/lib/graphql";
-import { t, type Locale, type MessageKey } from "@/lib/i18n/dict";
+import { t, type Locale, type MessageKey } from "@/lib/i18n/core";
 import { settleSave, toggleSave, type SaveState } from "@/lib/saved";
 import { loginHrefFrom, showSignInLink } from "@/lib/navMenu";
 import { Button } from "@/components/ui";

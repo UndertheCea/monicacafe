@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { fromPrice, type CoffeeCardData } from "@/lib/api";
-import { pick, t, type Locale } from "@/lib/i18n/dict";
+import { pick, t, type Locale } from "@/lib/i18n/core";
 import { cardLines } from "@/lib/coffeeCard";
 import { originLine } from "@/lib/provenance";
 import type { SearchMatch } from "@/lib/searchMatch";

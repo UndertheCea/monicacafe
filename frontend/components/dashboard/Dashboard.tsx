@@ -24,7 +24,7 @@ import {
   type DashboardShop,
 } from "@/lib/dashboard/queries";
 import { toApiError } from "@/lib/graphql";
-import { t, type Locale } from "@/lib/i18n/dict";
+import { t, type Locale } from "@/lib/i18n/core";
 import { nextLoadKey } from "@/lib/retry";
 import { formatTWD } from "@/lib/utils";
 import { focusLoadedRow, focusRowToggle } from "@/components/focusAfterRemoval";

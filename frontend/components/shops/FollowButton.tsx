@@ -8,7 +8,7 @@ import { FOLLOW_SHOP, SHOP_FOLLOWED, UNFOLLOW_SHOP } from "@/lib/api";
 import { rateLimitMessage } from "@/lib/errors";
 import { followControl, settleFollow, toggleFollow, type FollowState } from "@/lib/follows";
 import { toApiError } from "@/lib/graphql";
-import { t, type Locale, type MessageKey } from "@/lib/i18n/dict";
+import { t, type Locale, type MessageKey } from "@/lib/i18n/core";
 import { loginHrefFrom } from "@/lib/navMenu";
 import { Button } from "@/components/ui";
 import { RetryButton } from "@/components/RetryButton";

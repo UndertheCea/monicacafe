@@ -1,6 +1,6 @@
 "use client";
 
-import { t, type Locale } from "@/lib/i18n/dict";
+import { t, type Locale } from "@/lib/i18n/core";
 import { CARD } from "@/lib/ui";
 
 /**

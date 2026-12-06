@@ -4,7 +4,7 @@ import { brewLongKey } from "@/lib/brew";
 import { showsCartHint } from "@/lib/cart";
 import { flavorNoteHref } from "@/lib/coffeeQuery";
 import { knownHarvestYear } from "@/lib/harvest";
-import { pick, t, type Locale } from "@/lib/i18n/dict";
+import { pick, t, type Locale } from "@/lib/i18n/core";
 import { coffeeAvailability, per100gShown, variantState } from "@/lib/pricing";
 import { provenanceFacts } from "@/lib/provenance";
 import { formatTWD } from "@/lib/utils";

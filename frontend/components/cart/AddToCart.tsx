@@ -10,7 +10,7 @@ import { ADD_TO_CART, CART } from "@/lib/cartQueries";
 import { getCartSnapshot, getCartVersion, getServerCartSnapshot, setCartSnapshot, setCartSnapshotIfCurrent, subscribeCart } from "@/lib/cartStore";
 import { rateLimitMessage } from "@/lib/errors";
 import { toApiError } from "@/lib/graphql";
-import { t, type Locale, type MessageKey } from "@/lib/i18n/dict";
+import { t, type Locale, type MessageKey } from "@/lib/i18n/core";
 import { formatTWD } from "@/lib/utils";
 import { Button, Select } from "@/components/ui";
 

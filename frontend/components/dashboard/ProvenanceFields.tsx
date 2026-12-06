@@ -1,7 +1,7 @@
 "use client";
 
 import { taipeiYear } from "@/lib/taipei";
-import { t, type Locale } from "@/lib/i18n/dict";
+import { t, type Locale } from "@/lib/i18n/core";
 import { Field, Input } from "@/components/ui";
 import { fieldMessage } from "@/components/FormSummary";
 import type { CoffeeFormErrors } from "./coffeeFormErrors";

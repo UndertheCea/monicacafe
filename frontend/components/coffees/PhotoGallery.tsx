@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { clampIndex, galleryPhotos, stepIndex } from "@/lib/gallery";
-import { t, type Locale } from "@/lib/i18n/dict";
+import { t, type Locale } from "@/lib/i18n/core";
 import { Picture } from "@/components/ui";
 
 /**

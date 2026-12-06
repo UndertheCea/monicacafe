@@ -6,7 +6,7 @@ import { Drawer } from "@/components/Drawer";
 import { Button, Field, Textarea } from "@/components/ui";
 import { rateLimitMessage } from "@/lib/errors";
 import { toApiError } from "@/lib/graphql";
-import { t, type Locale, type MessageKey } from "@/lib/i18n/dict";
+import { t, type Locale, type MessageKey } from "@/lib/i18n/core";
 import {
   REPORT_NOTE_MAX,
   REPORT_REASONS,

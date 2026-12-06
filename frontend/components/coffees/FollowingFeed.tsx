@@ -7,7 +7,7 @@ import { CoffeeCard } from "@/components/coffees/CoffeeCard";
 import { FOLLOWING_COFFEES, type CoffeeCardData } from "@/lib/api";
 import { FEED_COUNT, showFollowingFeed } from "@/lib/follows";
 import { ownValueOnStatus } from "@/lib/retry";
-import { t, type Locale } from "@/lib/i18n/dict";
+import { t, type Locale } from "@/lib/i18n/core";
 import { Page } from "@/components/Page";
 import { SectionTitle } from "@/components/ui";
 

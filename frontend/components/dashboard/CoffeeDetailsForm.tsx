@@ -34,7 +34,7 @@ import { query, toApiError } from "@/lib/graphql";
 import { mergeSavedDraft } from "@/lib/dashboard/draftMerge";
 import { dashWriteError } from "@/lib/dashboard/writeError";
 import { capChars } from "@/lib/textInput";
-import { pick, t, type Locale, type MessageKey } from "@/lib/i18n/dict";
+import { pick, t, type Locale, type MessageKey } from "@/lib/i18n/core";
 import { nextLoadKey } from "@/lib/retry";
 import { FlavorNotesField } from "./FlavorNotesField";
 import { MoreDetails } from "./MoreDetails";

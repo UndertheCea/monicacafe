@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { t, type Locale, type MessageKey } from "@/lib/i18n/dict";
+import { t, type Locale, type MessageKey } from "@/lib/i18n/core";
 import { toApiError } from "@/lib/graphql";
 import { safeNext, validateCredentials } from "@/lib/auth/token";
 import { authErrorMessage, type AuthErrorMessage } from "@/lib/errors";

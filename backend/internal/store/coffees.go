@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"unicode"
 
 	"github.com/underthecea/monicacafe/backend/internal/search"
 )
@@ -112,6 +113,10 @@ type CoffeeFilter struct {
 	MinAltitudeM *int
 	// IncludeUnpublished also returns drafts; only set for the owning seller.
 	IncludeUnpublished bool
+
+	// searchIDs, set by ListCoffees (resolveSearch), holds each search word's
+	// matching shop / origin / variety / process ids; nil entries use searchCond.
+	searchIDs []*searchIDs
 }
 
 func (f CoffeeFilter) where() (string, []any) {
@@ -147,8 +152,18 @@ func (f CoffeeFilter) where() (string, []any) {
 		// Case-insensitive exact match on any flavor note.
 		add("EXISTS (SELECT 1 FROM unnest(c.flavor_notes) n WHERE lower(n) = lower($%d))", *f.FlavorNote)
 	}
-	for _, term := range f.SearchTerms {
-		add(searchCond, searchPatterns(term))
+	for i, term := range f.SearchTerms {
+		switch {
+		case strings.ContainsRune(term, searchSeparator):
+			conds = append(conds, "false")
+		case i < len(f.searchIDs) && f.searchIDs[i] != nil:
+			ids := f.searchIDs[i]
+			args = append(args, searchPatterns(term), ids[0], ids[1], ids[2], ids[3])
+			n := len(args)
+			conds = append(conds, fmt.Sprintf(indexedSearchCond, n-4, n-3, n-2, n-1, n))
+		default:
+			add(searchCond, searchPatterns(term))
+		}
 	}
 	if f.MinPriceTWD != nil || f.MaxPriceTWD != nil {
 		// A coffee matches when at least one in-stock, available variant is within range.
@@ -193,17 +208,118 @@ const buyableVariant = "v.is_available AND v.stock > 0 AND v.price_twd >= 1"
 // buyableCond: the coffee has at least one buyable variant.
 const buyableCond = "EXISTS (SELECT 1 FROM variants v WHERE v.coffee_id = c.id AND " + buyableVariant + ")"
 
+// searchText is a coffee's own searchable text in one value: name, description,
+// producer, region, harvest year and flavour notes, joined by U+001F
+// (migration 033). Calling the indexed expression lets the pg_trgm index
+// idx_coffees_search_text answer a word (#691).
+const searchText = `coffee_search_text(c.name, c.description, c.producer, c.region, c.harvest_year, c.flavor_notes)`
+
 // searchCond matches one search word against every text a buyer might type:
 // names in both languages, notes, provenance, the shop. $N is an array of
 // LIKE patterns, the word and its synonyms (search.Expand, #269); any of them
-// matching is enough.
-const searchCond = `(c.name ILIKE ANY($%[1]d) OR c.description ILIKE ANY($%[1]d)
-		OR c.producer ILIKE ANY($%[1]d) OR c.region ILIKE ANY($%[1]d) OR c.harvest_year::text ILIKE ANY($%[1]d)
-		OR EXISTS (SELECT 1 FROM unnest(c.flavor_notes) n WHERE n ILIKE ANY($%[1]d))
-		OR EXISTS (SELECT 1 FROM shops s WHERE s.id = c.shop_id AND s.name ILIKE ANY($%[1]d))
-		OR EXISTS (SELECT 1 FROM origin_countries o WHERE o.id = c.origin_country_id AND (o.name_en ILIKE ANY($%[1]d) OR o.name_zh ILIKE ANY($%[1]d)))
-		OR EXISTS (SELECT 1 FROM coffee_varieties cv WHERE cv.id = c.variety_id AND cv.name ILIKE ANY($%[1]d))
-		OR EXISTS (SELECT 1 FROM processing_methods pm WHERE pm.id = c.processing_method_id AND (pm.name_en ILIKE ANY($%[1]d) OR pm.name_zh ILIKE ANY($%[1]d))))`
+// matching is enough. The shop / origin / variety / process names are looked
+// up as init plans, which the planner can't size, so this form filters the
+// public coffees row by row (~150 ms at 80k coffees). It serves words the
+// trigram index can't narrow (trigramSearchable); the others use
+// indexedSearchCond.
+const searchCond = `(` + searchText + ` ILIKE ANY($%[1]d)
+		OR c.shop_id = ANY(ARRAY(SELECT s.id FROM shops s WHERE s.name ILIKE ANY($%[1]d)))
+		OR c.origin_country_id = ANY(ARRAY(SELECT o.id FROM origin_countries o WHERE o.name_en ILIKE ANY($%[1]d) OR o.name_zh ILIKE ANY($%[1]d)))
+		OR c.variety_id = ANY(ARRAY(SELECT cv.id FROM coffee_varieties cv WHERE cv.name ILIKE ANY($%[1]d)))
+		OR c.processing_method_id = ANY(ARRAY(SELECT pm.id FROM processing_methods pm WHERE pm.name_en ILIKE ANY($%[1]d) OR pm.name_zh ILIKE ANY($%[1]d))))`
+
+// indexedSearchCond is searchCond with the four name lookups already done
+// (searchLookup): with plain id arrays the planner sees how few rows each
+// branch holds and ORs five index scans, ~1 ms for a selective word. Args:
+// patterns, then shop / origin / variety / process ids.
+const indexedSearchCond = `(` + searchText + ` ILIKE ANY($%d) OR c.shop_id = ANY($%d::uuid[])
+		OR c.origin_country_id = ANY($%d::uuid[]) OR c.variety_id = ANY($%d::uuid[])
+		OR c.processing_method_id = ANY($%d::uuid[]))`
+
+// searchLookup finds, for one word's patterns, the ids of the shops, origins,
+// varieties and processes whose names match (the same tests as searchCond).
+const searchLookup = `SELECT
+		ARRAY(SELECT s.id::text FROM shops s WHERE s.name ILIKE ANY($1)),
+		ARRAY(SELECT o.id::text FROM origin_countries o WHERE o.name_en ILIKE ANY($1) OR o.name_zh ILIKE ANY($1)),
+		ARRAY(SELECT cv.id::text FROM coffee_varieties cv WHERE cv.name ILIKE ANY($1)),
+		ARRAY(SELECT pm.id::text FROM processing_methods pm WHERE pm.name_en ILIKE ANY($1) OR pm.name_zh ILIKE ANY($1))`
+
+// searchIDs holds searchLookup's answer for one word.
+type searchIDs [4][]string
+
+// searchProbe counts, up to searchIndexCap, the coffees whose own text a
+// word's patterns match, through the trigram index.
+const searchProbe = `SELECT count(*) FROM (SELECT 1 FROM coffees c WHERE ` + searchText + ` ILIKE ANY($1) LIMIT $2) x`
+
+// searchIndexCap: a word matching this many coffees' text is searched with
+// searchCond. Postgres keeps no statistics for values as wide as
+// coffee_search_text (descriptions run to thousands of bytes), so it guesses
+// every word is rare and always picks the index. For a broad word that means
+// fetching and rechecking most of the table on one core (~400 ms for 72k
+// matches at 80k coffees, ~1.2 s when ANDed with a second word) where the
+// parallel filter takes ~150 ms. Index and filter cost about the same at
+// ~15k matches; the probe itself stays under ~15 ms.
+var searchIndexCap = 5000
+
+// resolveSearch prepares indexedSearchCond for every word the trigram index
+// narrows (trigramSearchable, under searchIndexCap matches); the others stay
+// nil and use searchCond.
+func resolveSearch(ctx context.Context, db DB, terms []string) ([]*searchIDs, error) {
+	var out []*searchIDs
+	for i, term := range terms {
+		if !trigramSearchable(term) || strings.ContainsRune(term, searchSeparator) {
+			continue
+		}
+		patterns := searchPatterns(term)
+		var n int
+		if err := db.QueryRow(ctx, searchProbe, patterns, searchIndexCap).Scan(&n); err != nil {
+			return nil, mapErr(err)
+		}
+		if n >= searchIndexCap {
+			continue
+		}
+		if out == nil {
+			out = make([]*searchIDs, len(terms))
+		}
+		var ids searchIDs
+		if err := db.QueryRow(ctx, searchLookup, patterns).Scan(&ids[0], &ids[1], &ids[2], &ids[3]); err != nil {
+			return nil, mapErr(err)
+		}
+		out[i] = &ids
+	}
+	return out, nil
+}
+
+// trigramSearchable reports whether the trigram index can narrow a word: every
+// alternative (the word and its synonyms) needs a run of at least three
+// letters or digits, because pg_trgm takes no trigram from a shorter run, and
+// one pattern without trigrams makes the index read every entry (~800 ms at
+// 80k coffees, worse than filtering). Short words ("ab", 水洗) use searchCond,
+// and so do words with a two-character synonym (Kenya ↔ 肯亞, Huila ↔ 薇拉).
+func trigramSearchable(term string) bool {
+	for _, alt := range search.Expand(term) {
+		run, ok := 0, false
+		for _, r := range alt {
+			if unicode.IsLetter(r) || unicode.IsDigit(r) {
+				if run++; run >= 3 {
+					ok = true
+					break
+				}
+			} else {
+				run = 0
+			}
+		}
+		if !ok {
+			return false
+		}
+	}
+	return true
+}
+
+// searchSeparator joins the fields in coffee_search_text. Stored text never
+// holds it (control characters are refused), so a word containing it matches
+// no single field; it gets no condition that could match across two.
+const searchSeparator = '\x1f'
 
 // searchPatterns returns the LIKE patterns for one search word: the word and
 // its synonyms, each matched as a literal substring.
@@ -309,13 +425,18 @@ func (s CoffeeSort) orderBy(matches int) (join, order string) {
 // ListCoffees returns a page of coffees matching the filter in the given
 // order, plus the total number of matches.
 func (s *Store) ListCoffees(ctx context.Context, f CoffeeFilter, sort CoffeeSort, limit, offset int) ([]*Coffee, int, error) {
-	where, args := f.where()
-	n := len(args)
 	var (
 		total int
 		out   []*Coffee
 	)
 	err := s.inSnapshot(ctx, func(db DB) error {
+		ids, err := resolveSearch(ctx, db, f.SearchTerms)
+		if err != nil {
+			return err
+		}
+		f.searchIDs = ids
+		where, args := f.where()
+		n := len(args)
 		if err := db.QueryRow(ctx, `SELECT count(*) FROM coffees c`+where, args...).Scan(&total); err != nil {
 			return mapErr(err)
 		}

@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -140,6 +142,99 @@ func TestListCoffeesSearchSynonyms(t *testing.T) {
 			}
 			if total != len(tc.want) || fmt.Sprint(got) != fmt.Sprint(tc.want) {
 				t.Errorf("search %q: got %v (total %d), want %v", tc.q, got, total, tc.want)
+			}
+		}
+		return errRollback
+	})
+	if !errors.Is(err, errRollback) {
+		t.Fatal(err)
+	}
+}
+
+// TestListCoffeesSearchPaths: the trigram-indexed search (#691) and the
+// row-by-row filter find exactly the same coffees, through every field a word
+// can match; a word never matches across two fields of coffee_search_text.
+func TestListCoffeesSearchPaths(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+	suffix := fmt.Sprintf("%d", time.Now().UnixNano())
+	errRollback := errors.New("rollback")
+
+	err := s.InTx(ctx, func(tx *store.Store) error {
+		origins, err := tx.OriginCountries(ctx)
+		if err != nil {
+			return err
+		}
+		methods, err := tx.ProcessingMethods(ctx)
+		if err != nil {
+			return err
+		}
+		varieties, err := tx.CoffeeVarieties(ctx)
+		if err != nil {
+			return err
+		}
+		u, err := tx.CreateUser(ctx, "paths-"+suffix+"@example.test", "x", "s")
+		if err != nil {
+			return err
+		}
+		sh, err := tx.CreateShop(ctx, store.CreateShopParams{OwnerID: u.ID, Slug: "paths-" + suffix, Name: "Paths 焙煎所", City: "台北市"})
+		if err != nil {
+			return err
+		}
+		year := 2019
+		o0, o1, m0, m1, v0 := origins[0], origins[1], methods[0], methods[1], varieties[0]
+		for _, c := range []store.CreateCoffeeParams{
+			{Name: "Quokka 一號", Description: "Wombat note", OriginCountryID: o0.ID, ProcessingMethodID: m0.ID,
+				FlavorNotes: []string{"Lychee", "Tamarind"}, Producer: "Finca Zorro", Region: "Valle Lindo", VarietyID: &v0.ID},
+			{Name: "Platypus", Description: "其他", OriginCountryID: o1.ID, ProcessingMethodID: m1.ID,
+				FlavorNotes: []string{"Cacao"}, Producer: "Lodge", Region: "Hillside", HarvestYear: &year},
+		} {
+			c.ShopID, c.Slug, c.RoastLevel = sh.ID, "paths-"+strings.ToLower(c.Region[:4])+"-"+suffix, lightRoast
+			if _, err := tx.CreateCoffee(ctx, c); err != nil {
+				return err
+			}
+		}
+		for _, tc := range []struct {
+			words []string
+			want  []string
+		}{
+			{[]string{"quokka"}, []string{"Quokka 一號"}},          // name
+			{[]string{"WOMBAT"}, []string{"Quokka 一號"}},          // description
+			{[]string{"zorro"}, []string{"Quokka 一號"}},           // producer
+			{[]string{"lindo"}, []string{"Quokka 一號"}},           // region
+			{[]string{"2019"}, []string{"Platypus"}},             // harvest year
+			{[]string{"tamarind"}, []string{"Quokka 一號"}},        // second flavour note
+			{[]string{"焙煎所"}, []string{"Platypus", "Quokka 一號"}}, // shop name
+			{[]string{o1.NameEn}, []string{"Platypus"}},          // origin, English
+			{[]string{o1.NameZh}, []string{"Platypus"}},          // origin, Chinese
+			{[]string{m1.NameEn}, []string{"Platypus"}},          // process
+			{[]string{v0.Name}, []string{"Quokka 一號"}},           // variety
+			{[]string{"quokka", "lychee"}, []string{"Quokka 一號"}},
+			{[]string{"quokka", "cacao"}, nil},
+			{[]string{"號"}, []string{"Quokka 一號"}}, // too short for trigrams
+			{[]string{"LycheeTamarind"}, nil},      // across two notes
+			{[]string{"lindo2019"}, nil},           // across region and year
+			{[]string{"Lychee\x1fTamarind"}, nil},  // the separator itself
+		} {
+			for _, filtered := range []bool{false, true} {
+				restore := func() {}
+				if filtered {
+					restore = store.FilteredSearchForTest()
+				}
+				f := store.CoffeeFilter{ShopID: &sh.ID, IncludeUnpublished: true, SearchTerms: tc.words}
+				cs, total, err := tx.ListCoffees(ctx, f, store.SortNewest, 10, 0)
+				restore()
+				if err != nil {
+					return fmt.Errorf("%q (filtered %v): %w", tc.words, filtered, err)
+				}
+				var got []string
+				for _, c := range cs {
+					got = append(got, c.Name)
+				}
+				slices.Sort(got)
+				if total != len(tc.want) || !slices.Equal(got, tc.want) {
+					t.Errorf("search %q (filtered %v): got %q (total %d), want %q", tc.words, filtered, got, total, tc.want)
+				}
 			}
 		}
 		return errRollback

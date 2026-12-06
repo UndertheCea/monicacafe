@@ -123,3 +123,47 @@ func TestLikePattern(t *testing.T) {
 		}
 	}
 }
+
+// TestTrigramSearchable: only words whose every alternative has a run of three
+// letters or digits use the trigram index (#691); a shorter run gives pg_trgm
+// nothing to look up.
+func TestTrigramSearchable(t *testing.T) {
+	cases := []struct {
+		in   string
+		want bool
+	}{
+		{"Quokka", true},
+		{"Huila", false}, // its synonym 薇拉 is two characters
+		{"2019", true},
+		{"耶加雪菲", true}, // and its synonyms, all ≥ 3
+		{"ab", false},
+		{"水洗", false},    // two characters
+		{"a-b-c", false}, // runs of one
+		{"AA", false},
+		{"50%", false}, // "50" then a symbol
+		{"瑰夏", false},  // the word itself is short, though Geisha isn't
+		{"x-ray1", true},
+	}
+	for _, tc := range cases {
+		if got := trigramSearchable(tc.in); got != tc.want {
+			t.Errorf("trigramSearchable(%q) = %v, want %v", tc.in, got, tc.want)
+		}
+	}
+}
+
+// TestCoffeeWhereSearchForms: a word with looked-up ids takes the indexed form
+// (patterns + four id arrays), one without takes searchCond, and one holding
+// the field separator matches nothing.
+func TestCoffeeWhereSearchForms(t *testing.T) {
+	ids := &searchIDs{{"s"}, nil, nil, nil}
+	f := CoffeeFilter{SearchTerms: []string{"Quokka", "ab", "a\x1fb"}, searchIDs: []*searchIDs{ids, nil, nil}}
+	got, args := f.where()
+	want := " WHERE " + publicCoffee + " AND " + fmt.Sprintf(indexedSearchCond, 1, 2, 3, 4, 5) +
+		" AND " + fmt.Sprintf(searchCond, 6) + " AND false"
+	if got != want || len(args) != 6 {
+		t.Errorf("where() = %q (%d args), want %q (6 args)", got, len(args), want)
+	}
+	if s, ok := args[1].([]string); !ok || len(s) != 1 || s[0] != "s" {
+		t.Errorf("shop ids arg = %#v, want [s]", args[1])
+	}
+}

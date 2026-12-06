@@ -12,3 +12,12 @@ func GroupedSortsForTest() (restore func()) {
 	groupedCountSortFrom, groupedPriceSortFrom = 0, 0
 	return func() { groupedCountSortFrom, groupedPriceSortFrom = count, price }
 }
+
+// FilteredSearchForTest makes ListCoffees search every word with searchCond
+// (the row-by-row filter) instead of the trigram index (#691) until the
+// returned function is called.
+func FilteredSearchForTest() (restore func()) {
+	prev := searchIndexCap
+	searchIndexCap = 0
+	return func() { searchIndexCap = prev }
+}

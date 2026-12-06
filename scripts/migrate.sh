@@ -115,6 +115,7 @@ baseline_marker() {
     030) echo "to_regclass('public.idx_audit_log_actor_id') IS NOT NULL" ;;
     031) echo "EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'coffees_flavor_notes_limit')" ;;
     032) echo "to_regclass('public.idx_coffees_flavor_notes_lower') IS NOT NULL" ;;
+    033) echo "to_regclass('public.idx_coffees_search_text') IS NOT NULL" ;;
     *) return 1 ;;
   esac
 }

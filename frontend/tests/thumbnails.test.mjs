@@ -4,7 +4,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { CACHE_TAGS, CATALOGUE_REVALIDATE, catalogueFetchOptions } from "../lib/catalogueCache.ts";
-import { THUMB_WIDTH, thumbSize, thumbUrl } from "../lib/thumb.ts";
+import { ORIGINAL_WIDTH, THUMB_WIDTH, thumbSize, thumbSrcSet, thumbUrl } from "../lib/thumb.ts";
 
 const SHOP = "0b6f9a5e-3c1d-4e2f-9a8b-7c6d5e4f3a2b";
 
@@ -70,4 +70,20 @@ test("cachedServerQuery caches the parsed answer, not the fetch (#361)", () => {
   const body = src.slice(src.indexOf("export function cachedServerQuery"));
   assert.match(body, /unstable_cache\(\(\) => query\(doc, vars, catalogueClient\)/);
   assert.ok(!/forwardingClient|headers\(\)/.test(body), "no per-visitor state inside the shared cache");
+});
+
+test("thumbSrcSet offers the thumbnail and the original, and nothing for foreign URLs (#696)", () => {
+  const orig = `https://cdn.monicafe.tw/coffees/${SHOP}/photo-89abcdef0123456789abcdef.jpg`;
+  const thumb = `https://cdn.monicafe.tw/coffees/${SHOP}/photo-89abcdef0123456789abcdef.thumb.webp`;
+  assert.equal(thumbSrcSet(orig), `${thumb} ${THUMB_WIDTH}w, ${orig} ${ORIGINAL_WIDTH}w`);
+  for (const bad of [thumb, "https://example.com/photo.jpg", "", null, undefined]) {
+    assert.equal(thumbSrcSet(bad), null, String(bad));
+  }
+});
+
+test("hero and banner pass sizes so phones get the thumbnail (#696)", () => {
+  const gallery = readFileSync("components/coffees/PhotoGallery.tsx", "utf8");
+  const shop = readFileSync("app/shops/[slug]/page.tsx", "utf8");
+  assert.match(gallery, /sizes="\(min-width: 1024px\) 560px, 100vw"/);
+  assert.match(shop, /<Picture src=\{shop\.bannerUrl\} sizes="100vw"/);
 });

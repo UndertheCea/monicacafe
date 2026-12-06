@@ -49,6 +49,7 @@ func newRouterWith(playground bool, loaders func(http.Handler) http.Handler) htt
 
 func TestRouter(t *testing.T) {
 	big := strings.Repeat("x", graph.MaxRequestBytes+1)
+	noStore := map[string]string{"Cache-Control": "no-store"}
 	tests := []struct {
 		name       string
 		playground bool
@@ -74,8 +75,15 @@ func TestRouter(t *testing.T) {
 		{name: "cors other origin", method: "OPTIONS", path: "/graphql", wantStatus: 200,
 			header:     map[string]string{"Origin": "https://evil.example", "Access-Control-Request-Method": "POST"},
 			wantHeader: map[string]string{"Access-Control-Allow-Origin": ""}},
-		{name: "graphql small body", method: "POST", path: "/graphql", body: `{"query":"{a}"}`, wantStatus: 200},
-		{name: "graphql oversized body refused", method: "POST", path: "/graphql", body: big, wantStatus: 413},
+		{name: "graphql small body", method: "POST", path: "/graphql", body: `{"query":"{a}"}`, wantStatus: 200, wantHeader: noStore},
+		{name: "graphql oversized body refused", method: "POST", path: "/graphql", body: big, wantStatus: 413, wantHeader: noStore},
+		{name: "graphql GET query", method: "GET", path: "/graphql?query=%7Ba%7D", wantStatus: 200, wantHeader: noStore},
+		{name: "graphql other method", method: "PUT", path: "/graphql", wantStatus: 200, wantHeader: noStore},
+		{name: "graphql preflight", method: "OPTIONS", path: "/graphql", wantStatus: 200,
+			header:     map[string]string{"Origin": "https://moni.example", "Access-Control-Request-Method": "POST"},
+			wantHeader: noStore},
+		{name: "other paths not marked", method: "GET", path: "/nope", wantStatus: 404,
+			wantHeader: map[string]string{"Cache-Control": ""}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

@@ -12,3 +12,18 @@ func SecurityHeaders(next http.Handler) http.Handler {
 		next.ServeHTTP(w, r)
 	})
 }
+
+// NoStore marks every response under path as uncacheable (#695): GraphQL answers
+// can carry a viewer's private data, and a GET query must not be stored by a
+// shared cache. Set before the handler runs, so CORS preflights, rate-limit and
+// error responses carry it too.
+func NoStore(path string) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == path {
+				w.Header().Set("Cache-Control", "no-store")
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}

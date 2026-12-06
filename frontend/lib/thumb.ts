@@ -33,3 +33,16 @@ export function thumbUrl(original: string | null | undefined): string | null {
   const m = original ? ORIGINAL.exec(original) : null;
   return m ? `${m[1]}.thumb.webp` : null;
 }
+
+/** Width, in pixels, the browser is told the original is (uploads are resized to at most this, #235). */
+export const ORIGINAL_WIDTH = 2000;
+
+/**
+ * `srcset` for an uploaded original: its thumbnail at THUMB_WIDTH and the original
+ * at ORIGINAL_WIDTH, so a phone picks the thumbnail and a wide screen the original
+ * (pair it with a `sizes` string). Null when the URL has no thumbnail (not ours).
+ */
+export function thumbSrcSet(original: string | null | undefined): string | null {
+  const thumb = thumbUrl(original);
+  return thumb && original ? `${thumb} ${THUMB_WIDTH}w, ${original} ${ORIGINAL_WIDTH}w` : null;
+}

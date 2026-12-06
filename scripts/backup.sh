@@ -254,8 +254,11 @@ mirror_media() { # sets media_objects
 }
 
 # Taipei is UTC+8 with no daylight saving: the POSIX zone "UTC-8" needs no tzdata.
-stamp=$(TZ=UTC-8 date +%Y%m%d_%H%M%S)
-dow=$(TZ=UTC-8 date +%a | tr 'A-Z' 'a-z')
+# One date call, so the stamp and the weekday can't straddle midnight. LC_ALL=C:
+# %a is locale-dependent, and the weekly keep below matches the English "_sun" (#694).
+now=$(TZ=UTC-8 LC_ALL=C date '+%Y%m%d_%H%M%S %a')
+stamp=${now%% *}
+dow=$(echo "${now#* }" | LC_ALL=C tr 'A-Z' 'a-z')
 name="monicacafe_${stamp}_${dow}.dump"
 
 # Custom format: compressed, and pg_restore can pick parts out of it. Encrypted

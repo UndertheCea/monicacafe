@@ -126,4 +126,10 @@ if kill -0 "$pid" 2>/dev/null; then kill -9 "$pid"; fail "backup_loop.sh ignored
 rc=0; wait "$pid" || rc=$?
 [ "$rc" = 143 ] || fail "backup_loop.sh should exit 143 on SIGTERM, got $rc"
 
+# 10. The weekday in the name is English whatever the host locale (#694): the weekly
+# keep matches "_sun". Setting the variables is enough, the locale needn't be installed.
+[ "$(run 10000 LC_ALL=zh_TW.UTF-8 LANG=zh_TW.UTF-8 LC_TIME=zh_TW.UTF-8)" = 0 ] || fail "run under zh_TW failed: $(cat "$tmp/err")"
+newest=$(find "$tmp/store" -maxdepth 1 -name 'monicacafe_2*' | sort | tail -n 1 | xargs basename)
+echo "$newest" | grep -Eq '^monicacafe_[0-9]{8}_[0-9]{6}_(mon|tue|wed|thu|fri|sat|sun)\.dump$' || fail "name under zh_TW is not English: $newest"
+
 echo "backup_selftest: ok"

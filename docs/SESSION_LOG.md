@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 104 — 2026-12-06 — one locale per visitor (#697) + 1280 px photo derivative (#698) (two slices)
-PR: #PR
+PR: #700
 
 No session PR was open (only dependabot's #252, TypeScript 7), and no question has a new owner answer. #697 and #698 (p3, stage-3)
 were the only pickable slices; #219, #223 and #226 are still blocked. No new gaps worth a slice turned up, so two slices, not six.

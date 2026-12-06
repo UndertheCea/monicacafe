@@ -252,20 +252,53 @@ const commentCountJoin = ` LEFT JOIN LATERAL (SELECT count(*) AS n FROM comments
 const saveCountJoin = ` LEFT JOIN LATERAL (SELECT count(*) AS n FROM saved_coffees sv
 		WHERE sv.coffee_id = c.id AND sv.user_id NOT IN (` + suspendedUserIDs + `)) sc ON true`
 
-// orderBy returns the extra join a sort needs and its ORDER BY list. Every
-// order ends on newest-then-id so offset paging is stable; sold-out coffees
-// go last in both price directions. Unknown values sort newest first.
-func (s CoffeeSort) orderBy() (join, order string) {
+// The same three as grouped joins (#690). A LATERAL join runs one index
+// lookup per matching coffee: ~1 ms for a shop, ~500 ms for 76k coffees. A
+// grouped join reads the whole table once whatever the filter: ~40 ms for the
+// counts and ~80 ms for the price at 100k comments / 270k options, rising to
+// only ~100 / ~170 ms for the whole catalogue. ListCoffees picks by the match count
+// it has already taken (groupedSortFrom). A coffee without rows gets no
+// match, so the counts are COALESCEd; the price stays NULL (sold out, last).
+const fromPriceGroupedJoin = ` LEFT JOIN (SELECT v.coffee_id, min(v.price_twd) AS p FROM variants v
+		WHERE ` + buyableVariant + ` GROUP BY v.coffee_id) fp ON fp.coffee_id = c.id`
+
+const commentCountGroupedJoin = ` LEFT JOIN (SELECT cm.coffee_id, count(*) AS n FROM comments cm
+		WHERE cm.user_id NOT IN (` + suspendedUserIDs + `) GROUP BY cm.coffee_id) cc ON cc.coffee_id = c.id`
+
+const saveCountGroupedJoin = ` LEFT JOIN (SELECT sv.coffee_id, count(*) AS n FROM saved_coffees sv
+		WHERE sv.user_id NOT IN (` + suspendedUserIDs + `) GROUP BY sv.coffee_id) sc ON sc.coffee_id = c.id`
+
+// Match counts from which a grouped join is cheaper than one LATERAL lookup
+// per coffee (~6.5 µs each, measured at 80k coffees): about 40 ms / 6.5 µs for
+// the counts and 80 ms / 6.5 µs for the price, rounded down. Variables only so
+// a test can run the grouped SQL on a handful of coffees.
+var (
+	groupedCountSortFrom = 5000
+	groupedPriceSortFrom = 10000
+)
+
+// orderBy returns the extra join a sort needs and its ORDER BY list for a
+// listing of `matches` coffees. Every order ends on newest-then-id so offset
+// paging is stable; sold-out coffees go last in both price directions.
+// Unknown values sort newest first.
+func (s CoffeeSort) orderBy(matches int) (join, order string) {
 	const tail = "c.created_at DESC, c.id"
+	price, comments, saves := fromPriceJoin, commentCountJoin, saveCountJoin
+	if matches >= groupedPriceSortFrom {
+		price = fromPriceGroupedJoin
+	}
+	if matches >= groupedCountSortFrom {
+		comments, saves = commentCountGroupedJoin, saveCountGroupedJoin
+	}
 	switch s {
 	case SortPriceAsc:
-		return fromPriceJoin, "fp.p ASC NULLS LAST, " + tail
+		return price, "fp.p ASC NULLS LAST, " + tail
 	case SortPriceDesc:
-		return fromPriceJoin, "fp.p DESC NULLS LAST, " + tail
+		return price, "fp.p DESC NULLS LAST, " + tail
 	case SortMostDiscussed:
-		return commentCountJoin, "cc.n DESC, " + tail
+		return comments, "COALESCE(cc.n, 0) DESC, " + tail
 	case SortMostSaved:
-		return saveCountJoin, "sc.n DESC, " + tail
+		return saves, "COALESCE(sc.n, 0) DESC, " + tail
 	case SortShopOrder:
 		return "", "c.shop_position, " + tail
 	default:
@@ -277,7 +310,6 @@ func (s CoffeeSort) orderBy() (join, order string) {
 // order, plus the total number of matches.
 func (s *Store) ListCoffees(ctx context.Context, f CoffeeFilter, sort CoffeeSort, limit, offset int) ([]*Coffee, int, error) {
 	where, args := f.where()
-	join, order := sort.orderBy()
 	n := len(args)
 	var (
 		total int
@@ -287,6 +319,7 @@ func (s *Store) ListCoffees(ctx context.Context, f CoffeeFilter, sort CoffeeSort
 		if err := db.QueryRow(ctx, `SELECT count(*) FROM coffees c`+where, args...).Scan(&total); err != nil {
 			return mapErr(err)
 		}
+		join, order := sort.orderBy(total)
 		rows, err := db.Query(ctx, fmt.Sprintf(`SELECT %s FROM coffees c%s%s
 		ORDER BY %s LIMIT $%d OFFSET $%d`, coffeeColumns, join, where, order, n+1, n+2), append(args, limit, offset)...)
 		if err != nil {

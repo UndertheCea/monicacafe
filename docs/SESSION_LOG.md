@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 103 — 2026-12-06 — keyword-search index (#691) + audit fixes: /graphql no-store, backup locale, hero srcset (four slices)
-PR: #TBD
+PR: #699
 
 No session PR was open (only dependabot's #252, TypeScript 7), and no question has a new owner answer. #691 (p3, stage-3) was the only
 pickable slice; #219, #223 and #226 are still blocked. There were no direct Go or npm dependency updates. Five Sonnet audits covered

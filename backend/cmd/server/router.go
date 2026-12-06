@@ -39,6 +39,7 @@ func newRouter(d routerDeps) http.Handler {
 	r.Use(middleware.SanitizeRequestID)
 	r.Use(chimiddleware.RequestID)
 	r.Use(middleware.SecurityHeaders)
+	r.Use(middleware.NoStore("/graphql")) // before CORS and the limits: preflights and refusals too (#695)
 	r.Use(middleware.ClientIPMiddleware(d.Proxies))
 	r.Use(d.Metrics) // outside Recover: a recovered panic counts as its 500
 	r.Use(middleware.AccessLog(slog.Default()))

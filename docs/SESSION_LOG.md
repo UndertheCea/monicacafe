@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 102 — 2026-12-06 — audit: catalogue query plans, auth test gaps (five slices)
-PR: #TBD
+PR: #693
 
 No session PR was open (only dependabot's #252, TypeScript 7), and no question has a new owner answer. Nothing was pickable (#219,
 #223, #226 blocked on #199 / #200 / #201); no direct Go / npm dependency had an update. Two Sonnet audits on angles not yet taken:

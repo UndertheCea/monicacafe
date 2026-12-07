@@ -9,6 +9,7 @@ import {
   noErrors,
   placeError,
   scrollBehavior,
+  summaryRole,
 } from "../lib/formErrors.ts";
 
 const FIELDS = ["name", "price", "stock"];
@@ -56,4 +57,11 @@ test("fieldDomId and scrollBehavior", () => {
   assert.equal(fieldDomId("auth-login", "email"), "auth-login-email");
   assert.equal(scrollBehavior(true), "auto");
   assert.equal(scrollBehavior(false), "smooth");
+});
+
+test("summaryRole: announced once, by focus or by role (#711)", () => {
+  // Only the form has a problem: the summary takes focus, so it is not also a live alert.
+  assert.equal(summaryRole(undefined), undefined);
+  // A field takes focus: the summary is announced as an alert.
+  assert.equal(summaryRole("login-email"), "alert");
 });

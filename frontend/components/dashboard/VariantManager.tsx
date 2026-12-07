@@ -378,7 +378,11 @@ function VariantRow({
       <RowProblem id={fe.id(fe.first ?? "price")}>{fe.first && fieldMessage(locale, fe.errors, fe.first)}</RowProblem>
       {fe.errors.form && (
         <div className="mt-2">
-          <ErrorSummary formId={`variant-${v.id}`} message={t(locale, fe.errors.form.key as MessageKey)} />
+          <ErrorSummary
+            formId={`variant-${v.id}`}
+            message={t(locale, fe.errors.form.key as MessageKey)}
+            firstFieldId={fe.first && fe.id(fe.first)}
+          />
         </div>
       )}
       <p role="status" className="mt-2 text-xs text-ink empty:hidden">

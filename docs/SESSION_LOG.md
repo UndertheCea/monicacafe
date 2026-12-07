@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 106 — 2026-12-07 — audit: card city width, sign-out-everywhere wait, "coffee gone" messages (three slices)
-PR: #PRNUM
+PR: #707
 
 No session PR was open (only dependabot's #252, TypeScript 7, which typescript-eslint 8.74 still doesn't support: peer
 `typescript <6.1`), no question has a new owner answer, and every open slice (#219, #223, #226) is still blocked. Go and npm

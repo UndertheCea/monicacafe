@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 107 — 2026-12-07 — audit: abandoned requests, drawer aria-current, reorder announcements, error summary (four slices)
-PR: #TBD
+PR: #712
 
 No session PR was open (only dependabot's #252, TypeScript 7, still unsupported by typescript-eslint 8.75: peer `typescript <6.1`),
 no question has a new owner answer, and every open slice (#219, #223, #226) is still blocked. Go and npm direct dependencies are

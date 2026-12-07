@@ -309,6 +309,7 @@ export const zhTW = {
   "comments.deleteConfirm": "確定要刪除這則留言嗎？",
   "comments.draftClosed": "咖啡上架後才能留言",
   "comments.error": "留言失敗，請再試一次",
+  "comments.postGone": "這款咖啡已下架，留言未送出",
   "comments.posted": "已送出留言",
   "comments.updated": "已更新留言",
   "comments.deleteError": "刪除失敗，請再試一次",

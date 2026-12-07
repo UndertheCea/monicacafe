@@ -125,6 +125,14 @@ export function commentInputErrorKey(body: string, max = COMMENT_MAX_CHARS): "co
 }
 
 /**
+ * Message key for a failed addComment not handled by its own branch (rate limit, contact details, bad input):
+ * NOT_FOUND means the coffee was unpublished or taken down meanwhile, so "try again" can't help (#706).
+ */
+export function commentPostErrorKey(code: string): "comments.postGone" | "comments.error" {
+  return code === "NOT_FOUND" ? "comments.postGone" : "comments.error";
+}
+
+/**
  * Message key for a failed updateComment (RATE_LIMITED is handled by the caller with its wait time).
  * CONFLICT: a report on the comment is open, so its text stays until an admin has looked (#660).
  */

@@ -19,7 +19,7 @@ import {
   passwordErrorKey,
 } from "@/lib/auth/account";
 import { MY_DATA_EXPORT, UPDATE_PROFILE } from "@/lib/auth/session";
-import { accountLoginRedirect, exportFileName, formatExport } from "@/lib/auth/account";
+import { accountLoginRedirect, exportFileName, formatExport, sessionsErrorMessage } from "@/lib/auth/account";
 import { rateLimitMessage } from "@/lib/errors";
 import { hasInvisibleChars } from "@/lib/textInput";
 import { toApiError } from "@/lib/graphql";
@@ -322,7 +322,7 @@ function Sessions({ locale, onLeave }: { locale: Locale; onLeave: (leaving: bool
   const router = useRouter();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<MessageKey | null>(null);
+  const [error, setError] = useState<ReturnType<typeof sessionsErrorMessage> | null>(null);
   const { yes: yesRef, trigger: triggerRef, close: closeConfirm, onKeyDown: onConfirmKey } = useConfirmFocus(confirming, busy, setConfirming);
 
   async function onConfirm() {
@@ -334,7 +334,8 @@ function Sessions({ locale, onLeave }: { locale: Locale; onLeave: (leaving: bool
       router.replace("/");
     } catch (err) {
       onLeave(false);
-      setError(toApiError(err).code === "UNAVAILABLE" ? "auth.error.unavailable" : "account.error.sessions");
+      const e2 = toApiError(err);
+      setError(sessionsErrorMessage(e2.code, e2.retryAfter));
       setBusy(false);
     }
   }
@@ -345,7 +346,7 @@ function Sessions({ locale, onLeave }: { locale: Locale; onLeave: (leaving: bool
         {t(locale, "account.sessions")}
       </SectionTitle>
       <p className="text-sm text-muted">{t(locale, "account.sessionsHint")}</p>
-      {error && <FormError>{t(locale, error)}</FormError>}
+      {error && <FormError>{t(locale, error.key, error.vars)}</FormError>}
       {confirming ? (
         <div
           role="group"

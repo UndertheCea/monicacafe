@@ -15,6 +15,33 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 106 — 2026-12-07 — audit: card city width, sign-out-everywhere wait, "coffee gone" messages (three slices)
+PR: #PRNUM
+
+No session PR was open (only dependabot's #252, TypeScript 7, which typescript-eslint 8.74 still doesn't support: peer
+`typescript <6.1`), no question has a new owner answer, and every open slice (#219, #223, #226) is still blocked. Go and npm
+direct dependencies are current. Three Sonnet audits on angles not yet taken:
+- hardcoded user-facing strings / zh-TW ↔ en meaning / concatenated fragments: clean;
+- long seller text at 390 px (every field at its DB limit; `overflow-wrap: anywhere` on body): one clipping case → #704;
+- every frontend mutation's error codes vs the resolvers: two message gaps → #705, #706.
+
+### Shipped (one line per slice: area — what — key files)
+- #704 frontend — coffee card city: `max-w-[60%] shrink-0 truncate whitespace-pre`, so a 40-character city no longer squeezes
+  the shop name to 0 px and runs past the card edge (`CoffeeCard.tsx`; test in `coffeeTile.test.mjs`).
+- #705 frontend — "sign out everywhere" shows the wait on RATE_LIMITED (`lib/auth/account.ts` `sessionsErrorMessage`,
+  `AccountSettings.tsx`; `account.test.mjs`).
+- #706 frontend — `updateCoffee` NOT_FOUND → `cf.notYours` (`coffeeSaveErrorKey` in `lib/dashboard/writeError.ts`), `addComment`
+  NOT_FOUND → new `comments.postGone` (`commentPostErrorKey` in `lib/comments.ts`); tests in `writeError` / `comments` tests.
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, go build / vet / test (no Go changed); tsc, lint, `npm test` (552), `npm run build`; compose config; check_brief.
+- #704 measured with Playwright on an equivalent static row at 390 px: shop name 0 → 120 px, city 490 → 196 px (ellipsis).
+- Not run here: Go integration tests, `smoke.sh`, e2e (no compose stack); CI `stack` runs them. The two message changes were
+  not clicked through in a browser (they need a rate limit / a race); the pure helpers are tested.
+
+### Decisions / deferred
+- No new questions. Audit returns stay nearly empty; further progress needs owner answers (#199, #200, #201, #205, #12).
+
 ## Session 105 — 2026-12-07 — audits + test-only slices: ECPay merchant (#701), store guards (#702) (two slices)
 PR: #703
 

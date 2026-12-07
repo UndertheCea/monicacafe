@@ -1,5 +1,6 @@
 // Pure checks for the /account forms. Only imports with a .ts extension, so
 // `node --test` can load this file directly. The backend re-validates everything.
+import { rateLimitMessage, type RateLimitMessage } from "../errors.ts";
 import { passwordLengthOk } from "./password.ts";
 
 export type PasswordChangeProblem = "current" | "password" | "same" | "mismatch";
@@ -109,4 +110,16 @@ export function accountLoginRedirect(
 ): string | null {
   if (status !== "anonymous" || leaving) return null;
   return signedOut ? "/" : "/login?next=%2Faccount";
+}
+
+/**
+ * Message for a failed "sign out everywhere": the wait when rate limited (the API's account-write
+ * budget or nginx's /api/ limit), "unavailable" when the service can't be reached, else "try again" (#705).
+ */
+export function sessionsErrorMessage(
+  code: string,
+  retryAfter?: number,
+): RateLimitMessage | { key: "auth.error.unavailable" | "account.error.sessions"; vars?: undefined } {
+  if (code === "RATE_LIMITED") return rateLimitMessage(retryAfter);
+  return { key: code === "UNAVAILABLE" ? "auth.error.unavailable" : "account.error.sessions" };
 }

@@ -136,3 +136,14 @@ test("accountLoginRedirect: a sign-out the user chose goes home, not to log in (
     assert.equal(accountLoginRedirect(status, leaving, signedOut), want, `${status} leaving=${leaving} signedOut=${signedOut}`);
   }
 });
+
+test("sign out everywhere: the wait when rate limited, else unavailable / try again (#705)", async () => {
+  const { sessionsErrorMessage } = await import("../lib/auth/account.ts");
+  assert.deepEqual(sessionsErrorMessage("RATE_LIMITED", 30), { key: "error.rateLimitedSec.other", vars: { n: 30 } });
+  assert.deepEqual(sessionsErrorMessage("RATE_LIMITED", 120), { key: "error.rateLimitedMin.other", vars: { n: 2 } });
+  assert.deepEqual(sessionsErrorMessage("RATE_LIMITED"), { key: "error.rateLimitedMin.one", vars: { n: 1 } });
+  assert.deepEqual(sessionsErrorMessage("UNAVAILABLE"), { key: "auth.error.unavailable" });
+  for (const code of ["INTERNAL_SERVER_ERROR", "FORBIDDEN", ""]) {
+    assert.deepEqual(sessionsErrorMessage(code), { key: "account.error.sessions" }, code);
+  }
+});

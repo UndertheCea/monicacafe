@@ -311,6 +311,7 @@ export const en: Messages = {
   "comments.deleteConfirm": "Delete this comment?",
   "comments.draftClosed": "Comments open once this coffee is published",
   "comments.error": "Couldn't post your comment. Please try again.",
+  "comments.postGone": "This coffee is no longer on the site, so your comment wasn't posted",
   "comments.posted": "Your comment was posted",
   "comments.updated": "Your comment was updated",
   "comments.deleteError": "Couldn't delete the comment. Please try again.",

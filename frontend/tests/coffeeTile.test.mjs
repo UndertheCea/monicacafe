@@ -96,3 +96,10 @@ test("no ☕ placeholder is left on coffee surfaces; the tile is used instead", 
   const tile = readFileSync(join(root, "components/coffees/CoffeeTile.tsx"), "utf8");
   assert.doesNotMatch(tile, /dangerouslySetInnerHTML/, "seller text is JSX text");
 });
+
+test("a long shop city on a card is capped so the shop name keeps some width (#704)", () => {
+  const card = readFileSync(join(root, "components/coffees/CoffeeCard.tsx"), "utf8");
+  const city = card.match(/<span className="([^"]*)">\{` · \$\{coffee\.shop\.city\}`\}/);
+  assert.ok(city, "city span found");
+  for (const cls of ["max-w-[60%]", "truncate", "whitespace-pre"]) assert.ok(city[1].split(" ").includes(cls), cls);
+});

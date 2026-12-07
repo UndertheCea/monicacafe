@@ -56,10 +56,11 @@ export function CoffeeCard({
       </div>
 
       <div className="flex flex-1 flex-col p-4">
-        {/* A long shop name is cut with an ellipsis; the city always stays whole. */}
+        {/* A long shop name is cut with an ellipsis; the city stays whole unless it passes 60% of the line (cities run to
+            40 characters), so the shop name always keeps some width (#704). */}
         <p className="flex min-w-0 text-xs text-muted">
           <span className="min-w-0 truncate">{coffee.shop.name}</span>
-          {coffee.shop.city && <span className="shrink-0 whitespace-pre">{` · ${coffee.shop.city}`}</span>}
+          {coffee.shop.city && <span className="max-w-[60%] shrink-0 truncate whitespace-pre">{` · ${coffee.shop.city}`}</span>}
         </p>
         {img ? (
           <h3 className="mt-1 text-base font-bold leading-snug text-ink">

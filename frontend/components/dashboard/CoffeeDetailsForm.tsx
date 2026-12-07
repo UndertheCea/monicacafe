@@ -32,7 +32,7 @@ import type { CoffeeFieldKey } from "./coffeeFormErrors";
 import { brewLongKey } from "@/lib/brew";
 import { query, toApiError } from "@/lib/graphql";
 import { mergeSavedDraft } from "@/lib/dashboard/draftMerge";
-import { dashWriteError } from "@/lib/dashboard/writeError";
+import { coffeeSaveErrorKey, dashWriteError } from "@/lib/dashboard/writeError";
 import { capChars } from "@/lib/textInput";
 import { pick, t, type Locale, type MessageKey } from "@/lib/i18n/core";
 import { nextLoadKey } from "@/lib/retry";
@@ -194,7 +194,7 @@ export function CoffeeDetailsForm({
         ? placeError(field ?? "description", { key: "contact.error" }, EDIT_ORDER, COFFEE_API_ALIASES)
         : code === "BAD_USER_INPUT"
           ? coffeeBadInput(field, next, EDIT_ORDER)
-          : { fields: {}, form: { key: code === "FORBIDDEN" ? "cf.notYours" : "cf.error.generic" } };
+          : { fields: {}, form: { key: coffeeSaveErrorKey(code) } };
       const placed = Object.keys(failed.fields)[0];
       if (placed && isOptionalField(placed)) setMoreOpen(true);
       fe.fail(failed);

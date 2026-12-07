@@ -214,3 +214,9 @@ test("withoutRemoved drops comments deleted while a page loaded (#670)", async (
   assert.deepEqual(withoutRemoved(page, new Set()), page);
   assert.equal(page.length, 3, "input not mutated");
 });
+
+test("commentPostErrorKey: NOT_FOUND says the coffee is gone, anything else asks to try again (#706)", async () => {
+  const { commentPostErrorKey } = await import("../lib/comments.ts");
+  assert.equal(commentPostErrorKey("NOT_FOUND"), "comments.postGone");
+  for (const code of ["INTERNAL_SERVER_ERROR", "UNAVAILABLE", "FORBIDDEN", ""]) assert.equal(commentPostErrorKey(code), "comments.error", code);
+});

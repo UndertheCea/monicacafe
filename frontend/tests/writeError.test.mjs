@@ -1,7 +1,7 @@
 // Seller write refusals (lib/dashboard/writeError.ts). Run with `npm test`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { dashWriteError, publishToggleError, reorderError } from "../lib/dashboard/writeError.ts";
+import { coffeeSaveErrorKey, dashWriteError, publishToggleError, reorderError } from "../lib/dashboard/writeError.ts";
 
 test("dashWriteError names suspension, takedown and rate limits", () => {
   assert.deepEqual(dashWriteError("SHOP_SUSPENDED"), { key: "dash.error.shopSuspended" });
@@ -31,4 +31,10 @@ test("reorderError: shared refusals first, else the reorder message (#489)", () 
   assert.deepEqual(reorderError("RATE_LIMITED", 61), { key: "error.rateLimitedMin.other", vars: { n: 2 } });
   assert.deepEqual(reorderError("BAD_USER_INPUT"), { key: "dash.error.reorder" });
   assert.deepEqual(reorderError("UNAVAILABLE"), { key: "dash.error.reorder" });
+});
+
+test("coffeeSaveErrorKey: a coffee gone or not yours reads the same; anything else is generic (#706)", () => {
+  assert.equal(coffeeSaveErrorKey("NOT_FOUND"), "cf.notYours");
+  assert.equal(coffeeSaveErrorKey("FORBIDDEN"), "cf.notYours");
+  for (const code of ["INTERNAL_SERVER_ERROR", "UNAVAILABLE", "CONFLICT", ""]) assert.equal(coffeeSaveErrorKey(code), "cf.error.generic", code);
 });

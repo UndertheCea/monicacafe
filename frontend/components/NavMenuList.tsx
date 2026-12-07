@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useId } from "react";
 import { t, type Locale } from "@/lib/i18n/core";
-import { authHref, NAV_HOME, NAV_LANGUAGE_LABEL, navMenu, type NavViewer } from "@/lib/navMenu";
+import { authHref, isCurrentPage, NAV_HOME, NAV_LANGUAGE_LABEL, navMenu, type NavViewer } from "@/lib/navMenu";
 import { useAuth } from "./auth/AuthProvider";
 import { LanguageToggle } from "./LanguageToggle";
 import { LinkPending } from "./LinkPending";
@@ -47,7 +47,12 @@ export function NavMenuList({
   return (
     <div>
       <p className="pb-3">
-        <Link href={NAV_HOME.href} className={`${linkCls} font-bold`} onClick={onNavigate}>
+        <Link
+          href={NAV_HOME.href}
+          className={`${linkCls} font-bold`}
+          onClick={onNavigate}
+          aria-current={isCurrentPage(NAV_HOME.href, pathname) ? "page" : undefined}
+        >
           {t(locale, NAV_HOME.label)}
           <LinkPending />
         </Link>
@@ -63,7 +68,12 @@ export function NavMenuList({
               {s.items.map((item) => (
                 <li key={`${item.label}-${"href" in item ? item.href : item.action}`}>
                   {"href" in item ? (
-                    <Link href={hrefOf(item.href)} className={linkCls} onClick={onNavigate}>
+                    <Link
+                      href={hrefOf(item.href)}
+                      className={linkCls}
+                      onClick={onNavigate}
+                      aria-current={isCurrentPage(item.href, pathname) ? "page" : undefined}
+                    >
                       {t(locale, item.label)}
                       <LinkPending />
                     </Link>

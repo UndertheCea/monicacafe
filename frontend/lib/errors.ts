@@ -39,6 +39,9 @@ export const API_ERROR_CODES = [
   "TAKEN_DOWN",
   // A seller tried to put a coffee from their own shop into their cart (#311).
   "OWN_SHOP",
+  // The client went away mid-request (#708): only logs and metrics see it, so
+  // no form has a message for it.
+  "CLIENT_CLOSED_REQUEST",
   "INTERNAL_SERVER_ERROR",
 ] as const;
 
@@ -128,6 +131,8 @@ export function authErrorStatus(code: string): number {
     case "LIMIT_REACHED":
     case "UPLOAD_QUOTA":
       return 429;
+    case "CLIENT_CLOSED_REQUEST":
+      return 499; // nginx's "client closed request"; nobody is left to read it
     case UNAVAILABLE:
       return 503;
     case "INTERNAL_SERVER_ERROR":

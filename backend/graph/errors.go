@@ -41,8 +41,13 @@ const (
 	CodeTakenDown = "TAKEN_DOWN"
 	// CodeOwnShop: a seller tried to put their own shop's coffee in their
 	// cart (owner's default 3a on #292; #291).
-	CodeOwnShop  = "OWN_SHOP"
-	CodeInternal = "INTERNAL_SERVER_ERROR"
+	CodeOwnShop = "OWN_SHOP"
+	// CodeClientClosed: the client went away (closed the tab, aborted the
+	// fetch) while the request ran, so its context was cancelled (#708). Nobody
+	// reads the response; the code keeps it out of the error log, the error
+	// reporter and the server_error metric.
+	CodeClientClosed = "CLIENT_CLOSED_REQUEST"
+	CodeInternal     = "INTERNAL_SERVER_ERROR"
 )
 
 // apiError is a client-safe error with a machine-readable code.
@@ -153,11 +158,26 @@ func ErrorPresenter(ctx context.Context, err error) *gqlerror.Error {
 			return gqlErr
 		}
 	}
+	if clientGone(ctx, err) {
+		slog.InfoContext(ctx, "graphql request cancelled by the client", "path", graphql.GetPath(ctx).String(), "err", err)
+		out := gqlerror.WrapPath(graphql.GetPath(ctx), err)
+		out.Message = "request cancelled"
+		out.Extensions = map[string]any{"code": CodeClientClosed}
+		return out
+	}
 	slog.ErrorContext(ctx, "graphql resolver error", "path", graphql.GetPath(ctx).String(), "err", err)
 	out := gqlerror.WrapPath(graphql.GetPath(ctx), err)
 	out.Message = "internal server error"
 	out.Extensions = map[string]any{"code": CodeInternal}
 	return out
+}
+
+// clientGone reports an error caused by the client abandoning the request:
+// the request's own context was cancelled and the error says so. A deadline
+// (context.DeadlineExceeded, statement timeouts) stays an internal error, and
+// so does a cancellation the server made itself while the request was live.
+func clientGone(ctx context.Context, err error) bool {
+	return errors.Is(err, context.Canceled) && errors.Is(ctx.Err(), context.Canceled)
 }
 
 // isTokenLimitError reports the parser's "exceeded token limit" error, which

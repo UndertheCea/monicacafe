@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 105 — 2026-12-07 — audits + test-only slices: ECPay merchant (#701), store guards (#702) (two slices)
-PR: (see below)
+PR: #703
 
 No session PR was open (only dependabot's #252, TypeScript 7), no question has a new owner answer, and every open slice
 (#219, #223, #226) is still blocked. Go and npm direct dependencies are current. Three Sonnet audits on new angles:

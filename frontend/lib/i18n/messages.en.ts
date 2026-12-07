@@ -480,7 +480,7 @@ export const en: Messages = {
   "dash.orderLoadAll": "Load all your coffees to change their order",
   "dash.moveUp": "Move “{name}” up",
   "dash.moveDown": "Move “{name}” down",
-  "dash.movedTo": "{name} moved to position {n} of {total}",
+  "dash.movedTo": "“{name}” moved to position {n} of {total}",
   "dash.error.reorder": "The order wasn't saved. Please try again.",
   "dash.published": "Published",
   "dash.draft": "Draft",

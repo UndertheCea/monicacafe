@@ -15,8 +15,8 @@ test("photoMoveStatus: 1-based new position", () => {
 
 test("move announcements read in both languages", () => {
   const c = coffeeMoveStatus("Yirga", 2, -1, 5);
-  assert.equal(t("en", c.key, c.vars), "Yirga moved to position 2 of 5");
-  assert.equal(t("zh-TW", c.key, c.vars), "Yirga 已移到第 2 個，共 5 個");
+  assert.equal(t("en", c.key, c.vars), "“Yirga” moved to position 2 of 5");
+  assert.equal(t("zh-TW", c.key, c.vars), "「Yirga」已移到第 2 個，共 5 個");
   const p = photoMoveStatus(1, 4);
   assert.equal(t("en", p.key, p.vars), "Photo moved to position 2 of 4");
   assert.equal(t("zh-TW", p.key, p.vars), "照片已移到第 2 張，共 4 張");

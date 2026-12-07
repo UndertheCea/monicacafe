@@ -478,7 +478,7 @@ export const zhTW = {
   "dash.orderLoadAll": "載入全部咖啡後即可調整順序",
   "dash.moveUp": "將「{name}」上移",
   "dash.moveDown": "將「{name}」下移",
-  "dash.movedTo": "{name} 已移到第 {n} 個，共 {total} 個",
+  "dash.movedTo": "「{name}」已移到第 {n} 個，共 {total} 個",
   "dash.error.reorder": "順序沒有儲存，請再試一次",
   "dash.published": "已上架",
   "dash.draft": "草稿",

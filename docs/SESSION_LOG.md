@@ -15,6 +15,32 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 105 — 2026-12-07 — audits + test-only slices: ECPay merchant (#701), store guards (#702) (two slices)
+PR: (see below)
+
+No session PR was open (only dependabot's #252, TypeScript 7), no question has a new owner answer, and every open slice
+(#219, #223, #226) is still blocked. Go and npm direct dependencies are current. Three Sonnet audits on new angles:
+- DB indexes vs store queries (FKs, sweeps, paging tiebreakers, partial-index predicates): clean (`TestEveryForeignKeyIndexed` guards FKs);
+- dates / time zones (frontend formatting, Taipei day boundaries, `Time` scalar): clean;
+- test coverage per mutation / helper: no untested mutation; a few guards without a test of their own → #701, #702.
+A Sonnet sub-agent built #702; #701 was built by hand.
+
+### Shipped (one line per slice: area — what — key files)
+- #701 backend — `ecpay/merchant_test.go`: `ParseEnv` case / whitespace / refusals, `CheckoutURL` falls back to stage for any Env
+  but exactly `production`, `IsSandbox` catches each published ID / key / IV alone, `Check` refuses each malformed field.
+- #702 backend — `store/moderation_internal_test.go` (`truncateRunes` rune-safe on CJK, `adminSearch` SQL / placeholders / LIKE
+  escaping) and `store/users_rehash_test.go` (integration: a stale-hash `RehashPassword` leaves a newer hash; `PromoteToSeller`
+  leaves ADMIN / SELLER alone). Each test was checked to fail when its guarded line is broken.
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, go build / vet / test; **Go integration tests ran locally** against PostgreSQL 16 (`scripts/test_db.sh`; prod is 17);
+  tsc, lint, `npm test` (548), `npm run build`; compose config; check_brief.
+- Not run here: `smoke.sh` and e2e (no compose stack started); CI `stack` runs them. No runtime code changed.
+
+### Decisions / deferred
+- Not filed: admin lists of users / shops / taken-down coffees sort without an index (admin-only, tiny); the `/api/locale` and
+  auth route handlers have no unit test of their own (their helpers are unit-tested, the flows are covered by smoke / e2e).
+
 ## Session 104 — 2026-12-06 — one locale per visitor (#697) + 1280 px photo derivative (#698) (two slices)
 PR: #700
 

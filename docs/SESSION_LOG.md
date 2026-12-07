@@ -15,6 +15,38 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 107 — 2026-12-07 — audit: abandoned requests, drawer aria-current, reorder announcements, error summary (four slices)
+PR: #712
+
+No session PR was open (only dependabot's #252, TypeScript 7, still unsupported by typescript-eslint 8.75: peer `typescript <6.1`),
+no question has a new owner answer, and every open slice (#219, #223, #226) is still blocked. Go and npm direct dependencies are
+current. Two Sonnet audits on angles not yet taken:
+- keyboard / screen-reader flows axe can't see (focus after removal, live regions, aria-current / expanded, reduced motion, error
+  wiring): three gaps → #709, #710, #711;
+- GraphQL non-null fields vs reachable states, client cancellation, dataloader keys: nullability and loaders clean; one gap → #708.
+A Sonnet sub-agent built #709–#711; #708 was built by hand.
+
+### Shipped (one line per slice: area — what — key files)
+- #708 cross-cutting — `ErrorPresenter`: when the request's own context is cancelled and the error wraps `context.Canceled`, answer
+  new code `CLIENT_CLOSED_REQUEST` (info log, no error report, `client_error` in metrics) instead of INTERNAL; deadlines and
+  server-side cancels stay internal. In `API_ERROR_CODES` (BFF status 499). `graph/errors.go`, `errors_cancel_test.go`, `lib/errors.ts`.
+- #709 frontend — navigation drawer links carry `aria-current="page"` (`isCurrentPage` in `lib/navMenu.ts`: exact path, query /
+  trailing slash ignored, `#` links never current); `NavMenuList.tsx`.
+- #710 frontend — seller dashboard ↑ / ↓ and photo reorder announce "“X” moved to position N of M" in an always-mounted sr-only
+  status (`lib/dashboard/moveStatus.ts`, `Dashboard.tsx`, `CoffeeGallery.tsx`; keys `dash.movedTo`, `img.movedTo`).
+- #711 frontend — `ErrorSummary` is `role="alert"` only when focus goes to a field; a form-only error is focused, not also a live
+  alert, so it is read once (`summaryRole` in `lib/formErrors.ts`; `VariantManager` now passes `firstFieldId`).
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, go build / vet; **`go test -race ./...` incl. the integration tests** against a fresh local PostgreSQL 16 (`scripts/test_db.sh`;
+  prod is 17); tsc, lint, `npm test` (557), `npm run build`; compose config; check_brief.
+- Not run here: `smoke.sh` and e2e (no Docker daemon); CI `stack` runs them. The announcements were not heard in a real screen
+  reader; the helpers and wiring are tested / read.
+
+### Decisions / deferred
+- No new questions. Audit note not filed: a few `transition-transform` / `transition-colors` aren't `motion-safe:` (chevron flip,
+  progress bar, chip colour; non-essential).
+
 ## Session 106 — 2026-12-07 — audit: card city width, sign-out-everywhere wait, "coffee gone" messages (three slices)
 PR: #707
 

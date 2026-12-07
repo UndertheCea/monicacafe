@@ -37,6 +37,7 @@ import { CommentFeed } from "@/components/CommentFeed";
 import { CreateShopForm } from "./CreateShopForm";
 import { DeleteCoffeeButton } from "./DeleteCoffeeButton";
 import { DuplicateCoffeeButton } from "./DuplicateCoffeeButton";
+import { coffeeMoveStatus, type MoveStatus } from "@/lib/dashboard/moveStatus";
 import { publishToggleError, reorderError, type DashWriteError } from "@/lib/dashboard/writeError";
 import { FormError, LoginNeeded, LoadFailed, Notice } from "./ui";
 import { engagementParts, followerPart } from "@/lib/dashboard/engagement";
@@ -60,6 +61,7 @@ export function Dashboard({ locale }: { locale: Locale }) {
   const [more, setMore] = useState<"idle" | "loading" | "error">("idle");
   const [ordering, setOrdering] = useState(false);
   const [orderError, setOrderError] = useState<DashWriteError | null>(null);
+  const [moved, setMoved] = useState<MoveStatus | null>(null); // screen-reader announcement of a reorder (#710)
 
   const fetchComments = useCallback(
     async (offset: number) => {
@@ -138,6 +140,7 @@ export function Dashboard({ locale }: { locale: Locale }) {
     if (nodes === before.nodes || ordering) return;
     setOrdering(true);
     setOrderError(null);
+    setMoved(coffeeMoveStatus(before.nodes[index].name, index, delta, nodes.length));
     setRowError(null); // a failed publish is stale once the seller moves on (#643)
     editCoffees((c) => restoreOrder(c, nodes.map((n) => n.id)));
     // A row moved to the top or bottom disables the arrow just pressed: focus its other arrow (#510).
@@ -149,6 +152,7 @@ export function Dashboard({ locale }: { locale: Locale }) {
       editCoffees((c) => restoreOrder(c, before.nodes.map((n) => n.id)));
       const e = toApiError(err);
       setOrderError(reorderError(e.code, e.retryAfter));
+      setMoved(null); // the failure alert says what happened
     } finally {
       setOrdering(false);
     }
@@ -226,6 +230,9 @@ export function Dashboard({ locale }: { locale: Locale }) {
             {!reorderable && ` ${t(locale, "dash.orderLoadAll")}`}
           </p>
         )}
+        <p role="status" className="sr-only">
+          {moved && t(locale, moved.key, moved.vars)}
+        </p>
         {orderError && (
           <div className="mt-2" role="alert">
             <FormError>{t(locale, orderError.key, orderError.vars)}</FormError>

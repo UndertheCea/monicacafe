@@ -6,6 +6,7 @@ import { toApiError } from "@/lib/graphql";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { UPDATE_COFFEE, type EditableCoffee } from "@/lib/dashboard/queries";
 import { MAX_COFFEE_IMAGES, appendImage, galleryLocked, moveItem, removeAt } from "@/lib/dashboard/upload";
+import { photoMoveStatus, type MoveStatus } from "@/lib/dashboard/moveStatus";
 import { pickFields } from "@/lib/dashboard/editorState";
 import { t, type Locale } from "@/lib/i18n/core";
 import { focusAfterRemoval, focusRowToggle } from "@/components/focusAfterRemoval";
@@ -25,6 +26,7 @@ export function CoffeeGallery({
   const { request } = useAuth();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<DashWriteError | null>(null);
+  const [moved, setMoved] = useState<MoveStatus | null>(null); // screen-reader announcement of a photo reorder (#710)
   const [uploading, setUploading] = useState(false);
   const urls = coffee.imageUrls;
   // The uploader's callback outlives the render that created it: read the newest list from here (#388).
@@ -44,14 +46,16 @@ export function CoffeeGallery({
     onSaved(pickFields(r.updateCoffee, ["imageUrls"])); // only the photos: the details form owns the rest (#665)
   }
 
-  async function change(next: string[], row?: Element | null) {
+  async function change(next: string[], row?: Element | null): Promise<boolean> {
     setBusy(true);
     setError(null);
     try {
       await save(next, row);
+      return true;
     } catch (err) {
       const e = toApiError(err);
       setError(dashWriteError(e.code, e.retryAfter) ?? { key: "img.error.save" });
+      return false;
     } finally {
       setBusy(false);
     }
@@ -61,13 +65,18 @@ export function CoffeeGallery({
   // the first or last place disables that arrow: focus goes to its other one.
   async function move(src: string, from: number, to: number) {
     if (locked) return;
-    await change(moveItem(urls, from, to));
+    setMoved(null);
+    const ok = await change(moveItem(urls, from, to));
+    if (ok) setMoved(photoMoveStatus(to, urls.length)); // on failure the error alert speaks (#710)
     focusRowToggle(src, "[data-move]");
   }
 
   return (
     <Card as="section" aria-labelledby={`gallery-${coffee.id}`} className="p-4 sm:p-6">
       <h3 id={`gallery-${coffee.id}`} className="font-bold text-ink">{t(locale, "img.galleryTitle")}</h3>
+      <p role="status" className="sr-only">
+        {moved && t(locale, moved.key, moved.vars)}
+      </p>
       <p className="mt-1 text-sm text-muted">{t(locale, "img.galleryHint", { max: MAX_COFFEE_IMAGES })}</p>
       {urls.length > 0 && (
         <ol ref={list} className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">

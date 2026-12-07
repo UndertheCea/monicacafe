@@ -57,6 +57,15 @@ export function firstInvalid<F extends string>(order: readonly F[], e: FormError
   return order.find((f) => !!e.fields[f]);
 }
 
+/**
+ * The summary's ARIA role (#711). When only the form has a problem the summary takes focus, which makes a
+ * screen reader read it; a live alert on top would read it twice. When a field takes focus instead, the
+ * summary is announced as an alert.
+ */
+export function summaryRole(firstFieldId: string | undefined): "alert" | undefined {
+  return firstFieldId ? "alert" : undefined;
+}
+
 /** The DOM id of a form's field: `${formId}-${field}`. Labels, errors and focus all use it. */
 export function fieldDomId(formId: string, field: string): string {
   return `${formId}-${field}`;

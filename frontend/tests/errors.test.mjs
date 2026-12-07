@@ -21,6 +21,7 @@ test("authErrorStatus", () => {
     ["CONFLICT", 409],
     ["FORBIDDEN", 403],
     ["RATE_LIMITED", 429],
+    ["CLIENT_CLOSED_REQUEST", 499],
     ["UNAVAILABLE", 503],
     ["INTERNAL_SERVER_ERROR", 500],
     ["", 500],

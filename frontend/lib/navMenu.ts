@@ -152,3 +152,14 @@ export function menuFrom(raw: string | string[] | undefined): string | null {
 export function showSignInLink(status: "loading" | "anonymous" | "authenticated"): boolean {
   return status !== "authenticated";
 }
+
+/**
+ * Whether a menu link points at the page being shown (#709, for `aria-current="page"`): the path matches
+ * exactly, ignoring the query string and a trailing slash. A link with a `#fragment` points inside a page
+ * rather than at it, so it never counts.
+ */
+export function isCurrentPage(href: string, pathname: string | null | undefined): boolean {
+  if (!pathname || href.includes("#")) return false;
+  const norm = (p: string) => (p.length > 1 ? p.replace(/\/+$/, "") : p) || "/";
+  return norm(href.split("?", 1)[0]) === norm(pathname.split("?", 1)[0]);
+}

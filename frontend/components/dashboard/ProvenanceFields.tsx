@@ -49,6 +49,7 @@ export function ProvenanceFields({
       <Field id={fe.id("producer")} label={`${t(locale, "cf.producer")} *`} error={err("producer")}>
         {(p) => (
           <Input
+            autoComplete="off"
             {...bind("producer")}
             {...p}
             required
@@ -59,6 +60,7 @@ export function ProvenanceFields({
       <Field id={fe.id("region")} label={`${t(locale, "cf.region")} *`} error={err("region")}>
         {(p) => (
           <Input
+            autoComplete="off"
             {...bind("region")}
             {...p}
             required
@@ -67,10 +69,10 @@ export function ProvenanceFields({
         )}
       </Field>
       <Field id={fe.id("altitudeMin")} label={`${t(locale, "cf.altitudeMin")} *`} error={err("altitudeMin")}>
-        {(p) => <Input {...bind("altitudeMin")} {...p} required inputMode="numeric" placeholder="1800" />}
+        {(p) => <Input autoComplete="off" {...bind("altitudeMin")} {...p} required inputMode="numeric" placeholder="1800" />}
       </Field>
       <Field id={fe.id("altitudeMax")} label={t(locale, "cf.altitudeMax")} error={err("altitudeMax")}>
-        {(p) => <Input {...bind("altitudeMax")} {...p} inputMode="numeric" placeholder="2100" />}
+        {(p) => <Input autoComplete="off" {...bind("altitudeMax")} {...p} inputMode="numeric" placeholder="2100" />}
       </Field>
       <p className="-mt-2 text-xs text-muted sm:col-span-2">{t(locale, "cf.altitudeHint")}</p>
     </fieldset>
@@ -99,6 +101,7 @@ export function HarvestYearField({
       >
         {(p) => (
           <Input
+            autoComplete="off"
             {...bind("harvestYear")}
             {...p}
             inputMode="numeric"

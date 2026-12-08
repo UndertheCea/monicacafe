@@ -360,6 +360,7 @@ export function NewCoffeeForm({ locale }: { locale: Locale }) {
             >
               {(p) => (
                 <Input
+                  autoComplete="off"
                   {...p}
                   name="name"
                   required
@@ -411,6 +412,7 @@ export function NewCoffeeForm({ locale }: { locale: Locale }) {
                       <label className="block text-xs font-medium text-muted">
                         {t(locale, "cf.weightG")}
                         <Input
+                          autoComplete="off"
                           {...ctl("weight")}
                           inputMode="numeric"
                           value={r.weightG}
@@ -424,6 +426,7 @@ export function NewCoffeeForm({ locale }: { locale: Locale }) {
                       <label className="block text-xs font-medium text-muted">
                         {t(locale, "cf.priceTwd")}
                         <Input
+                          autoComplete="off"
                           {...ctl("price")}
                           inputMode="numeric"
                           value={r.priceTwd}
@@ -437,6 +440,7 @@ export function NewCoffeeForm({ locale }: { locale: Locale }) {
                       <label className="block text-xs font-medium text-muted">
                         {t(locale, "cf.stock")}
                         <Input
+                          autoComplete="off"
                           {...ctl("stock")}
                           inputMode="numeric"
                           value={r.stock}

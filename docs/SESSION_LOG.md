@@ -15,6 +15,36 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 108 — 2026-12-08 — Next 16.5.1, reduced motion, heading outline + error titles (five slices)
+PR: #TBD
+
+No session PR was open (only dependabot's #252, TypeScript 7), no question has a new owner answer, and every open slice (#219, #223,
+#226) is still blocked. `npm outdated` showed Next / eslint-config-next 16.5.1 (no dependabot PR yet); Go direct deps current. Two
+Sonnet audits on angles not yet taken:
+- per-route document structure axe can't see (one h1 in every state, heading skips, unique titles, noindex, sitemap, `lang`): three
+  gaps → #715, #716, #717; noindex / sitemap / `lang` clean;
+- Go outbound I/O and resources (HTTP timeouts, body close / limits, rows / tx, goroutine shutdown, server timeouts): clean.
+Session 107's unfiled note (transitions outside `motion-safe:`) became #714, built by a Sonnet sub-agent.
+
+### Shipped (one line per slice: area — what — key files)
+- #713 cross-cutting — next + eslint-config-next 16.5.0 → 16.5.1 (`frontend/package.json`, lockfile).
+- #714 frontend — every `transition-*` is `motion-safe:` (filter chevron + chips, More details chevron, upload progress, pending dot,
+  `lib/ui.ts` buttons); `design.test.mjs` refuses a bare `transition-<x>`.
+- #715 frontend — /coffees results always have an h2 (`sr-only` "Coffee list" / 「咖啡豆列表」 without a search), so phones no longer
+  go h1 → h3 (`app/coffees/page.tsx`, key `coffees.resultsAll`).
+- #716 frontend — coffee preview shows the "Preview coffee page" h1 while loading / signed out / refused / failed
+  (`components/dashboard/CoffeePreview.tsx`); the ready state keeps the coffee's own h1.
+- #717 frontend — a failed coffee / shop page's tab title is `error.title`, not the listing's title (`app/coffees/[id]`, `app/shops/[slug]`).
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, go build / vet / test (no Go changed); tsc, lint, `npm test` (557), `npm run build`; compose config; check_brief.
+- `next start` + Playwright at 390 px and 1440 px: signed-out preview shows one h1 「預覽咖啡頁面」 above the sign-in card.
+- Not run here: Go integration tests, `smoke.sh`, e2e (no compose stack); CI `stack` runs them. Reduced motion not checked in a
+  browser with the OS setting (class change only, test-guarded).
+
+### Decisions / deferred
+- No new questions. Audit notes not filed: `errreport` / `storage` close response bodies without draining (keep-alive only).
+
 ## Session 107 — 2026-12-07 — audit: abandoned requests, drawer aria-current, reorder announcements, error summary (four slices)
 PR: #712
 

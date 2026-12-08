@@ -8,7 +8,7 @@ The order of the work ahead, and why, is in [`docs/ROADMAP.md`](docs/ROADMAP.md)
 Rewrite "Status", "Last session" and "Current focus" every session; keep this file under 250 lines
 (`scripts/check_brief.sh` enforces it in CI).
 
-Last updated: 2026-12-07 (after Session 107)
+Last updated: 2026-12-08 (after Session 108)
 
 ---
 
@@ -78,8 +78,8 @@ in the seller's case (#111, #294); on the coffee page it is plain. Rules for any
 
 ## Last session
 
-**Session 107**: no pickable slice and no owner answers. Two audits (keyboard / screen-reader flows; GraphQL nullability, cancelled
-requests, loaders) found four gaps, all fixed: abandoned requests no longer count as internal errors (#708), drawer `aria-current` (#709), reorder announced (#710), error summary read once (#711).
+**Session 108**: no pickable slice and no owner answers. Next 16.5.1 (#713); every transition under `motion-safe:` (#714); a document-structure
+audit found three gaps, all fixed: /coffees h2 on phones (#715), preview h1 in every state (#716), error tab titles (#717). Go I/O audit clean.
 
 ## Current focus
 
@@ -90,7 +90,7 @@ requests, loaders) found four gaps, all fixed: abandoned requests no longer coun
    `ParsePaymentInfo`, reconcile with `QueryTrade`. **#12** (commission) and **#201** (legal) gate
    payouts and launch.
 2. **Hosting waits on #199** (HTTPS compose #219, blocked; checklist in `docs/DEPLOY.md`). Then a `worker` service.
-3. No pickable slice left. Sessions 43, 45–107 audited / fixed the code; stage 1 waits on
+3. No pickable slice left. Sessions 43, 45–108 audited / fixed the code; stage 1 waits on
    #219, #223, #226. Orders wait on #205; they take stock with `ReserveLines` (refuses non-public coffees, #326) and give it back with `ReleaseHold` (River job).
 4. Production: `TRUSTED_PROXIES` to the real proxies only; never publish :3000 / :4000 / :9100 (the BFF trusts X-Real-IP);
    `DB_MAX_CONNS` × API instances below `max_connections`; map tile provider (#10); owner: secret scanning + a branch

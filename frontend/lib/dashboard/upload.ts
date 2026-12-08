@@ -63,6 +63,15 @@ export function encodeType(type: string): "image/jpeg" | "image/webp" {
 }
 
 /**
+ * Whether a re-encode that asked for `requested` should be redone as JPEG (on white): the canvas didn't return
+ * WebP (Safari hands back PNG) and what it did return is still over MAX_IMAGE_BYTES, so the upload would be
+ * refused (#726). A PNG that fits keeps its transparency.
+ */
+export function needsJpegFallback(requested: string, got: { type: string; size: number } | null): boolean {
+  return requested === "image/webp" && !!got && got.type !== "image/webp" && got.size > MAX_IMAGE_BYTES;
+}
+
+/**
  * The file to upload: the re-encoded one only when it is an accepted type and
  * smaller than the original (re-encoding a small, well-compressed file can
  * make it bigger).

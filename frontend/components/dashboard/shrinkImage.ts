@@ -2,7 +2,7 @@
 // (sizes, formats, which file wins) are pure helpers in lib/dashboard/upload.ts.
 import { DERIVATIVE_TYPES, THUMB_QUALITY, MAX_THUMB_BYTES, MAX_MID_BYTES, MID_QUALITY, derivativeOk, midSize, thumbSize } from "@/lib/thumb";
 import { stripMetadata } from "@/lib/dashboard/stripMetadata";
-import { IMAGE_TYPES, RESIZE_QUALITY, encodeType, needsShrinking, pickUpload, scaledSize } from "@/lib/dashboard/upload";
+import { IMAGE_TYPES, RESIZE_QUALITY, encodeType, needsJpegFallback, needsShrinking, pickUpload, scaledSize } from "@/lib/dashboard/upload";
 
 /** Same name with the new format's extension, so the bucket key reads right. */
 function renamed(name: string, type: string): string {
@@ -93,7 +93,15 @@ export async function shrinkImage(file: File): Promise<File> {
     if (!ctx) return file;
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(bitmap, 0, 0, width, height);
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, encodeType(file.type), RESIZE_QUALITY));
+    const requested = encodeType(file.type);
+    let blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, requested, RESIZE_QUALITY));
+    if (needsJpegFallback(requested, blob)) {
+      // Safari can't encode WebP and its PNG is still too big: JPEG, on white rather than black (#726).
+      ctx.globalCompositeOperation = "destination-over";
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, width, height);
+      blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", RESIZE_QUALITY));
+    }
     if (!blob) return file;
     return pickUpload(file, new File([blob], renamed(file.name, blob.type), { type: blob.type, lastModified: file.lastModified }));
   } finally {

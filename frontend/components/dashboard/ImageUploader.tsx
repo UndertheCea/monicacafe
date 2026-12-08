@@ -143,7 +143,7 @@ export function ImageUploader({
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={progress}
-          className="mt-2 h-1.5 w-40 overflow-hidden rounded-full bg-line"
+          className="mt-2 h-1.5 w-40 overflow-hidden rounded-full bg-line forced-color-adjust-none"
         >
           <div className="h-full w-full origin-left bg-ink motion-safe:transition-transform" style={{ transform: `scaleX(${progress / 100})` }} />
         </div>

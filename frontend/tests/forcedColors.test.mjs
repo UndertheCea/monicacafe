@@ -51,3 +51,16 @@ test("#723: filled buttons get a border in forced-colors mode only", () => {
     assert.ok(!cls.includes("border"), `${variant} has no border in normal mode`);
   }
 });
+
+// #724: marks drawn only as a filled background would vanish (backgrounds are forced to the canvas), so they opt out.
+test("#724: map pins, the pending dot and the upload progress bar keep their ink in forced-colors mode", () => {
+  const marks = {
+    "components/map/ShopMap.tsx": /rounded-full bg-ink ring-2 ring-white forced-color-adjust-none/,
+    "components/dashboard/LocationPicker.tsx": /rounded-full bg-ink ring-2 ring-white forced-color-adjust-none/,
+    "components/LinkPending.tsx": /rounded-full bg-ink[^"`]*forced-color-adjust-none/,
+    "components/dashboard/ImageUploader.tsx": /role="progressbar"[\s\S]*?className="[^"]*bg-line forced-color-adjust-none"/,
+  };
+  for (const [file, re] of Object.entries(marks)) {
+    assert.match(readFileSync(join(root, file), "utf8"), re, file);
+  }
+});

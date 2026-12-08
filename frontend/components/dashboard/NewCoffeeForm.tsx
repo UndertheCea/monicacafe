@@ -360,6 +360,7 @@ export function NewCoffeeForm({ locale }: { locale: Locale }) {
             >
               {(p) => (
                 <Input
+                  autoComplete="off"
                   {...p}
                   name="name"
                   required
@@ -398,7 +399,7 @@ export function NewCoffeeForm({ locale }: { locale: Locale }) {
                 return (
                   <li key={rowKeys[i]} data-key={rowKeys[i]} className="rounded-box bg-paper p-3 ring-1 ring-line">
                     <div className="grid grid-cols-2 gap-3 sm:grid-cols-[1.4fr_1fr_1fr_1fr_auto] sm:items-end">
-                      <label className="block text-xs font-medium text-muted">
+                      <label className="col-span-2 block text-xs font-medium text-muted sm:col-span-1">
                         {t(locale, "cf.grind")}
                         <Select value={r.grind} onChange={(e) => setRow(i, { grind: e.target.value })} className="mt-1">
                           {GRINDS.map((g) => (
@@ -411,6 +412,7 @@ export function NewCoffeeForm({ locale }: { locale: Locale }) {
                       <label className="block text-xs font-medium text-muted">
                         {t(locale, "cf.weightG")}
                         <Input
+                          autoComplete="off"
                           {...ctl("weight")}
                           inputMode="numeric"
                           value={r.weightG}
@@ -424,6 +426,7 @@ export function NewCoffeeForm({ locale }: { locale: Locale }) {
                       <label className="block text-xs font-medium text-muted">
                         {t(locale, "cf.priceTwd")}
                         <Input
+                          autoComplete="off"
                           {...ctl("price")}
                           inputMode="numeric"
                           value={r.priceTwd}
@@ -437,6 +440,7 @@ export function NewCoffeeForm({ locale }: { locale: Locale }) {
                       <label className="block text-xs font-medium text-muted">
                         {t(locale, "cf.stock")}
                         <Input
+                          autoComplete="off"
                           {...ctl("stock")}
                           inputMode="numeric"
                           value={r.stock}

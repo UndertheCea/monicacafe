@@ -245,6 +245,7 @@ export function CoffeeDetailsForm({
         >
           {(p) => (
             <Input
+              autoComplete="off"
               {...p}
               value={draft.name}
               onChange={(e) => set({ name: capChars(e.target.value, LIMITS.coffeeName) })}

@@ -233,6 +233,7 @@ function ProfileEditor({
         <Field id={fe.id("name")} label={`${t(locale, "dash.shopName")} *`} error={fieldMessage(locale, fe.errors, "name")}>
           {(p) => (
             <Input
+              autoComplete="off"
               {...p}
               value={name}
               onChange={(e) => (setName(e.target.value), edited("name"))}
@@ -243,6 +244,7 @@ function ProfileEditor({
         <Field id={fe.id("city")} label={`${t(locale, "dash.city")} *`} error={fieldMessage(locale, fe.errors, "city")}>
           {(p) => (
             <Input
+              autoComplete="off"
               {...p}
               value={city}
               onChange={(e) => (setCity(e.target.value), edited("city"))}
@@ -324,6 +326,7 @@ function ProfileEditor({
           <label className={FIELD_LABEL}>
             {t(locale, "shop.lat")}
             <Input
+              autoComplete="off"
               {...fe.control("lat")}
               inputMode="decimal"
               value={lat}
@@ -334,6 +337,7 @@ function ProfileEditor({
           <label className={FIELD_LABEL}>
             {t(locale, "shop.lng")}
             <Input
+              autoComplete="off"
               {...fe.control("lng")}
               inputMode="decimal"
               value={lng}

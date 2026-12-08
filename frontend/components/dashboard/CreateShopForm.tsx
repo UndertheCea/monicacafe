@@ -90,6 +90,7 @@ export function CreateShopForm({ locale, onCreated }: { locale: Locale; onCreate
         <Field id={fe.id("name")} label={`${t(locale, "dash.shopName")} *`} error={fieldMessage(locale, fe.errors, "name")}>
           {(p) => (
             <Input
+              autoComplete="off"
               {...p}
               value={name}
               onChange={(e) => {
@@ -104,6 +105,7 @@ export function CreateShopForm({ locale, onCreated }: { locale: Locale; onCreate
         <Field id={fe.id("city")} label={`${t(locale, "dash.city")} *`} error={fieldMessage(locale, fe.errors, "city")}>
           {(p) => (
             <Input
+              autoComplete="off"
               {...p}
               name="city"
               onChange={() => fe.clearField("city")}
@@ -121,6 +123,7 @@ export function CreateShopForm({ locale, onCreated }: { locale: Locale; onCreate
         >
           {(p) => (
             <Input
+              autoComplete="off"
               {...p}
               value={slug}
               onChange={(e) => {

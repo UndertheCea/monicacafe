@@ -36,6 +36,7 @@ export function FlavorNotesField({
     >
       {(p) => (
         <Input
+          autoComplete="off"
           name="notes"
           {...bind}
           {...p}

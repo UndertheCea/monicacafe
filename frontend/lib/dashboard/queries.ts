@@ -272,7 +272,7 @@ export interface ImageUpload {
   uploadUrl: string;
   publicUrl: string;
   headers: { name: string; value: string }[];
-  /** The 640 px WebP's upload, when thumbnailByteSize was sent (#235). */
+  /** The 640 px WebP (or JPEG, #725) thumbnail's upload, when thumbnailByteSize was sent (#235). */
   thumbnail?: { uploadUrl: string; publicUrl: string; headers: { name: string; value: string }[] } | null;
   /** The ~1280 px WebP's upload, when midByteSize was sent (#698). */
   mid?: { uploadUrl: string; publicUrl: string; headers: { name: string; value: string }[] } | null;
@@ -280,7 +280,7 @@ export interface ImageUpload {
 
 export const CREATE_IMAGE_UPLOAD = typed<
   { createImageUpload: ImageUpload },
-  { input: { kind: ImageKind; targetId: string; contentType: string; byteSize: number; thumbnailByteSize?: number; midByteSize?: number } }
+  { input: { kind: ImageKind; targetId: string; contentType: string; byteSize: number; thumbnailByteSize?: number; midByteSize?: number; derivativeContentType?: string } }
 >(/* GraphQL */ `
   mutation CreateImageUpload($input: ImageUploadInput!) {
     createImageUpload(input: $input) {

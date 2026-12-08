@@ -100,12 +100,13 @@ type ImageUpload struct {
 }
 
 type ImageUploadInput struct {
-	Kind              ImageKind `json:"kind"`
-	TargetID          string    `json:"targetId"`
-	ContentType       string    `json:"contentType"`
-	ByteSize          int       `json:"byteSize"`
-	ThumbnailByteSize *int      `json:"thumbnailByteSize,omitempty"`
-	MidByteSize       *int      `json:"midByteSize,omitempty"`
+	Kind                  ImageKind `json:"kind"`
+	TargetID              string    `json:"targetId"`
+	ContentType           string    `json:"contentType"`
+	ByteSize              int       `json:"byteSize"`
+	ThumbnailByteSize     *int      `json:"thumbnailByteSize,omitempty"`
+	MidByteSize           *int      `json:"midByteSize,omitempty"`
+	DerivativeContentType *string   `json:"derivativeContentType,omitempty"`
 }
 
 type LoginInput struct {

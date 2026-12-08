@@ -2856,6 +2856,10 @@ input ImageUploadInput {
   # original for 2x / 3x phones (#698); the result's ` + "`" + `mid` + "`" + ` is its presigned PUT.
   # Counts toward the shop's daily upload budget.
   midByteSize: Int
+  # The type both derivatives (thumbnail, mid-size) are signed and served with:
+  # image/webp (the default) or image/jpeg, for browsers whose canvas can't
+  # encode WebP (Safari, #725). Their keys keep the ".webp" name either way.
+  derivativeContentType: String
 }
 
 input VariantInput {
@@ -12560,7 +12564,7 @@ func (ec *executionContext) unmarshalInputImageUploadInput(ctx context.Context, 
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"kind", "targetId", "contentType", "byteSize", "thumbnailByteSize", "midByteSize"}
+	fieldsInOrder := [...]string{"kind", "targetId", "contentType", "byteSize", "thumbnailByteSize", "midByteSize", "derivativeContentType"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -12609,6 +12613,13 @@ func (ec *executionContext) unmarshalInputImageUploadInput(ctx context.Context, 
 				return it, err
 			}
 			it.MidByteSize = data
+		case "derivativeContentType":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("derivativeContentType"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.DerivativeContentType = data
 		}
 	}
 	return it, nil

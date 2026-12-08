@@ -738,6 +738,10 @@ input ImageUploadInput {
   # original for 2x / 3x phones (#698); the result's `mid` is its presigned PUT.
   # Counts toward the shop's daily upload budget.
   midByteSize: Int
+  # The type both derivatives (thumbnail, mid-size) are signed and served with:
+  # image/webp (the default) or image/jpeg, for browsers whose canvas can't
+  # encode WebP (Safari, #725). Their keys keep the ".webp" name either way.
+  derivativeContentType: String
 }
 
 input VariantInput {

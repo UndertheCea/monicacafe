@@ -1,6 +1,6 @@
 // Browser-only: scale a photo down before it is uploaded (#212). The rules
 // (sizes, formats, which file wins) are pure helpers in lib/dashboard/upload.ts.
-import { THUMB_QUALITY, MAX_THUMB_BYTES, MAX_MID_BYTES, MID_QUALITY, midSize, thumbSize } from "@/lib/thumb";
+import { DERIVATIVE_TYPES, THUMB_QUALITY, MAX_THUMB_BYTES, MAX_MID_BYTES, MID_QUALITY, derivativeOk, midSize, thumbSize } from "@/lib/thumb";
 import { stripMetadata } from "@/lib/dashboard/stripMetadata";
 import { IMAGE_TYPES, RESIZE_QUALITY, encodeType, needsShrinking, pickUpload, scaledSize } from "@/lib/dashboard/upload";
 
@@ -12,24 +12,25 @@ function renamed(name: string, type: string): string {
 }
 
 /**
- * A 640 px-wide WebP copy of `file` to store beside the original (#235), or
- * null when the browser can't decode it or can't encode WebP (the page then
- * simply uses the original) or the result is over the API's thumbnail limit.
+ * A 640 px-wide copy of `file` to store beside the original (#235): WebP, or JPEG
+ * where the canvas can't encode WebP (Safari, #725). Null when the browser can't
+ * decode it (the page then simply uses the original) or the result is over the
+ * API's thumbnail limit.
  */
 export async function makeThumbnail(file: File): Promise<Blob | null> {
-  return makeWebp(file, thumbSize, THUMB_QUALITY, MAX_THUMB_BYTES);
+  return makeDerivative(file, thumbSize, THUMB_QUALITY, MAX_THUMB_BYTES);
 }
 
 /**
- * A 1280 px-wide WebP copy of `file` for 2x / 3x phones (#698), or null when the
- * photo is no wider than that (the original serves), the browser can't decode or
- * encode it, or the result is over the API's limit.
+ * A 1280 px-wide copy of `file` for 2x / 3x phones (#698), WebP or JPEG like the
+ * thumbnail, or null when the photo is no wider than that (the original serves),
+ * the browser can't decode or encode it, or the result is over the API's limit.
  */
 export async function makeMid(file: File): Promise<Blob | null> {
-  return makeWebp(file, midSize, MID_QUALITY, MAX_MID_BYTES);
+  return makeDerivative(file, midSize, MID_QUALITY, MAX_MID_BYTES);
 }
 
-async function makeWebp(
+async function makeDerivative(
   file: File,
   size: (w: number, h: number) => { width: number; height: number } | null,
   quality: number,
@@ -52,8 +53,16 @@ async function makeWebp(
     if (!ctx) return null;
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(bitmap, 0, 0, width, height);
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/webp", quality));
-    return blob && blob.type === "image/webp" && blob.size > 0 && blob.size <= maxBytes ? blob : null;
+    const webp = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, DERIVATIVE_TYPES[0], quality));
+    if (derivativeOk(webp, DERIVATIVE_TYPES[0], maxBytes)) return webp;
+    // The canvas gave back something else (Safari returns a PNG): JPEG, on white, since JPEG has no
+    // transparency and a transparent logo would otherwise turn black (#725).
+    if (webp && webp.type === DERIVATIVE_TYPES[0]) return null; // WebP, just too large: JPEG would be larger still
+    ctx.globalCompositeOperation = "destination-over";
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, width, height);
+    const jpeg = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, DERIVATIVE_TYPES[1], quality));
+    return derivativeOk(jpeg, DERIVATIVE_TYPES[1], maxBytes) ? jpeg : null;
   } finally {
     bitmap.close();
   }
@@ -131,7 +140,7 @@ export async function stripImage(file: File): Promise<File | null> {
   return reencode(file);
 }
 
-/** Thumbnail bytes through the same stripper (a canvas WebP carries none, but nothing is assumed). */
+/** Thumbnail bytes through the same stripper (a canvas WebP / JPEG carries none, but nothing is assumed). */
 export async function stripThumbnail(blob: Blob | null): Promise<Blob | null> {
   return stripDerived(blob, MAX_THUMB_BYTES);
 }
@@ -143,6 +152,6 @@ export async function stripMid(blob: Blob | null): Promise<Blob | null> {
 
 async function stripDerived(blob: Blob | null, maxBytes: number): Promise<Blob | null> {
   if (!blob) return null;
-  const clean = await stripImage(new File([blob], "thumb.webp", { type: blob.type }));
+  const clean = await stripImage(new File([blob], blob.type === "image/jpeg" ? "thumb.jpg" : "thumb.webp", { type: blob.type }));
   return clean && clean.size <= maxBytes ? clean : null;
 }

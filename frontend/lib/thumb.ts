@@ -82,3 +82,38 @@ export function thumbSrcSet(original: string | null | undefined): string | null 
   const mid = midUrl(original);
   return [`${thumb} ${THUMB_WIDTH}w`, ...(mid ? [`${mid} ${MID_WIDTH}w`] : []), `${original} ${ORIGINAL_WIDTH}w`].join(", ");
 }
+
+/**
+ * The types a thumbnail / mid-size may be encoded as, in order of preference. Safari's canvas can't encode WebP
+ * (it hands back a PNG), so its derivatives are JPEG (#725); the API signs both PUTs with the type the upload names
+ * (`derivativeContentType`) and the keys keep their ".webp" names.
+ */
+export const DERIVATIVE_TYPES = ["image/webp", "image/jpeg"] as const;
+export type DerivativeType = (typeof DERIVATIVE_TYPES)[number];
+
+/** Whether a canvas's `toBlob(…, requested)` result can be stored as a derivative under `maxBytes`. */
+export function derivativeOk(blob: { type: string; size: number } | null, requested: DerivativeType, maxBytes: number): boolean {
+  return !!blob && blob.type === requested && blob.size > 0 && blob.size <= maxBytes;
+}
+
+/**
+ * The derivatives to upload and the fields to add to `createImageUpload`'s input. Both derivatives are signed with
+ * one type, so a mid-size whose type differs from the thumbnail's is left out (the original serves instead).
+ * `derivativeContentType` is sent only for JPEG, so WebP uploads ask exactly what they always did.
+ */
+export function derivativeUpload<B extends { type: string; size: number }>(
+  thumb: B | null,
+  mid: B | null,
+): { thumb: B | null; mid: B | null; input: { thumbnailByteSize?: number; midByteSize?: number; derivativeContentType?: string } } {
+  const keepMid = mid && (!thumb || mid.type === thumb.type) ? mid : null;
+  const type = (thumb ?? keepMid)?.type;
+  return {
+    thumb,
+    mid: keepMid,
+    input: {
+      ...(thumb ? { thumbnailByteSize: thumb.size } : {}),
+      ...(keepMid ? { midByteSize: keepMid.size } : {}),
+      ...(type && type !== DERIVATIVE_TYPES[0] ? { derivativeContentType: type } : {}),
+    },
+  };
+}

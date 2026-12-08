@@ -15,13 +15,17 @@ const (
 	MaxImageBytes = 5 << 20 // 5 MiB
 	// MaxThumbBytes caps the 640 px WebP thumbnail uploaded beside an original (#235).
 	MaxThumbBytes = 512 << 10
-	// ThumbContentType is the only type a thumbnail may have.
+	// ThumbContentType is a thumbnail's type unless the upload asks for
+	// DerivativeJPEG (see DerivativeType).
 	ThumbContentType = "image/webp"
 	// MaxMidBytes caps the ~1280 px WebP mid-size derivative uploaded beside an
 	// original (#698).
 	MaxMidBytes = 1 << 20
-	// MidContentType is the only type a mid-size derivative may have.
+	// MidContentType is a mid-size derivative's type unless the upload asks
+	// for DerivativeJPEG (see DerivativeType).
 	MidContentType = "image/webp"
+	// DerivativeJPEG is the other type a thumbnail / mid-size may have (#725).
+	DerivativeJPEG = "image/jpeg"
 	UploadTTL      = 10 * time.Minute
 )
 
@@ -181,6 +185,27 @@ func (m *Media) KeyOf(raw string) string {
 // collides with a cached old one.
 func ShopPrefix(shopID string) string     { return "shops/" + shopID + "/" }
 func CoffeePrefix(coffeeID string) string { return "coffees/" + coffeeID + "/" }
+
+// ErrDerivativeType is returned by DerivativeType for anything but WebP / JPEG.
+var ErrDerivativeType = errors.New("derivative content type must be image/webp or image/jpeg")
+
+// DerivativeType is the content type a thumbnail and mid-size are signed and
+// served with: WebP when the client names none, else WebP or JPEG. Safari's
+// canvas can't encode WebP, so its uploads send JPEG derivatives (#725); the
+// keys keep their ".thumb.webp" / ".mid.webp" names, and the bucket serves
+// the signed Content-Type.
+func DerivativeType(requested *string) (string, error) {
+	if requested == nil {
+		return ThumbContentType, nil
+	}
+	switch strings.ToLower(strings.TrimSpace(*requested)) {
+	case ThumbContentType:
+		return ThumbContentType, nil
+	case DerivativeJPEG:
+		return DerivativeJPEG, nil
+	}
+	return "", ErrDerivativeType
+}
 
 // NewKey builds "<prefix><kind>-<random>.<ext>".
 func NewKey(prefix, kind, ext string) (string, error) {

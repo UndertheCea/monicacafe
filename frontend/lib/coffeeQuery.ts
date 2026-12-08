@@ -88,6 +88,13 @@ export function parseSearchParam(v: string | string[] | undefined): string | und
   return s || undefined;
 }
 
+/** The header search field's value: the current search on /coffees, blank elsewhere. `search` as from URLSearchParams. */
+export function headerSearchValue(pathname: string, search: string | URLSearchParams | null | undefined): string {
+  if (pathname !== "/coffees") return "";
+  const params = typeof search === "string" || search == null ? new URLSearchParams(search ?? "") : search;
+  return parseSearchParam(params.get("q") ?? undefined) ?? "";
+}
+
 /** Where the header search goes: /coffees?q=… (just /coffees for a blank search). */
 export function searchHref(q: string | undefined): string {
   const s = parseSearchParam(q);

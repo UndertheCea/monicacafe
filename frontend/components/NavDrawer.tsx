@@ -51,7 +51,14 @@ function NavMenuListWithSearch({
  * drawer (#175), at every width (#185). Without JavaScript the button is a
  * link to the plain /menu page with the same links.
  */
-export function NavDrawer({ locale }: { locale: Locale }) {
+export function NavDrawer({
+  locale,
+  requestSearch,
+}: {
+  locale: Locale;
+  /** The request's query string, for the server-rendered fallback (#719). */
+  requestSearch: string;
+}) {
   const hydrated = useSyncExternalStore(
     noSubscribe,
     () => true,
@@ -68,10 +75,11 @@ export function NavDrawer({ locale }: { locale: Locale }) {
   }
 
   if (!hydrated) {
-    // useSearchParams sits under Suspense so static pages stay static; their
-    // fallback link carries the path alone.
+    // useSearchParams sits under Suspense. When that boundary streams, the HTML
+    // shows the fallback until JavaScript swaps it in, so without JavaScript the
+    // fallback is the link: it takes the query from the request (#719).
     return (
-      <Suspense fallback={<MenuLink locale={locale} href={menuHref(pathname)} />}>
+      <Suspense fallback={<MenuLink locale={locale} href={menuHref(pathname, requestSearch)} />}>
         <MenuLinkWithSearch locale={locale} pathname={pathname} />
       </Suspense>
     );

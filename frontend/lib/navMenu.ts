@@ -119,6 +119,13 @@ export function pageWithQuery(pathname: string, search: string | null | undefine
 }
 
 /**
+ * Request header the proxy sets to the page's query string (#719), so the header's
+ * server-rendered (no-JavaScript) links carry it even when the useSearchParams
+ * boundary streams in a hidden chunk that only JavaScript reveals.
+ */
+export const REQUEST_SEARCH_HEADER = "x-mc-search";
+
+/**
  * The header's no-JavaScript menu link (#416): `/menu?from=<path + query>`, so
  * /menu can send the language switch and sign-in back to the page the visitor
  * was on. Plain `/menu` from the home page, from /menu itself, or for anything

@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { REPORTING_ENDPOINTS, buildCsp, buildPermissionsPolicy } from "@/lib/csp";
 import { DEV_GRAPHQL_URL } from "@/lib/endpoint";
+import { REQUEST_SEARCH_HEADER } from "@/lib/navMenu";
 
 // Next 16 "proxy" (formerly middleware). Sets a per-request nonce'd Content-Security-Policy. Next reads the policy
 // from the *request* headers and puts the nonce on its own <script> tags, so
@@ -26,6 +27,8 @@ export function proxy(request: NextRequest) {
   const headers = new Headers(request.headers);
   headers.set("x-nonce", nonce);
   headers.set("Content-Security-Policy", csp);
+  // Always overwritten, never taken from the browser (#719).
+  headers.set(REQUEST_SEARCH_HEADER, request.nextUrl.search);
   const response = NextResponse.next({ request: { headers } });
   response.headers.set("Content-Security-Policy", csp);
   response.headers.set("Reporting-Endpoints", REPORTING_ENDPOINTS);

@@ -13,17 +13,17 @@ import { Page } from "@/components/Page";
  * middle of the page. Signed-in visitors also get a cart link beside the
  * search icon (#311).
  */
-export function SiteHeader({ locale }: { locale: Locale }) {
+export function SiteHeader({ locale, search }: { locale: Locale; /** The request's query string (#719). */ search: string }) {
   return (
     <header className="sticky top-0 z-20 border-b border-line bg-white">
       <Page className="relative grid grid-cols-[1fr_auto_1fr] items-center gap-3 py-3">
         <div className="justify-self-start">
-          <NavDrawer locale={locale} />
+          <NavDrawer locale={locale} requestSearch={search} />
         </div>
         <Wordmark />
         <div className="flex items-center gap-2 justify-self-end">
           <CartLink locale={locale} />
-          <SearchToggle locale={locale} />
+          <SearchToggle locale={locale} requestSearch={search} />
         </div>
       </Page>
     </header>

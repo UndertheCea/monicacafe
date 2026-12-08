@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 108 — 2026-12-08 — Next 16.5.1, reduced motion, heading outline + error titles (five slices)
-PR: #TBD
+PR: #718
 
 No session PR was open (only dependabot's #252, TypeScript 7), no question has a new owner answer, and every open slice (#219, #223,
 #226) is still blocked. `npm outdated` showed Next / eslint-config-next 16.5.1 (no dependabot PR yet); Go direct deps current. Two

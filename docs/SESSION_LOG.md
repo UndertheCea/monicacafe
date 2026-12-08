@@ -15,6 +15,36 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 109 — 2026-12-08 — audit: seller-form autofill, grind select on phones (two slices)
+PR: #PRNUM
+
+No session PR was open (only dependabot's #252, TypeScript 7), no question has a new owner answer, and every open slice (#219, #223,
+#226) is still blocked. Go and npm direct dependencies are current. Angles not yet taken:
+- Sonnet audit, form-field semantics (`autoComplete`, `inputMode`, search types, labels): one gap → #720. Nits not filed: sign-in
+  uses `email` rather than `username` (either works); the delete-account password has no hidden username field; no `enterKeyHint`.
+- Sonnet audit, server / client component boundary (non-public env in client bundles, `dict` vs `core`, props crossing the
+  boundary, hydration-unsafe render): clean.
+- Playwright reflow at 320 px (WCAG 1.4.10), zh-TW + en: 15 public / signed-out routes plus /account, /dashboard (before and after
+  opening a shop), /dashboard/coffees/new, /dashboard/shop and /cart signed in: no page scrolls sideways. Screenshots showed the
+  grind select cut off at 320 / 360 px → #721.
+
+### Shipped (one line per slice: area — what — key files)
+- #720 frontend — every `<Input>` in `components/dashboard/` sets `autoComplete` (`off` for catalogue data), so Chrome stops
+  offering the seller's own name for Coffee / Shop name, their city for City, their county for Region; `tests/autofill.test.mjs`.
+- #721 frontend — the grind field is `col-span-2 sm:col-span-1` in Add a coffee and the dashboard's Add option form, so phones
+  read "Whole bean" instead of "Whole be…"; `tests/grindRow.test.mjs`.
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, go vet, **`go test ./...` incl. the integration tests** against a fresh local PostgreSQL 16 (`scripts/test_db.sh`;
+  prod is 17; a `-race` run here was stopped at the 30-minute limit, CI runs `-race`); no Go changed; tsc, lint, `npm test` (564), `npm run build`; compose config; check_brief.
+- Local PostgreSQL 16 + API binary + `next start`, with Playwright standing in for nginx's `/graphql` route: reflow pass above;
+  #721 screenshots at 320 / 390 / 1440 px, both locales (1440 px layout unchanged).
+- Not run here: `smoke.sh` and e2e (no compose stack); CI `stack` runs them. Real browser autofill can't be driven from Playwright;
+  #720 is the attribute plus its test.
+
+### Decisions / deferred
+- No new questions.
+
 ## Session 108 — 2026-12-08 — Next 16.5.1, reduced motion, heading outline + error titles, no-JS header query (six slices)
 PR: #718
 

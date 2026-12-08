@@ -160,6 +160,7 @@ export const zhTW = {
   "coffees.count.other": "共 {n} 款咖啡",
   "coffees.empty": "沒有符合條件的咖啡，試試調整篩選條件",
   "coffees.results": "「{q}」的搜尋結果",
+  "coffees.resultsAll": "咖啡豆列表",
   "coffees.emptySearch": "找不到符合「{q}」的咖啡，試試其他關鍵字",
   "coffees.clearSearch": "清除搜尋",
   "coffees.clearFilters": "清除篩選",

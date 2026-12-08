@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { type FormEvent } from "react";
-import { parseSearchParam, searchHref } from "@/lib/coffeeQuery";
+import { headerSearchValue, searchHref } from "@/lib/coffeeQuery";
 import { t, type Locale } from "@/lib/i18n/core";
 import { Input } from "@/components/ui";
 
@@ -23,7 +23,7 @@ export function HeaderSearch({
   const pathname = usePathname();
   const params = useSearchParams();
   const router = useRouter();
-  const current = pathname === "/coffees" ? (parseSearchParam(params.get("q") ?? undefined) ?? "") : "";
+  const current = headerSearchValue(pathname, params);
 
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();

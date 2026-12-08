@@ -32,7 +32,7 @@ export function MoreDetails({
     >
       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-box px-4 py-4 font-bold text-ink sm:px-6 [&::-webkit-details-marker]:hidden">
         <span>{filled > 0 ? t(locale, "cf.moreDetailsFilled", { n: filled }) : t(locale, "cf.moreDetails")}</span>
-        <span aria-hidden="true" className="text-muted transition-transform group-open:rotate-180">
+        <span aria-hidden="true" className="text-muted motion-safe:transition-transform group-open:rotate-180">
           ▾
         </span>
       </summary>

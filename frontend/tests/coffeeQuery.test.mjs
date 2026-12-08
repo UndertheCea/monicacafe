@@ -6,6 +6,7 @@ import {
   SEARCH_MAX_CHARS,
   SORT_PARAMS,
   hasFiltersBesidesSearch,
+  headerSearchValue,
   clearFiltersHref,
   filterFormKey,
   flavorNoteHref,
@@ -190,4 +191,20 @@ test("filterFormKey changes with the filters and sort, not with their order (#49
   assert.notEqual(filterFormKey({ originCountryId: "a", search: "kenya", inStock: true }, "price_asc"), base);
   assert.notEqual(filterFormKey({ minPriceTwd: 300 }, ""), filterFormKey({ maxPriceTwd: 300 }, ""));
   assert.equal(filterFormKey({}, ""), filterFormKey({ search: undefined }, ""));
+});
+
+test("headerSearchValue: the current search on /coffees only, from a string or URLSearchParams (#719)", () => {
+  assert.equal(headerSearchValue("/coffees", "?q=e2e-menu"), "e2e-menu");
+  assert.equal(headerSearchValue("/coffees", "q=%20geisha%20%20washed&page=2"), "geisha washed");
+  assert.equal(headerSearchValue("/coffees", new URLSearchParams("q=ｅｔｈｉｏｐｉａ")), "ethiopia");
+  assert.equal(headerSearchValue("/coffees", ""), "");
+  assert.equal(headerSearchValue("/coffees", null), "");
+  assert.equal(headerSearchValue("/shops", "?q=x"), "");
+});
+
+test("proxy hands the query string to the header's no-JS links, overwriting any sent by the browser (#719)", async () => {
+  const proxy = readFileSync(new URL("../proxy.ts", import.meta.url), "utf8");
+  assert.match(proxy, /headers\.set\(REQUEST_SEARCH_HEADER, request\.nextUrl\.search\)/);
+  const layout = readFileSync(new URL("../app/layout.tsx", import.meta.url), "utf8");
+  assert.match(layout, /get\(REQUEST_SEARCH_HEADER\)/);
 });

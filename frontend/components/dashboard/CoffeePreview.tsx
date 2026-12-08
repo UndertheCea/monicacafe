@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { CoffeeDetailView } from "@/components/coffees/CoffeeDetailView";
 import { COFFEE, isUUID, type CoffeeDetail } from "@/lib/api";
 import { canManageCoffee, previewBannerKey } from "@/lib/dashboard/preview";
 import { t, type Locale } from "@/lib/i18n/core";
 import { nextLoadKey } from "@/lib/retry";
+import { PageTitle } from "@/components/ui";
 import { LoginNeeded, LoadFailed, Notice } from "./ui";
 
 type Load = { state: "loading" } | { state: "missing" } | { state: "error" } | { state: "ready"; coffee: CoffeeDetail };
@@ -34,19 +35,26 @@ export function CoffeePreview({ coffeeId, locale }: { coffeeId: string; locale: 
   }, [status, coffeeId, request, attempt]);
 
   const next = `/dashboard/coffees/${coffeeId}/preview`;
-  if (status === "loading") return <Notice>{t(locale, "dash.loading")}</Notice>;
-  if (status === "anonymous") return <LoginNeeded locale={locale} next={next} />;
-  if (!isUUID(coffeeId)) return <Notice>{t(locale, "cf.notYours")}</Notice>;
-  if (load.state === "loading") return <Notice>{t(locale, "dash.loading")}</Notice>;
+  // Until the coffee's own page (with its h1) shows, the page keeps a title of its own (#716).
+  const titled = (body: ReactNode) => (
+    <>
+      <PageTitle className="mt-6 mb-4">{t(locale, "preview.title")}</PageTitle>
+      {body}
+    </>
+  );
+  if (status === "loading") return titled(<Notice>{t(locale, "dash.loading")}</Notice>);
+  if (status === "anonymous") return titled(<LoginNeeded locale={locale} next={next} />);
+  if (!isUUID(coffeeId)) return titled(<Notice>{t(locale, "cf.notYours")}</Notice>);
+  if (load.state === "loading") return titled(<Notice>{t(locale, "dash.loading")}</Notice>);
   if (load.state === "error") {
     const retry = () => {
       setLoad({ state: "loading" });
       setAttempt(nextLoadKey);
     };
-    return <LoadFailed locale={locale} onRetry={retry} />;
+    return titled(<LoadFailed locale={locale} onRetry={retry} />);
   }
   if (load.state === "missing" || !canManageCoffee(load.coffee.shop.id, user)) {
-    return <Notice>{t(locale, "cf.notYours")}</Notice>;
+    return titled(<Notice>{t(locale, "cf.notYours")}</Notice>);
   }
 
   const coffee = load.coffee;

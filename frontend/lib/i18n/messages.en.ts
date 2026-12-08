@@ -162,6 +162,7 @@ export const en: Messages = {
   "coffees.count.other": "{n} coffees",
   "coffees.empty": "No coffees match these filters. Try widening your search.",
   "coffees.results": "Results for “{q}”",
+  "coffees.resultsAll": "Coffee list",
   "coffees.emptySearch": "No coffees match “{q}”. Try other words.",
   "coffees.clearSearch": "Clear search",
   "coffees.clearFilters": "Clear filters",

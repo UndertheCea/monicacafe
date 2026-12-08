@@ -5,6 +5,7 @@ import { Suspense, useRef, useState } from "react";
 import { t, type Locale } from "@/lib/i18n/core";
 import { HeaderSearch, HeaderSearchForm } from "./HeaderSearch";
 import { ICON_BUTTON } from "@/lib/ui";
+import { headerSearchValue } from "@/lib/coffeeQuery";
 
 /**
  * The header's search icon (#175; every width since #185): it unfolds the
@@ -12,7 +13,7 @@ import { ICON_BUTTON } from "@/lib/ui";
  * JavaScript too; with it, the field is focused on open and the panel closes
  * after a search or a navigation.
  */
-export function SearchToggle({ locale }: { locale: Locale }) {
+export function SearchToggle({ locale, requestSearch }: { locale: Locale; /** The request's query string (#719). */ requestSearch: string }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDetailsElement>(null);
   const pathname = usePathname();
@@ -43,7 +44,8 @@ export function SearchToggle({ locale }: { locale: Locale }) {
       </summary>
       <div className="absolute inset-x-0 top-full border-b border-line bg-white px-4 py-3">
         <div className="mx-auto max-w-xl">
-        <Suspense fallback={<HeaderSearchForm locale={locale} />}>
+        {/* Without JavaScript a streamed boundary stays on its fallback, so it is prefilled from the request (#719). */}
+        <Suspense fallback={<HeaderSearchForm locale={locale} defaultValue={headerSearchValue(pathname, requestSearch)} />}>
           <HeaderSearch locale={locale} onDone={() => setOpen(false)} />
         </Suspense>
         </div>

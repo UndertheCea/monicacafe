@@ -9,6 +9,8 @@ import { LocaleMessages } from "@/components/i18n/LocaleMessages";
 import { pageTitle } from "@/lib/brand";
 import { t } from "@/lib/i18n/dict";
 import { getLocale } from "@/lib/i18n/server";
+import { REQUEST_SEARCH_HEADER } from "@/lib/navMenu";
+import { headers } from "next/headers";
 import { buttonClass } from "@/lib/ui";
 
 // Body text uses the system stack (Tailwind's font-sans); Geist / Geist Mono were loaded but never mapped, so
@@ -40,6 +42,8 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const locale = await getLocale();
+  // The query string for the header's no-JavaScript links (#719); set by proxy.ts.
+  const search = (await headers()).get(REQUEST_SEARCH_HEADER) ?? "";
   return (
     <html lang={locale} data-scroll-behavior="smooth">
       <body className={`${wordmarkFont.variable} flex min-h-screen flex-col font-sans`}>
@@ -53,7 +57,7 @@ export default async function RootLayout({
         {/* Client components read the active locale's messages from here, one language per visitor (#697). */}
         <LocaleMessages locale={locale}>
         <AuthProvider>
-          <SiteHeader locale={locale} />
+          <SiteHeader locale={locale} search={search} />
           {/* The page's only main landmark (pages render a div); tabIndex lets the skip link move focus here. */}
           <WelcomeNotice locale={locale} />
           <main id="main" tabIndex={-1} className="flex-1">

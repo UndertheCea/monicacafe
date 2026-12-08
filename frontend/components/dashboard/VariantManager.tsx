@@ -462,7 +462,7 @@ function AddVariantForm({
         <FormSummary formId="variant-add" locale={locale} errors={fe.errors} order={ADD_ORDER} />
       </div>
       <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-[1.4fr_1fr_1fr_1fr_auto] sm:items-end">
-        <label className="block text-xs font-medium text-muted">
+        <label className="col-span-2 block text-xs font-medium text-muted sm:col-span-1">
           {t(locale, "cf.grind")}
           <Select value={row.grind} onChange={(e) => setRow({ ...row, grind: e.target.value })} className="mt-1">
             {GRINDS.map((g) => (

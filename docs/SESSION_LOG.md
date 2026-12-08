@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 109 — 2026-12-08 — audit: seller-form autofill, grind select on phones (two slices)
-PR: #PRNUM
+PR: #722
 
 No session PR was open (only dependabot's #252, TypeScript 7), no question has a new owner answer, and every open slice (#219, #223,
 #226) is still blocked. Go and npm direct dependencies are current. Angles not yet taken:

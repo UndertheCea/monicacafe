@@ -13,7 +13,7 @@ export function LinkPending() {
   return (
     <span
       aria-hidden="true"
-      className={`ml-1 inline-block h-1.5 w-1.5 rounded-full bg-ink align-middle transition-opacity ${pending ? "opacity-100 motion-safe:animate-pulse" : "opacity-0"}`}
+      className={`ml-1 inline-block h-1.5 w-1.5 rounded-full bg-ink align-middle motion-safe:transition-opacity ${pending ? "opacity-100 motion-safe:animate-pulse" : "opacity-0"}`}
     />
   );
 }

@@ -79,7 +79,7 @@ in the seller's case (#111, #294); on the coffee page it is plain. Rules for any
 ## Last session
 
 **Session 108**: no pickable slice and no owner answers. Next 16.5.1 (#713); every transition under `motion-safe:` (#714); a document-structure
-audit found three gaps, all fixed: /coffees h2 on phones (#715), preview h1 in every state (#716), error tab titles (#717). Go I/O audit clean.
+audit found three gaps, all fixed: /coffees h2 on phones (#715), preview h1 in every state (#716), error tab titles (#717); no-JS header links keep the query when streamed (#719). Go I/O audit clean.
 
 ## Current focus
 

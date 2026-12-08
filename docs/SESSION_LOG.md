@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 110 — 2026-12-08 — audit: forced colours, Safari image encoding (four slices)
-PR: #PRNUM
+PR: #727
 
 No session PR was open (only dependabot's #252, TypeScript 7), no question has a new owner answer, and every open slice (#219, #223,
 #226) is still blocked. Go, npm and e2e direct dependencies are current. Angles not yet taken:

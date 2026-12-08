@@ -8,7 +8,7 @@ The order of the work ahead, and why, is in [`docs/ROADMAP.md`](docs/ROADMAP.md)
 Rewrite "Status", "Last session" and "Current focus" every session; keep this file under 250 lines
 (`scripts/check_brief.sh` enforces it in CI).
 
-Last updated: 2026-12-08 (after Session 109)
+Last updated: 2026-12-08 (after Session 110)
 
 ---
 
@@ -78,8 +78,8 @@ in the seller's case (#111, #294); on the coffee page it is plain. Rules for any
 
 ## Last session
 
-**Session 109**: nothing pickable, no owner answers. Audits: form fields, server / client boundary (clean), 320 px reflow (clean).
-Shipped: no browser autofill of the seller's own name / city into dashboard fields (#720); grind select full-width on phones (#721).
+**Session 110**: no owner answers; audits of forced colours + Safari. Shipped: forced-colour outlines (#723) and ink marks (#724);
+Safari uploads get JPEG thumbnails / mid-sizes (#725) and oversized PNGs fall back to JPEG (#726).
 
 ## Current focus
 
@@ -90,7 +90,7 @@ Shipped: no browser autofill of the seller's own name / city into dashboard fiel
    `ParsePaymentInfo`, reconcile with `QueryTrade`. **#12** (commission) and **#201** (legal) gate
    payouts and launch.
 2. **Hosting waits on #199** (HTTPS compose #219, blocked; checklist in `docs/DEPLOY.md`). Then a `worker` service.
-3. No pickable slice left. Sessions 43, 45–109 audited / fixed the code; stage 1 waits on
+3. No pickable slice left. Sessions 43, 45–110 audited / fixed the code; stage 1 waits on
    #219, #223, #226. Orders wait on #205; they take stock with `ReserveLines` (refuses non-public coffees, #326) and give it back with `ReleaseHold` (River job).
 4. Production: `TRUSTED_PROXIES` to the real proxies only; never publish :3000 / :4000 / :9100 (the BFF trusts X-Real-IP);
    `DB_MAX_CONNS` × API instances below `max_connections`; map tile provider (#10); owner: secret scanning + a branch
@@ -245,6 +245,6 @@ Open questions for the owner (answer by commenting on the issue):
   (`scripts/test_db.sh`). **Containers (#309)**: postgres, nginx, seaweedfs, redis, meilisearch and backup keep root and their
   capabilities (their entrypoints chown / drop privileges; untested without Docker); images pinned by tag; no CodeQL / SBOM yet.
 - **Exact pins + Google Maps directions (owner, #293)**: a link built from the stored point, never a seller URL; pasted links give only the point (#564–#567).
-- **Thumbnails are derived, never stored (#235)**: `<key>.thumb.webp` sits next to its original, is kept exactly while the
+- **Thumbnails are derived, never stored (#235)**; Safari's are JPEG under the same keys (#725): `<key>.thumb.webp` sits next to its original, is kept exactly while the
   original is referenced and can't be saved as a URL; cards fall back to the original. Only anonymous catalogue data (filter
   options, home, sitemap) is cached for 60 s; anything carrying a viewer's cookie or IP is not.

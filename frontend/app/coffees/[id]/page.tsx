@@ -48,7 +48,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
       }),
     };
   } catch {
-    return errorPageMetadata(t(locale, "coffees.title"));
+    return errorPageMetadata(t(locale, "error.title"));
   }
 }
 

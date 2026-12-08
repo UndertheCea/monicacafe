@@ -75,7 +75,7 @@ export async function generateMetadata({
       ),
     };
   } catch {
-    return errorPageMetadata(t(locale, "shops.title"));
+    return errorPageMetadata(t(locale, "error.title"));
   }
 }
 

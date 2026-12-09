@@ -68,8 +68,8 @@ test("coffeeAvailability and JSON-LD skip NT$0 options (#358)", () => {
     { id: "c1", name: "Free", description: "", flavorNotes: [], imageUrls: [], variants: [v(0, 200, 3)], shop: { name: "S", slug: "s" } },
     "https://example.com",
   );
-  // No buyable option and no price above NT$0: no InStock offer.
-  assert.doesNotMatch(JSON.stringify(ld), /\/InStock/);
+  // No buyable option and no price above NT$0: no Product at all (#740).
+  assert.equal(ld, null);
 });
 
 test("coffeeAvailability: in stock, mixed, sold out, none", () => {

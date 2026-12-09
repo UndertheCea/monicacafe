@@ -16,7 +16,7 @@ test("harvest value reads like the bag label", () => {
 });
 
 test("coffeeJsonLd adds the harvest year as a property", () => {
-  const coffee = { id: "c1", name: "Guji", description: "", imageUrls: [], shop: { name: "Dawn" }, variants: [] };
+  const coffee = { id: "c1", name: "Guji", description: "", imageUrls: [], shop: { name: "Dawn" }, variants: [{ priceTwd: 500, weightG: 200, stock: 3, isAvailable: true }] };
   assert.equal(coffeeJsonLd({ ...coffee, harvestYear: null }, "https://moni.cafe").additionalProperty, undefined);
   assert.equal(coffeeJsonLd({ ...coffee, harvestYear: 1999 }, "https://moni.cafe").additionalProperty, undefined);
   const ld = coffeeJsonLd({ ...coffee, brewMethod: "FILTER", harvestYear: 2025 }, "https://moni.cafe");

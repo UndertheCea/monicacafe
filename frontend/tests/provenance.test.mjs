@@ -41,7 +41,7 @@ test("coffeeJsonLd adds provenance as additionalProperty only when given", () =>
     description: "",
     imageUrls: [],
     shop: { name: "Dawn" },
-    variants: [],
+    variants: [{ priceTwd: 500, weightG: 200, stock: 3, isAvailable: true }],
   };
   assert.equal(coffeeJsonLd(coffee, "https://moni.cafe").additionalProperty, undefined);
   assert.equal(coffeeJsonLd({ ...coffee, provenance: [] }, "https://moni.cafe").additionalProperty, undefined);

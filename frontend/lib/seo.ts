@@ -141,10 +141,13 @@ const PROVENANCE_NAMES: Record<ProvenanceKey, string> = {
  * A schema.org Product for a published coffee. The offer covers the options a
  * buyer can pick now (available and in stock), InStock. With none in stock it
  * prices the available options (else all) and is OutOfStock.
- * No variants → no offer. Producer / region / altitude, the brew method and the
+ * Producer / region / altitude, the brew method and the
  * harvest year, when set, become additionalProperty PropertyValues.
+ * One distinct price → an Offer; several → an AggregateOffer; both carry the
+ * seller and itemCondition. No usable price → null: a Product without offers
+ * is a Rich Results error, so the page emits no JSON-LD (#355, #740).
  */
-export function coffeeJsonLd(c: JsonLdCoffee, base: string): Record<string, unknown> {
+export function coffeeJsonLd(c: JsonLdCoffee, base: string): Record<string, unknown> | null {
   const url = absoluteUrl(`/coffees/${c.id}`, base) ?? base;
   const images = c.imageUrls.map((s) => absoluteUrl(s, base)).filter((s): s is string => s !== null);
   // Same rule as the page's "from NT$X" (coffeeAvailability / isBuyable): available, in stock, ≥ NT$1 (#349, #358).
@@ -154,10 +157,12 @@ export function coffeeJsonLd(c: JsonLdCoffee, base: string): Record<string, unkn
   const priced = inStock ? buyable : available.length > 0 ? available : c.variants;
   const prices = priced.map((v) => v.priceTwd).filter((p) => Number.isInteger(p) && p > 0);
 
+  if (prices.length === 0) return null;
+
   const ld: Record<string, unknown> = {
     "@context": "https://schema.org",
     "@type": "Product",
-    "@id": url,
+    "@id": `${url}#product`,
     url,
     sku: c.id,
     name: c.name,
@@ -176,17 +181,19 @@ export function coffeeJsonLd(c: JsonLdCoffee, base: string): Record<string, unkn
     props.push({ "@type": "PropertyValue", name: "Harvest year", value: String(harvest) });
   }
   if (props.length > 0) ld.additionalProperty = props;
-  if (prices.length > 0) {
-    ld.offers = {
-      "@type": "AggregateOffer",
-      priceCurrency: "TWD",
-      lowPrice: Math.min(...prices),
-      highPrice: Math.max(...prices),
-      offerCount: prices.length,
-      availability: inStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
-      url,
-    };
-  }
+  const availability = inStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock";
+  const low = Math.min(...prices);
+  const high = Math.max(...prices);
+  const common = {
+    availability,
+    url,
+    itemCondition: "https://schema.org/NewCondition",
+    seller: { "@type": "Organization", name: c.shop.name },
+  };
+  ld.offers =
+    low === high
+      ? { "@type": "Offer", price: low, priceCurrency: "TWD", ...common }
+      : { "@type": "AggregateOffer", priceCurrency: "TWD", lowPrice: low, highPrice: high, offerCount: prices.length, ...common };
   return ld;
 }
 
@@ -212,7 +219,7 @@ export function shopJsonLd(s: JsonLdShop, base: string): Record<string, unknown>
   const ld: Record<string, unknown> = {
     "@context": "https://schema.org",
     "@type": "Store",
-    "@id": url,
+    "@id": `${url}#store`,
     url,
     name: s.name,
     address: {

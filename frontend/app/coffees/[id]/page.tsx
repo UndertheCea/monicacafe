@@ -76,20 +76,22 @@ export default async function CoffeeDetailPage({ params }: { params: Params }) {
   const nonce = (await headers()).get("x-nonce") ?? undefined;
   const extras = coffeeExtras(await extrasPromise, coffee.id);
 
+  const jsonLd = coffeeJsonLd(
+    { ...coffee, provenance: provenanceFacts(coffee) },
+    siteBase(process.env.SITE_URL),
+  );
+
   return (
     <Page className="py-10">
       {/* Structured data for search engines. Public, published pages only (the
           draft preview never renders this page); serializeJsonLd escapes seller text. */}
-      <script
-        type="application/ld+json"
-        nonce={nonce}
-        dangerouslySetInnerHTML={{ __html: serializeJsonLd(
-            coffeeJsonLd(
-              { ...coffee, provenance: provenanceFacts(coffee) },
-              siteBase(process.env.SITE_URL),
-            ),
-          ) }}
-      />
+      {jsonLd && (
+        <script
+          type="application/ld+json"
+          nonce={nonce}
+          dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
+        />
+      )}
       <Link href="/coffees" className="text-sm font-medium text-ink underline-offset-4 hover:underline">
         {t(locale, "coffee.back")}
       </Link>

@@ -97,13 +97,13 @@ test("coffeeJsonLd describes the product and an aggregate TWD offer over the in-
   assert.deepEqual(ld.image, [`${base}/media/coffees/a.jpg`]);
   assert.deepEqual(ld.brand, { "@type": "Brand", name: "山小烘焙" });
   assert.deepEqual(ld.offers, {
-    "@type": "AggregateOffer",
+    "@type": "Offer",
+    price: 800, // the NT$450 option has no stock and the NT$100 one is unavailable: neither is offered
     priceCurrency: "TWD",
-    lowPrice: 800, // the NT$450 option has no stock and the NT$100 one is unavailable: neither is offered
-    highPrice: 800,
-    offerCount: 1,
     availability: "https://schema.org/InStock",
     url: `${base}/coffees/${coffee.id}`,
+    itemCondition: "https://schema.org/NewCondition",
+    seller: { "@type": "Organization", name: "山小烘焙" },
   });
 });
 
@@ -113,9 +113,8 @@ test("coffeeJsonLd offers follow the page: in-stock options only, else the rest 
     { priceTwd: 300, weightG: 100, stock: 0, isAvailable: true },
     { priceTwd: 600, weightG: 200, stock: 5, isAvailable: true },
   ]);
-  assert.equal(mixed.lowPrice, 600);
-  assert.equal(mixed.highPrice, 600);
-  assert.equal(mixed.offerCount, 1);
+  assert.equal(mixed["@type"], "Offer");
+  assert.equal(mixed.price, 600);
   assert.equal(mixed.availability, "https://schema.org/InStock");
   const soldOut = o([
     { priceTwd: 300, weightG: 100, stock: 0, isAvailable: true },
@@ -128,16 +127,48 @@ test("coffeeJsonLd offers follow the page: in-stock options only, else the rest 
   assert.equal(soldOut.offerCount, 2);
 });
 
+test("coffeeJsonLd: no usable price → null; one price → Offer; several → AggregateOffer (#740)", () => {
+  const v = (priceTwd, stock = 5, isAvailable = true) => ({ priceTwd, weightG: 200, stock, isAvailable });
+  const ld = (variants) => coffeeJsonLd({ ...coffee, variants }, base);
+  assert.equal(ld([]), null);
+  assert.equal(ld([v(0)]), null);
+  const one = ld([v(500)]).offers;
+  assert.equal(one["@type"], "Offer");
+  assert.equal(one.price, 500);
+  assert.equal(one.priceCurrency, "TWD");
+  const same = ld([v(500), v(500)]).offers;
+  assert.equal(same["@type"], "Offer");
+  assert.equal(same.price, 500);
+  const two = ld([v(500), v(900)]).offers;
+  assert.equal(two["@type"], "AggregateOffer");
+  assert.equal(two.lowPrice, 500);
+  assert.equal(two.highPrice, 900);
+  assert.equal(two.offerCount, 2);
+  for (const o of [one, same, two]) {
+    assert.equal(o.itemCondition, "https://schema.org/NewCondition");
+    assert.deepEqual(o.seller, { "@type": "Organization", name: "山小烘焙" });
+  }
+});
+
+test("JSON-LD @id values carry fragments so Product and Store don't collide with the page URL (#740)", () => {
+  const p = coffeeJsonLd(coffee, base);
+  assert.equal(p["@id"], `${base}/coffees/${coffee.id}#product`);
+  assert.equal(p.url, `${base}/coffees/${coffee.id}`);
+  const s = shopJsonLd(shop, base);
+  assert.equal(s["@id"], "https://moni.cafe/shops/moon-roast#store");
+  assert.equal(s.url, "https://moni.cafe/shops/moon-roast");
+});
+
 test("coffeeJsonLd: sold out, no options, no photos", () => {
   const soldOut = coffeeJsonLd({ ...coffee, variants: [{ priceTwd: 500, weightG: 200, stock: 0, isAvailable: true }] }, base);
   assert.equal(soldOut.offers.availability, "https://schema.org/OutOfStock");
   const allOff = coffeeJsonLd({ ...coffee, variants: [{ priceTwd: 500, weightG: 200, stock: 4, isAvailable: false }] }, base);
   assert.equal(allOff.offers.availability, "https://schema.org/OutOfStock");
-  assert.equal(allOff.offers.lowPrice, 500);
-  const bare = coffeeJsonLd({ ...coffee, description: " ", imageUrls: [], variants: [] }, base);
-  assert.equal(bare.offers, undefined);
+  assert.equal(allOff.offers.price, 500);
+  const bare = coffeeJsonLd({ ...coffee, description: " ", imageUrls: [] }, base);
   assert.equal(bare.image, undefined);
   assert.equal(bare.description, undefined);
+  assert.equal(coffeeJsonLd({ ...coffee, variants: [] }, base), null);
 });
 
 test("serializeJsonLd can't be broken out of by seller text", () => {

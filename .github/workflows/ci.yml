@@ -152,6 +152,11 @@ jobs:
       - run: cp .env.example .env && docker compose config --quiet && docker compose --profile prod --profile cache --profile search --profile worker config --quiet
       - name: Project brief stays short and structured
         run: ./scripts/check_brief.sh
+      # The scripts run under sh in several images (busybox ash in the postgres
+      # and alpine ones, dash, bash for smoke): shellcheck (preinstalled on the
+      # runner) at warning level catches bash-isms and quoting bugs (#748).
+      - name: shellcheck
+        run: git ls-files -z '*.sh' | xargs -0 shellcheck --severity=warning
 
   stack:
     name: Full stack (docker compose up + smoke.sh through nginx)

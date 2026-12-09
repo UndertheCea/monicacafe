@@ -8,7 +8,7 @@ RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /server ./cm
  && CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /admin ./cmd/admin \
  && CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /worker ./cmd/worker
 
-FROM alpine:3.24.4
+FROM alpine:3.25.0
 # CA roots come from the builder image (golang:alpine ships them), so the
 # runtime stage needs no package downloads. Timezone data is not needed:
 # tz.Taipei is a fixed UTC+8 zone. busybox wget serves the healthcheck:

@@ -8,16 +8,20 @@ import { formatTWD } from "@/lib/utils";
 import { CoffeeTile } from "./CoffeeTile";
 import { Badge, Card, Picture } from "@/components/ui";
 import { cardCount } from "@/lib/plural";
+import type { CardImageLoading } from "@/lib/cardImage";
 
 export function CoffeeCard({
   coffee,
   locale,
   match,
+  imageLoading = "lazy",
 }: {
   coffee: CoffeeCardData;
   locale: Locale;
   /** Why a keyword-search result matched, when the card doesn't show it (#274). */
   match?: SearchMatch | null;
+  /** The photo's loading, from cardImageLoading(index) on listing pages (#742). */
+  imageLoading?: CardImageLoading;
 }) {
   const price = fromPrice(coffee);
   const comments = cardCount(locale, "coffees.comments", coffee.commentCount);
@@ -38,7 +42,14 @@ export function CoffeeCard({
     <Card as="article" className="relative flex flex-col overflow-hidden focus-within:ring-2 focus-within:ring-ink">
       <div className="relative aspect-[4/3] bg-paper">
         {img ? (
-          <Picture src={img} thumb width={640} height={480} alt={`${coffee.name} · ${coffee.shop.name}`} />
+          <Picture
+            src={img}
+            thumb
+            width={640}
+            height={480}
+            priority={imageLoading === "high"}
+            eager={imageLoading === "eager"}
+            alt={`${coffee.name} · ${coffee.shop.name}`} />
         ) : (
           <CoffeeTile
             id={coffee.id}

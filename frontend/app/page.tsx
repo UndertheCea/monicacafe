@@ -1,3 +1,4 @@
+import { cardImageLoading } from "@/lib/cardImage";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { HOME } from "@/lib/api";
@@ -74,8 +75,8 @@ export default async function HomePage() {
           <Unavailable locale={locale} />
         ) : home.popularCoffees.length > 0 ? (
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {home.popularCoffees.map((c) => (
-              <CoffeeCard key={c.id} coffee={c} locale={locale} />
+            {home.popularCoffees.map((c, i) => (
+              <CoffeeCard key={c.id} coffee={c} locale={locale} imageLoading={cardImageLoading(i)} />
             ))}
           </div>
         ) : (

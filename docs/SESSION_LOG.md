@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 111 — 2026-12-09 — audit: Taiwan input / ordering, partial failures, bfcache (six slices)
-PR: #TBD
+PR: #734
 
 Session 110's PR #727 was still open, green and clean: merged it first. No question has a new owner answer (the only new-looking
 comment on #552 is agent-written), and every open slice (#219, #223, #226) is still blocked. Go / npm direct dependencies are current

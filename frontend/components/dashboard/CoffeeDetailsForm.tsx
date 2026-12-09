@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { byLabel } from "@/lib/filterOptions";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { useUnsavedChanges } from "./useSellerSession";
 import { BREW_METHODS, FILTER_OPTIONS, ROAST_LEVELS } from "@/lib/api";
@@ -258,14 +259,14 @@ export function CoffeeDetailsForm({
           "cf.origin",
           draft.originCountryId,
           (v) => set({ originCountryId: v }),
-          opts.originCountries.map((o) => ({ id: o.id, label: pick(locale, o.nameZh, o.nameEn) })),
+          byLabel(opts.originCountries.map((o) => ({ id: o.id, label: pick(locale, o.nameZh, o.nameEn) })), (o) => o.label, locale),
         )}
         {select(
           "process",
           "cf.process",
           draft.processingMethodId,
           (v) => set({ processingMethodId: v }),
-          opts.processingMethods.map((o) => ({ id: o.id, label: pick(locale, o.nameZh, o.nameEn) })),
+          byLabel(opts.processingMethods.map((o) => ({ id: o.id, label: pick(locale, o.nameZh, o.nameEn) })), (o) => o.label, locale),
         )}
         {select(
           "variety",

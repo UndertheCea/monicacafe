@@ -1,7 +1,7 @@
 // "More from this shop" helper (lib/moreFromShop.ts). Run with `npm test`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { MORE_FROM_SHOP, SIMILAR_COFFEES, alsoLike, moreFromShop } from "../lib/moreFromShop.ts";
+import { MORE_FROM_SHOP, SIMILAR_COFFEES, alsoLike, coffeeExtras, moreFromShop } from "../lib/moreFromShop.ts";
 
 test("moreFromShop drops the current coffee and caps the count", () => {
   const ids = (xs) => xs.map((id) => ({ id }));
@@ -31,4 +31,13 @@ test("alsoLike skips the current coffee and anything already shown, keeps API or
   for (const [name, similar, shown, want] of cases) {
     assert.deepEqual(alsoLike(ids(similar), ids(shown), "cur").map((c) => c.id), want, name);
   }
+});
+
+test("coffeeExtras: a failed extras query hides both sections, the rest dedupes (#728)", () => {
+  const ids = (xs) => xs.map((id) => ({ id }));
+  assert.deepEqual(coffeeExtras(null, "cur"), { fromShop: [], moreTotal: 0, alsoLike: [] });
+  const got = coffeeExtras({ more: { coffees: { total: 9, nodes: ids(["cur", "a", "b"]) } }, similar: ids(["b", "x", "cur", "y"]) }, "cur");
+  assert.deepEqual(got.fromShop.map((c) => c.id), ["a", "b"]);
+  assert.equal(got.moreTotal, 9);
+  assert.deepEqual(got.alsoLike.map((c) => c.id), ["x", "y"]);
 });

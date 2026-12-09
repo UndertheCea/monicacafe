@@ -3,14 +3,14 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import { SHOP } from "@/lib/api";
+import { SHOP, SHOP_ARCHIVE } from "@/lib/api";
 import { PAGE_SIZE, type SearchParams } from "@/lib/coffeeFilters";
 import { serverQuery } from "@/lib/serverQuery";
 import { t } from "@/lib/i18n/dict";
 import { getLocale } from "@/lib/i18n/server";
 import { errorPageMetadata, listingRobots, serializeJsonLd, shareMetadata, shopCoffeesJsonLd, shopJsonLd } from "@/lib/seo";
 import { siteBase } from "@/lib/sitemap";
-import { parseShopPagePages, shopPageHref } from "@/lib/shopQuery";
+import { emptyLineupKey, parseShopPagePages, shopPageHref } from "@/lib/shopQuery";
 import { CoffeeCard } from "@/components/coffees/CoffeeCard";
 import { FollowButton } from "@/components/shops/FollowButton";
 import { ReportButton } from "@/components/ReportButton";
@@ -32,18 +32,20 @@ const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 // in the seller's lineup order (#161). Coffees with nothing to buy move to a
 // sold-out archive below (#163). Old links with ?q / ?roast / ?sort … just
 // show the full page; only ?page (lineup) and ?archive are read.
-const loadShop = cache(async (slug: string, page: number, archive: number) =>
-  SLUG_RE.test(slug)
-    ? (
-        await serverQuery(SHOP, {
-          slug,
-          limit: PAGE_SIZE,
-          offset: (page - 1) * PAGE_SIZE,
-          archiveOffset: (archive - 1) * PAGE_SIZE,
-        })
-      ).shop
-    : null,
+const loadShop = cache(async (slug: string, page: number) =>
+  SLUG_RE.test(slug) ? (await serverQuery(SHOP, { slug, limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE })).shop : null,
 );
+
+// The archive is a query of its own: when it fails (null) the shop still
+// renders, without the archive (#729).
+const loadArchive = cache(async (slug: string, archive: number) => {
+  if (!SLUG_RE.test(slug)) return null;
+  try {
+    return (await serverQuery(SHOP_ARCHIVE, { slug, limit: PAGE_SIZE, offset: (archive - 1) * PAGE_SIZE })).shop?.archive ?? null;
+  } catch {
+    return null;
+  }
+});
 
 export async function generateMetadata({
   params,
@@ -55,7 +57,7 @@ export async function generateMetadata({
   const [{ slug }, sp, locale] = await Promise.all([params, searchParams, getLocale()]);
   try {
     const pages = parseShopPagePages(sp);
-    const shop = await loadShop(slug, pages.page, pages.archive);
+    const [shop, archive] = await Promise.all([loadShop(slug, pages.page), loadArchive(slug, pages.archive)]);
     if (!shop) return { title: t(locale, "shops.notFound") };
     return {
       title: shop.name,
@@ -71,7 +73,7 @@ export async function generateMetadata({
       // Either list past its last page shows only "back to page 1" (#402).
       robots: listingRobots(
         null,
-        beyondEnd(shop.coffees.total, pages.page, PAGE_SIZE) || beyondEnd(shop.archive.total, pages.archive, PAGE_SIZE),
+        beyondEnd(shop.coffees.total, pages.page, PAGE_SIZE) || (archive !== null && beyondEnd(archive.total, pages.archive, PAGE_SIZE)),
       ),
     };
   } catch {
@@ -89,16 +91,17 @@ export default async function ShopPage({
   const [{ slug }, sp, locale] = await Promise.all([params, searchParams, getLocale()]);
   const at = parseShopPagePages(sp);
 
+  const archivePromise = loadArchive(slug, at.archive);
   let shop;
   try {
-    shop = await loadShop(slug, at.page, at.archive);
+    shop = await loadShop(slug, at.page);
   } catch (err) {
     return <ErrorState locale={locale} error={err} />;
   }
   if (!shop) notFound();
 
   const pageCount = (total: number) => Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const archive = shop.archive;
+  const archive = await archivePromise;
   const nonce = (await headers()).get("x-nonce") ?? undefined;
   const base = siteBase(process.env.SITE_URL);
   const jsonLd = shopJsonLd(shop, base);
@@ -160,7 +163,7 @@ export default async function ShopPage({
             <PastLastPage locale={locale} href={shopPageHref(shop.slug, { ...at, page: 1 })} />
           ) : shop.coffees.nodes.length === 0 ? (
             <Card className="p-10 text-center text-muted">
-              <p>{t(locale, archive.total > 0 ? "shops.allSoldOut" : "shops.noCoffees")}</p>
+              <p>{t(locale, emptyLineupKey(archive?.total ?? null, shop.coffeeCount, shop.coffees.total))}</p>
             </Card>
           ) : (
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -179,7 +182,7 @@ export default async function ShopPage({
             hrefFor={(p) => shopPageHref(shop.slug, { ...at, page: p })}
           />
 
-          {archive.total > 0 && (
+          {archive && archive.total > 0 && (
             <section id="archive" className="mt-14 border-t border-line pt-8" aria-labelledby="shop-archive">
               <div className="mb-4 flex flex-wrap items-baseline gap-3">
                 <SectionTitle id="shop-archive">

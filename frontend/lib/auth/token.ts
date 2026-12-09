@@ -135,6 +135,11 @@ export function safeNext(
   return path + url.search + url.hash;
 }
 
+/** NFKC-fold and trim an email, like the backend's normaliseEmail (#731). */
+export function foldEmail(email: string): string {
+  return email.normalize("NFKC").trim();
+}
+
 /**
  * Light client-side checks; the backend re-validates everything. Pass
  * `password: null` to skip the length rule (login only needs it non-empty).
@@ -144,7 +149,7 @@ export function validateCredentials(
   password: string | null,
   displayName?: string,
 ): "email" | "password" | "displayName" | null {
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return "email";
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(foldEmail(email))) return "email";
   if (password !== null && !passwordLengthOk(password)) return "password";
   if (displayName !== undefined) {
     const n = [...displayName.trim()].length;
@@ -216,4 +221,21 @@ export function nextSessionKey(prev: SessionKey, nextUserId: string | null): Ses
   if (nextUserId === null || nextUserId === prev.userId) return prev;
   if (prev.userId === null) return { userId: nextUserId, key: prev.key };
   return { userId: nextUserId, key: prev.key + 1 };
+}
+
+/**
+ * A page the browser restored from its back/forward cache (#732) still holds
+ * the session (and the private data) it had when the visitor left; a sign-out
+ * or sign-in in the meantime, here or in another tab, never reached it. With
+ * no hint cookie the session is gone: drop it at once. Otherwise ask the
+ * server again (it may be another account now, or revoked).
+ */
+export function bfcacheRestoreAction(
+  persisted: boolean,
+  hasHint: boolean,
+  status: "loading" | "authenticated" | "anonymous",
+): "none" | "signOut" | "recheck" {
+  if (!persisted || status === "loading") return "none";
+  if (!hasHint) return status === "authenticated" ? "signOut" : "none";
+  return "recheck";
 }

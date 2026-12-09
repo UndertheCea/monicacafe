@@ -152,7 +152,8 @@ func (o ShopSort) orderBy() (join, order string) {
 	const tail = "s.created_at DESC, s.id"
 	switch o {
 	case ShopSortName:
-		return "", "s.name, " + tail
+		// Stroke order for Chinese, Latin case-insensitive (#733, migration 034).
+		return "", "s.name COLLATE zh_tw, " + tail
 	case ShopSortMostCoffees:
 		return shopCoffeeCountJoin, "cn.n DESC, " + tail
 	case ShopSortMostFollowed:
@@ -280,11 +281,11 @@ type ShopPin struct {
 const MaxShopPins = 2000
 
 // ShopPins returns the map pin of every shop with a published coffee (at most
-// MaxShopPins), grouped by city then name. Only the six columns the map needs
+// MaxShopPins), grouped by city then name, both in zh-TW order (#733). Only the six columns the map needs
 // are read (no descriptions / image URLs).
 func (s *Store) ShopPins(ctx context.Context) ([]*ShopPin, error) {
 	rows, err := s.db.Query(ctx, `SELECT id, slug, name, city, lat, lng FROM shops s
-		WHERE `+hasPublishedCoffee+` ORDER BY city, name, id LIMIT $1`, MaxShopPins)
+		WHERE `+hasPublishedCoffee+` ORDER BY city COLLATE zh_tw, name COLLATE zh_tw, id LIMIT $1`, MaxShopPins)
 	if err != nil {
 		return nil, mapErr(err)
 	}

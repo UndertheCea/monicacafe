@@ -7,7 +7,7 @@
 import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, authedClient, toApiError, unavailable, type TypedDocument } from "@/lib/graphql";
 import type { SessionErrorBody, SessionPayload, SessionUser } from "@/lib/auth/session";
-import { clearSessionHintCookie, createAuthEpoch, hasSessionHint, nextSessionKey, type SessionKey, localExpiry, refreshDelayMs, refreshOutcome, refreshRetryDelayMs } from "@/lib/auth/token";
+import { bfcacheRestoreAction, clearSessionHintCookie, createAuthEpoch, hasSessionHint, nextSessionKey, type SessionKey, localExpiry, refreshDelayMs, refreshOutcome, refreshRetryDelayMs } from "@/lib/auth/token";
 import { rateLimitedFromStatus, retryAfterSeconds } from "@/lib/errors";
 import { forgetCartOnUserSwitch } from "@/lib/cartStore";
 
@@ -194,8 +194,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     channelRef.current = ch;
     ch.onmessage = (e: MessageEvent<"login" | "logout">) => {
       if (e.data === "logout") {
+        // Like this tab's own logout: no retry left to sign back in, and
+        // /account lands on the home page rather than /login (#647, #732).
+        setRetryAttempt(null);
         epoch.bump();
         apply(null);
+        setSignedOut(true);
       }
       else void reload();
     };
@@ -203,6 +207,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       ch.close();
       channelRef.current = null;
     };
+  }, [apply, reload]);
+
+  // Back / forward cache (#732): a restored page kept its old session and
+  // missed any sign-out / sign-in broadcast while it was frozen.
+  useEffect(() => {
+    const onPageShow = (e: PageTransitionEvent) => {
+      const action = bfcacheRestoreAction(e.persisted, hasSessionHint(document.cookie), stateRef.current.status);
+      if (action === "signOut") {
+        setRetryAttempt(null);
+        epoch.bump();
+        apply(null);
+        setSignedOut(true);
+      } else if (action === "recheck") {
+        void reload();
+      }
+    };
+    window.addEventListener("pageshow", onPageShow);
+    return () => window.removeEventListener("pageshow", onPageShow);
   }, [apply, reload]);
 
   // Refresh shortly before the access token expires.

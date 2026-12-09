@@ -208,3 +208,18 @@ test("proxy hands the query string to the header's no-JS links, overwriting any 
   const layout = readFileSync(new URL("../app/layout.tsx", import.meta.url), "utf8");
   assert.match(layout, /get\(REQUEST_SEARCH_HEADER\)/);
 });
+
+test("price params fold full-width digits and thousands commas (#730)", async () => {
+  const { parseCoffeeSearch } = await import("../lib/coffeeFilters.ts");
+  const min = (v) => parseCoffeeSearch({ min: v }).filter.minPriceTwd;
+  for (const v of ["１２００", "1,200", "１，２００", " 1200 ", "1200"]) assert.equal(min(v), 1200, v);
+  for (const v of ["-1", "12.5", "1,2,,", "12,00", ",200", "1,200,", "12345678", "1 200", "abc", "+5"]) {
+    assert.equal(min(v), undefined, v);
+  }
+  assert.equal(parseCoffeeSearch({ max: "１，５００" }).filter.maxPriceTwd, 1500);
+});
+
+test("the sidebar price fields are text inputs so full-width digits survive (#730)", () => {
+  const sidebar = readFileSync(new URL("../components/coffees/FilterSidebar.tsx", import.meta.url), "utf8");
+  assert.ok(!sidebar.includes('type="number"'), "a number input drops IME digits");
+});

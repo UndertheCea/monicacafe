@@ -116,6 +116,7 @@ baseline_marker() {
     031) echo "EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'coffees_flavor_notes_limit')" ;;
     032) echo "to_regclass('public.idx_coffees_flavor_notes_lower') IS NOT NULL" ;;
     033) echo "to_regclass('public.idx_coffees_search_text') IS NOT NULL" ;;
+    034) echo "EXISTS (SELECT 1 FROM pg_collation WHERE collname = 'zh_tw' AND collnamespace = 'public'::regnamespace)" ;;
     *) return 1 ;;
   esac
 }

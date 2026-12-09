@@ -1,7 +1,7 @@
 // /shops sort param helpers (lib/shopQuery.ts). Run with `npm test`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CITY_MAX_CHARS, SHOP_SORT_PARAMS, parseCityParam, parseShopSortParam, shopListHref, shopSortForApi } from "../lib/shopQuery.ts";
+import { CITY_MAX_CHARS, emptyLineupKey, SHOP_SORT_PARAMS, parseCityParam, parseShopSortParam, shopListHref, shopSortForApi } from "../lib/shopQuery.ts";
 
 test("parseShopSortParam accepts known values and falls back to newest", () => {
   const cases = [
@@ -77,4 +77,14 @@ test("parseCityParam keeps what the API accepts and drops the rest (#457)", () =
   ];
   for (const [input, want] of cases) assert.equal(parseCityParam(input), want, JSON.stringify(input));
   assert.equal(CITY_MAX_CHARS, 40);
+});
+
+test("emptyLineupKey: archive total when loaded, else the published count (#729)", () => {
+  const cases = [
+    ["archive has coffees", 3, 3, 0, "shops.allSoldOut"],
+    ["archive empty", 0, 0, 0, "shops.noCoffees"],
+    ["archive failed, shop has published coffees", null, 2, 0, "shops.allSoldOut"],
+    ["archive failed, nothing published", null, 0, 0, "shops.noCoffees"],
+  ];
+  for (const [name, archive, count, lineup, want] of cases) assert.equal(emptyLineupKey(archive, count, lineup), want, name);
 });

@@ -1,6 +1,6 @@
 import type { CoffeeFilter } from "./api";
 import { clampPage } from "./pagination.ts";
-import { parseIdParam, parseInStockParam, parseSearchParam, parseSortParam, priceRange, type SortParam } from "./coffeeQuery";
+import { parseIdParam, parseInStockParam, parseSearchParam, parseSortParam, priceRange, type SortParam } from "./coffeeQuery.ts";
 
 export type SearchParams = Record<string, string | string[] | undefined>;
 
@@ -12,8 +12,12 @@ function one(v: string | string[] | undefined): string | undefined {
 }
 
 function wholeNTD(v: string | undefined): number | undefined {
-  if (!v || !/^\d{1,7}$/.test(v)) return undefined;
-  return Number(v);
+  if (!v) return undefined;
+  // NFKC folds full-width digits and "，"; only correctly grouped thousands lose their commas (#730).
+  const t = v.normalize("NFKC").trim();
+  if (!/^(\d+|\d{1,3}(,\d{3})+)$/.test(t)) return undefined;
+  const digits = t.replace(/,/g, "");
+  return /^\d{1,7}$/.test(digits) ? Number(digits) : undefined;
 }
 
 /** Every query param /coffees reads; a test checks links to /coffees only use these. */

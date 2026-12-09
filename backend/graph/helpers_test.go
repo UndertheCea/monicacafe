@@ -100,6 +100,25 @@ func TestEmail(t *testing.T) {
 	}
 }
 
+func TestEmailNFKC(t *testing.T) {
+	tests := []struct{ in, want string }{
+		{"ｊｏｈｎ@example.com", "john@example.com"},
+		{"john＠example.com", "john@example.com"},
+		{"john@ｅｘａｍｐｌｅ.ｃｏｍ", "john@example.com"},
+		{"  ＪＯＨＮ@Example.COM  ", "john@example.com"},
+		{"john@example.com", "john@example.com"},
+	}
+	for _, tc := range tests {
+		got, err := normaliseEmail(tc.in)
+		if err != nil || got != tc.want {
+			t.Errorf("normaliseEmail(%q) = %q, %v; want %q", tc.in, got, err, tc.want)
+		}
+		if got, err := normaliseNewEmail(tc.in); err != nil || got != tc.want {
+			t.Errorf("normaliseNewEmail(%q) = %q, %v; want %q", tc.in, got, err, tc.want)
+		}
+	}
+}
+
 func TestNewEmail(t *testing.T) {
 	tests := []struct {
 		in string
@@ -116,7 +135,7 @@ func TestNewEmail(t *testing.T) {
 		{"a@-x.com", false},
 		{"a@x-.com", false},
 		{"a@x..com", false},
-		{"ａ@x.com", false},
+		{"ａ@x.com", true}, // folds to a@x.com (#731)
 		{"é@x.com", false},
 		{strings.Repeat("a", 65) + "@x.com", false},
 		{strings.Repeat("a", 64) + "@x.com", true},

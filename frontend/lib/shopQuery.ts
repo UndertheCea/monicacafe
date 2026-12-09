@@ -84,3 +84,17 @@ export function shopPageHref(slug: string, p: ShopPagePages, anchor?: "archive")
   const qs = params.toString();
   return `/shops/${encodeURIComponent(slug)}${qs ? `?${qs}` : ""}${anchor ? `#${anchor}` : ""}`;
 }
+
+/**
+ * What an empty lineup says. The sold-out archive comes from a query of its
+ * own that may fail (#729, `archiveTotal` null); then the shop's published
+ * count tells whether anything is in the archive at all.
+ */
+export function emptyLineupKey(
+  archiveTotal: number | null,
+  coffeeCount: number,
+  lineupTotal: number,
+): "shops.allSoldOut" | "shops.noCoffees" {
+  const soldOut = archiveTotal ?? coffeeCount - lineupTotal;
+  return soldOut > 0 ? "shops.allSoldOut" : "shops.noCoffees";
+}

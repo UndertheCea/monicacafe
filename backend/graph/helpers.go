@@ -501,8 +501,11 @@ func validatePasswordChange(current, next string) error {
 	return nil
 }
 
+// normaliseEmail NFKC-folds (a zh-TW IME types full-width "ｊｏｈｎ＠…", #731),
+// trims and lowercases, then checks the address parses. Register and login
+// both go through it so they agree on the stored form.
 func normaliseEmail(s string) (string, error) {
-	s = strings.ToLower(strings.TrimSpace(s))
+	s = strings.ToLower(strings.TrimSpace(norm.NFKC.String(s)))
 	addr, err := mail.ParseAddress(s)
 	if err != nil || addr.Address != s || len(s) > 254 {
 		return "", errBadInput("email", "email address is invalid")
@@ -514,7 +517,7 @@ func normaliseEmail(s string) (string, error) {
 var emailLabelRe = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$`)
 
 // normaliseNewEmail is normaliseEmail plus the checks a new account's address
-// must pass (#439): ASCII only (a full-width "ａ@x.com" would be a second
+// must pass (#439): ASCII only after NFKC folding (#731; a non-folding "é@x.com" would be a second
 // account beside "a@x.com"), a local part of at most 64 bytes, and a domain
 // that can receive mail: two or more DNS labels, no address literal. Login
 // keeps the looser normaliseEmail so accounts stored before stay reachable.

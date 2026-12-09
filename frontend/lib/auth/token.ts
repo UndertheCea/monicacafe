@@ -217,3 +217,20 @@ export function nextSessionKey(prev: SessionKey, nextUserId: string | null): Ses
   if (prev.userId === null) return { userId: nextUserId, key: prev.key };
   return { userId: nextUserId, key: prev.key + 1 };
 }
+
+/**
+ * A page the browser restored from its back/forward cache (#732) still holds
+ * the session (and the private data) it had when the visitor left; a sign-out
+ * or sign-in in the meantime, here or in another tab, never reached it. With
+ * no hint cookie the session is gone: drop it at once. Otherwise ask the
+ * server again (it may be another account now, or revoked).
+ */
+export function bfcacheRestoreAction(
+  persisted: boolean,
+  hasHint: boolean,
+  status: "loading" | "authenticated" | "anonymous",
+): "none" | "signOut" | "recheck" {
+  if (!persisted || status === "loading") return "none";
+  if (!hasHint) return status === "authenticated" ? "signOut" : "none";
+  return "recheck";
+}

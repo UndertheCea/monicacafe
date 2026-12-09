@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  bfcacheRestoreAction,
   createAuthEpoch,
   SESSION_HINT_COOKIE,
   bearerToken,
@@ -292,5 +293,19 @@ test("clearSessionHintCookie: expires the hint on the path it was set with (#672
     assert.equal(got, want);
     // Once applied, the browser's cookie string no longer carries the hint.
     assert.equal(hasSessionHint(got.split(";")[0].replace("mc_s=", "other=")), false);
+  }
+});
+
+test("bfcacheRestoreAction: a restored page re-checks or drops its session (#732)", () => {
+  const cases = [
+    ["normal load", false, true, "authenticated", "none"],
+    ["restored, still loading", true, true, "loading", "none"],
+    ["restored, signed out meanwhile (hint gone)", true, false, "authenticated", "signOut"],
+    ["restored anonymous, no hint", true, false, "anonymous", "none"],
+    ["restored signed in, hint kept", true, true, "authenticated", "recheck"],
+    ["restored anonymous, signed in elsewhere", true, true, "anonymous", "recheck"],
+  ];
+  for (const [name, persisted, hint, status, want] of cases) {
+    assert.equal(bfcacheRestoreAction(persisted, hint, status), want, name);
   }
 });

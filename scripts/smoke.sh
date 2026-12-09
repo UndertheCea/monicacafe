@@ -130,10 +130,15 @@ if [[ -z "$coffee_path" || -z "$shop_path" ]]; then
   echo "FAIL detail pages: no coffee / shop URL in sitemap.xml"; fail=1
 else
   detail_check "$coffee_path" "$(printf '{"query":"{ coffee(id: \\"%s\\") { name } }"}' "${coffee_path##*/}")"
-  if curl -s --max-time 15 "$BASE_URL$coffee_path" | grep '<script type="application/ld+json"[^>]*>{"@context":"https://schema.org","@type":"Product"' >/dev/null; then
-    echo "ok   Product JSON-LD on $coffee_path"
+  # Product JSON-LD on the priced demo coffee (one price → an Offer, #740). Not the sitemap's first
+  # coffee: with SEED_REFERENCE_SHOPS that can be a price-less reference coffee, which emits no Product.
+  ld_path=/coffees/00000000-0000-4000-8000-000000000201
+  ld=$(curl -s --max-time 15 "$BASE_URL$ld_path") || ld=""
+  if grep '<script type="application/ld+json"[^>]*>{"@context":"https://schema.org","@type":"Product"' <<<"$ld" >/dev/null \
+      && grep -F '"offers":{"@type":"Offer","price":450,"priceCurrency":"TWD"' <<<"$ld" >/dev/null; then
+    echo "ok   Product JSON-LD with an Offer on $ld_path"
   else
-    echo "FAIL no Product JSON-LD on $coffee_path"; fail=1
+    echo "FAIL no Product JSON-LD with an Offer on $ld_path"; fail=1
   fi
   detail_check "$shop_path" "$(printf '{"query":"{ shop(slug: \\"%s\\") { name } }"}' "${shop_path##*/}")"
 fi

@@ -196,6 +196,17 @@ if [[ "$BASE_URL" == "$API_URL" ]]; then
   sec_check "nginx 403 (DELETE on /${S3_BUCKET:-media}/)" -X DELETE "$BASE_URL/${S3_BUCKET:-media}/shops/x.jpg"
 fi
 
+# Site icons (#743): the hashed URL the page links is kept a year, the bare path a day.
+if [[ "$BASE_URL" == "$API_URL" ]]; then
+  icon_href=$(curl -s --max-time 15 "$BASE_URL/" | grep -o 'href="/icon\.svg?[^"]*"' | head -1 | sed 's/^href="//; s/"$//' || true)
+  icon_cc() { curl -s -o /dev/null -D - --max-time 15 "$1" | tr -d '\r' | grep -i '^cache-control:' || true; }
+  if [[ -n "$icon_href" && "$(icon_cc "$BASE_URL$icon_href")" == *immutable* && "$(icon_cc "$BASE_URL/icon.svg")" == *max-age=86400* ]]; then
+    echo "ok   icons cached ($icon_href immutable, /icon.svg a day)"
+  else
+    echo "FAIL icon caching: '${icon_href:-no icon link}' → $(icon_cc "$BASE_URL${icon_href:-/icon.svg}")"; fail=1
+  fi
+fi
+
 robots=$(curl -s --max-time 15 "$BASE_URL/robots.txt") || robots=""
 if [[ "$robots" == *"Sitemap:"*"/sitemap.xml"* ]]; then echo "ok   robots.txt → sitemap"; else echo "FAIL robots.txt: ${robots:0:200}"; fail=1; fi
 

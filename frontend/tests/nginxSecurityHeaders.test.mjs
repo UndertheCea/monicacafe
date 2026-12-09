@@ -60,3 +60,18 @@ test("every location with its own add_header or proxy_hide_header includes the s
 test("compose mounts the snippet where nginx.conf includes it", () => {
   assert.match(compose, /- \.\/nginx\/security-headers\.conf:\/etc\/nginx\/security-headers\.conf:ro/);
 });
+
+// Site icons (#743): hashed URLs a year, the bare path a day, errors never.
+test("icon cache map", () => {
+  const block = /map "\$status:\$args" \$icon_cache_control \{([\s\S]*?)\n\s*\}/.exec(conf)?.[1] ?? "";
+  const rules = [...block.matchAll(/^\s*~(\S+)\s+"([^"]*)";$/gm)].map(([, re, v]) => ({ re: new RegExp(re), v }));
+  const dflt = /^\s*default\s+"([^"]*)";$/m.exec(block)?.[1];
+  const cc = (key) => rules.find(({ re }) => re.test(key))?.v ?? dflt;
+  assert.equal(cc("200:icon.412new1vw2h0v.svg"), "public, max-age=31536000, immutable");
+  assert.equal(cc("304:favicon.36zln3gh30gyd.ico"), "public, max-age=31536000, immutable");
+  assert.equal(cc("200:"), "public, max-age=86400");
+  assert.equal(cc("404:icon.x.svg"), "no-store");
+  assert.equal(cc("502:"), "no-store");
+  const icons = locations(strip(conf)).find(({ name }) => name.includes("apple-icon"));
+  assert.ok(icons?.body.includes("add_header Cache-Control $icon_cache_control always;"));
+});

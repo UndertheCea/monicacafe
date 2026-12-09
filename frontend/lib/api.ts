@@ -269,29 +269,33 @@ export const SHOPS = typed<
   }
 `);
 
-/**
- * A shop page: the current lineup (coffees with something to buy) and the
- * archive (sold out), each a page in the seller's order (#161, #163).
- */
+/** A shop page: the current lineup (coffees with something to buy), a page in the seller's order (#161). */
 export const SHOP = typed<
-  {
-    shop:
-      | (ShopDetail & {
-          coffees: { total: number; nodes: CoffeeCardData[] };
-          archive: { total: number; nodes: CoffeeCardData[] };
-        })
-      | null;
-  },
-  { slug: string; limit: number; offset: number; archiveOffset: number }
+  { shop: (ShopDetail & { coffees: { total: number; nodes: CoffeeCardData[] } }) | null },
+  { slug: string; limit: number; offset: number }
 >(/* GraphQL */ `
-  query Shop($slug: String!, $limit: Int!, $offset: Int!, $archiveOffset: Int!) {
+  query Shop($slug: String!, $limit: Int!, $offset: Int!) {
     shop(slug: $slug) {
       ${SHOP_FIELDS} lat lng
       coffees(filter: { inStock: true }, sort: SHOP_ORDER, limit: $limit, offset: $offset) {
         total
         nodes { ${CARD_FIELDS} }
       }
-      archive: coffees(filter: { inStock: false }, sort: SHOP_ORDER, limit: $limit, offset: $archiveOffset) {
+    }
+  }
+`);
+
+/**
+ * A shop page's sold-out archive (#163), a query of its own so a failure hides
+ * the archive rather than the whole shop (#729).
+ */
+export const SHOP_ARCHIVE = typed<
+  { shop: { archive: { total: number; nodes: CoffeeCardData[] } } | null },
+  { slug: string; limit: number; offset: number }
+>(/* GraphQL */ `
+  query ShopArchive($slug: String!, $limit: Int!, $offset: Int!) {
+    shop(slug: $slug) {
+      archive: coffees(filter: { inStock: false }, sort: SHOP_ORDER, limit: $limit, offset: $offset) {
         total
         nodes { ${CARD_FIELDS} }
       }

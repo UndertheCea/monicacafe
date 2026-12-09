@@ -57,3 +57,45 @@ func TestTextHygieneOverAPI(t *testing.T) {
 		t.Errorf("stored %q / %q", out.CreateShop.Name, out.CreateShop.Description)
 	}
 }
+
+// TestUploadDerivativeType: thumbnails and mid-sizes are signed as WebP unless
+// the client asks for JPEG (Safari can't encode WebP, #725); anything else is
+// BAD_USER_INPUT. Requires TEST_DATABASE_URL.
+func TestUploadDerivativeType(t *testing.T) {
+	url, _ := newTestServer(t)
+	run := fmt.Sprintf("%d", time.Now().UnixNano())
+	c, _ := register(t, url, "derivtype+"+run+"@example.com")
+	var shop struct{ CreateShop struct{ ID string } }
+	c.mustDo(`mutation($in: CreateShopInput!) { createShop(input: $in) { id } }`,
+		map[string]any{"in": map[string]any{"slug": "deriv-" + run, "name": "縮圖格式", "description": "", "city": "台南市"}}, &shop)
+	const q = `mutation($in: ImageUploadInput!) { createImageUpload(input: $in) {
+		thumbnail { publicUrl headers { name value } } mid { publicUrl headers { name value } } } }`
+	type up struct {
+		PublicURL string
+		Headers   []struct{ Name, Value string }
+	}
+	in := func(derivative any) map[string]any {
+		m := map[string]any{"kind": "SHOP_BANNER", "targetId": shop.CreateShop.ID, "contentType": "image/jpeg",
+			"byteSize": 1000, "thumbnailByteSize": 100, "midByteSize": 200}
+		if derivative != nil {
+			m["derivativeContentType"] = derivative
+		}
+		return map[string]any{"in": m}
+	}
+	for _, tc := range []struct {
+		ask  any
+		want string
+	}{{nil, "image/webp"}, {"image/webp", "image/webp"}, {"image/jpeg", "image/jpeg"}} {
+		var out struct{ CreateImageUpload struct{ Thumbnail, Mid up } }
+		c.mustDo(q, in(tc.ask), &out)
+		for name, u := range map[string]up{"thumbnail": out.CreateImageUpload.Thumbnail, "mid": out.CreateImageUpload.Mid} {
+			if len(u.Headers) != 1 || u.Headers[0].Name != "Content-Type" || u.Headers[0].Value != tc.want {
+				t.Errorf("ask %v: %s headers = %+v, want Content-Type %s", tc.ask, name, u.Headers, tc.want)
+			}
+		}
+		if got := out.CreateImageUpload.Thumbnail.PublicURL; len(got) < 11 || got[len(got)-11:] != ".thumb.webp" {
+			t.Errorf("ask %v: thumbnail key %q keeps its .thumb.webp name", tc.ask, got)
+		}
+	}
+	c.expectCode(graph.CodeBadInput, q, in("image/png"))
+}

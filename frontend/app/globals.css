@@ -51,6 +51,18 @@
     overflow-wrap: anywhere;
   }
 
+  /* Forced-colors mode (Windows High Contrast) drops every box-shadow, and Tailwind's rings are box-shadows, so cards, pills,
+     badges, panels and secondary buttons would lose their edge (#723). There the ring is drawn as an outline in the system
+     colour instead. It sits before :focus-visible (same specificity), so the focus outline still wins. */
+  @media (forced-colors: active) {
+    .ring-1 {
+      outline: 1px solid CanvasText;
+    }
+    .ring-2 {
+      outline: 2px solid CanvasText;
+    }
+  }
+
   /* Keyboard focus stays clearly visible on white: a black outline, offset from the element. */
   :focus-visible {
     outline: 2px solid var(--color-ink);

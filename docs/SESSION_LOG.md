@@ -15,6 +15,44 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 110 — 2026-12-08 — audit: forced colours, Safari image encoding (four slices)
+PR: #727
+
+No session PR was open (only dependabot's #252, TypeScript 7), no question has a new owner answer, and every open slice (#219, #223,
+#226) is still blocked. Go, npm and e2e direct dependencies are current. Angles not yet taken:
+- Chromium with `forcedColors: 'active'` (Windows High Contrast) on /, /coffees, a coffee, /shops, /login, /map: Tailwind rings are
+  box-shadows, which that mode drops, so cards / pills / badges / panels / secondary buttons lost their edge, filled buttons read as
+  plain text, and the map pins vanished → #723, #724.
+- WCAG 1.4.12 text spacing (line-height 1.5, letter 0.12em, word 0.16em, paragraph 2em) at 390 / 1440 px, both locales, 12 routes:
+  no clipped text (only the Leaflet container, by design).
+- Sonnet audit, browser support (Next 16 targets: Safari 16.4, Firefox 111, Chrome 111): Safari's canvas can't encode WebP, so
+  iPhone uploads got no thumbnail / mid-size (#725) and an oversized PNG stayed over 5 MB (#726). Everything else is supported or
+  feature-checked (`navigator.locks`, `BroadcastChannel`; `AbortSignal.any` is server-only); the file input's `accept` makes iOS
+  convert HEIC to JPEG.
+
+### Shipped (one line per slice: area — what — key files)
+- #723 frontend — in `@media (forced-colors: active)` `.ring-1` / `.ring-2` are CanvasText outlines (before `:focus-visible`, which
+  still wins); `primary` / `danger` buttons get `forced-colors:border` (`app/globals.css`, `lib/ui.ts`, `tests/forcedColors.test.mjs`).
+- #724 frontend — `forced-color-adjust-none` on the /map and location-picker pins, `LinkPending` and the upload progress track.
+- #725 cross-cutting — `ImageUploadInput.derivativeContentType` (`image/webp` default or `image/jpeg`, `storage.DerivativeType`) signs
+  both derivative PUTs; keys keep `.thumb.webp` / `.mid.webp`. The browser tries WebP, then JPEG drawn on white; one type for both
+  (`derivativeUpload` in `lib/thumb.ts`, `shrinkImage.ts`, `ImageUploader.tsx`); Go table test + integration test, `derivatives.test.mjs`.
+- #726 frontend — `needsJpegFallback`: when WebP was asked for, something else came back and it's still over 5 MB, re-encode as JPEG
+  on white (`lib/dashboard/upload.ts`, `shrinkImage.ts`).
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, go build / vet, **`go test ./...` incl. the integration tests** against a local PostgreSQL 16 (`scripts/test_db.sh`; prod is
+  17; no `-race` here, CI runs it); tsc, lint, `npm test` (574), `npm run build`; compose config; check_brief.
+- Local PostgreSQL 16 + API binary + `next start` (Playwright routes `/graphql`): forced-colours screenshots before / after at 1440 px
+  (/coffees, a coffee page, /map with pins), normal-mode 390 / 1440 px unchanged.
+- #725 / #726's canvas path checked in Chromium with `toBlob('image/webp')` patched to return PNG: JPEG comes back, transparent pixels
+  white. Not run on a real Safari / iPhone (none here), and no upload end to end (no S3 store locally); CI `stack` uploads a WebP pair.
+- Not run here: `smoke.sh` and e2e (no compose stack); CI `stack` runs them.
+
+### Decisions / deferred
+- JPEG derivatives keep the `.webp` key names: every reader derives them from the original's key, and S3 serves the signed type.
+- No new questions.
+
 ## Session 109 — 2026-12-08 — audit: seller-form autofill, grind select on phones (two slices)
 PR: #722
 

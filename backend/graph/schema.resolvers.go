@@ -1112,6 +1112,10 @@ func (r *mutationResolver) CreateImageUpload(ctx context.Context, input model.Im
 	if err != nil {
 		return nil, errBadInput("byteSize", err.Error())
 	}
+	derivType, err := storage.DerivativeType(input.DerivativeContentType)
+	if err != nil {
+		return nil, errBadInput("derivativeContentType", err.Error())
+	}
 	reserve := int64(input.ByteSize)
 	if input.ThumbnailByteSize != nil {
 		if n := int64(*input.ThumbnailByteSize); n <= 0 || n > storage.MaxThumbBytes {
@@ -1190,17 +1194,17 @@ func (r *mutationResolver) CreateImageUpload(ctx context.Context, input model.Im
 	}
 	out := &model.ImageUpload{UploadURL: up.UploadURL, PublicURL: up.PublicURL, Headers: headers, ExpiresAt: up.ExpiresAt}
 	if thumbKey != "" {
-		tu := r.Media.PresignPut(thumbKey, storage.ThumbContentType, int64(*input.ThumbnailByteSize))
+		tu := r.Media.PresignPut(thumbKey, derivType, int64(*input.ThumbnailByteSize))
 		out.Thumbnail = &model.ImageUpload{
 			UploadURL: tu.UploadURL, PublicURL: tu.PublicURL, ExpiresAt: tu.ExpiresAt,
-			Headers: []*model.UploadHeader{{Name: "Content-Type", Value: storage.ThumbContentType}},
+			Headers: []*model.UploadHeader{{Name: "Content-Type", Value: derivType}},
 		}
 	}
 	if midKey != "" {
-		mu := r.Media.PresignPut(midKey, storage.MidContentType, int64(*input.MidByteSize))
+		mu := r.Media.PresignPut(midKey, derivType, int64(*input.MidByteSize))
 		out.Mid = &model.ImageUpload{
 			UploadURL: mu.UploadURL, PublicURL: mu.PublicURL, ExpiresAt: mu.ExpiresAt,
-			Headers: []*model.UploadHeader{{Name: "Content-Type", Value: storage.MidContentType}},
+			Headers: []*model.UploadHeader{{Name: "Content-Type", Value: derivType}},
 		}
 	}
 	return out, nil

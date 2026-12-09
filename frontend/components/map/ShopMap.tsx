@@ -72,7 +72,7 @@ export function ShopMap({
 
         const icon = L.divIcon({
           className: "",
-          html: '<span class="grid h-8 w-8 place-items-center"><span class="block h-4 w-4 rounded-full bg-ink ring-2 ring-white"></span></span>',
+          html: '<span class="grid h-8 w-8 place-items-center"><span class="block h-4 w-4 rounded-full bg-ink ring-2 ring-white forced-color-adjust-none"></span></span>',
           iconSize: [32, 32],
           iconAnchor: [16, 16],
           popupAnchor: [0, -16],

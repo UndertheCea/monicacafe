@@ -131,3 +131,13 @@ test("galleryLocked: a save or a visible uploader's upload locks; a full gallery
   for (const [saving, uploading, count, want] of cases)
     assert.equal(galleryLocked(saving, uploading, count), want, `${saving}/${uploading}/${count}`);
 });
+
+test("needsJpegFallback: only when WebP was asked for, something else came back, and it is still too big (#726)", async () => {
+  const { needsJpegFallback, MAX_IMAGE_BYTES } = await import("../lib/dashboard/upload.ts");
+  const big = MAX_IMAGE_BYTES + 1;
+  assert.equal(needsJpegFallback("image/webp", { type: "image/png", size: big }), true, "Safari's PNG over the limit");
+  assert.equal(needsJpegFallback("image/webp", { type: "image/png", size: MAX_IMAGE_BYTES }), false, "a PNG that fits keeps transparency");
+  assert.equal(needsJpegFallback("image/webp", { type: "image/webp", size: big }), false, "WebP worked");
+  assert.equal(needsJpegFallback("image/jpeg", { type: "image/jpeg", size: big }), false, "JPEG was asked for");
+  assert.equal(needsJpegFallback("image/webp", null), false);
+});

@@ -45,3 +45,27 @@ func TestOrphansIncludesThumbnails(t *testing.T) {
 		}
 	}
 }
+
+func TestDerivativeType(t *testing.T) {
+	s := func(v string) *string { return &v }
+	cases := []struct {
+		name string
+		in   *string
+		want string
+		err  bool
+	}{
+		{"none asked: WebP", nil, "image/webp", false},
+		{"WebP", s("image/webp"), "image/webp", false},
+		{"JPEG (Safari, #725)", s("image/jpeg"), "image/jpeg", false},
+		{"case and spaces", s(" Image/JPEG "), "image/jpeg", false},
+		{"PNG refused", s("image/png"), "", true},
+		{"empty refused", s(""), "", true},
+		{"other refused", s("text/html"), "", true},
+	}
+	for _, c := range cases {
+		got, err := DerivativeType(c.in)
+		if got != c.want || (err != nil) != c.err {
+			t.Errorf("%s: DerivativeType = %q, %v; want %q, err %v", c.name, got, err, c.want, c.err)
+		}
+	}
+}

@@ -1,7 +1,7 @@
 // /coffees sidebar option helpers (lib/filterOptions.ts). Run with `npm test`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { groupByRegion, optionsWithCoffees, regionKey } from "../lib/filterOptions.ts";
+import { byLabel, groupByRegion, optionsWithCoffees, regionKey } from "../lib/filterOptions.ts";
 
 const opts = [
   { id: "a", coffeeCount: 3 },
@@ -52,4 +52,18 @@ test("regionKey maps known regions to dictionary keys and leaves others", () => 
   assert.equal(regionKey("Asia-Pacific"), "region.asiaPacific");
   assert.equal(regionKey("Atlantis"), null);
   assert.equal(regionKey("toString"), null);
+});
+
+test("byLabel orders by the label the viewer reads (#733)", () => {
+  const list = [
+    { zh: "衣索比亞", en: "Ethiopia" },
+    { zh: "巴拿馬", en: "Panama" },
+    { zh: "肯亞", en: "Kenya" },
+    { zh: "印尼", en: "Indonesia" },
+  ];
+  // zh-TW: stroke count (印 6, 肯 8, 巴 4 → 巴 first; 衣 6).
+  assert.deepEqual(byLabel(list, (o) => o.zh, "zh-TW").map((o) => o.zh), ["巴拿馬", "印尼", "衣索比亞", "肯亞"]);
+  assert.deepEqual(byLabel(list, (o) => o.en, "en").map((o) => o.en), ["Ethiopia", "Indonesia", "Kenya", "Panama"]);
+  assert.deepEqual(byLabel(["b", "B", "a"], (s) => s, "en"), ["a", "b", "B"]);
+  assert.deepEqual(list[0].en, "Ethiopia", "input untouched");
 });

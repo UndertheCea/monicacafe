@@ -6,7 +6,7 @@ import {
   type ProcessingMethod,
 } from "@/lib/api";
 import { SORT_PARAMS, type SortParam } from "@/lib/coffeeQuery";
-import { groupByRegion, optionsWithCoffees, regionKey } from "@/lib/filterOptions";
+import { byLabel, groupByRegion, optionsWithCoffees, regionKey } from "@/lib/filterOptions";
 import { pick, t, type Locale, type MessageKey } from "@/lib/i18n/dict";
 import { Button, Input, Label, Select } from "@/components/ui";
 import { CARD, LABEL } from "@/lib/ui";
@@ -33,9 +33,14 @@ function regionLabel(locale: Locale, region: string): string {
 export function FilterSidebar({ locale, filter, sort, origins, varieties, methods }: Props) {
   // Only values with published coffees (plus whatever the URL selects), with
   // their counts; origins in an <optgroup> per continent.
-  const regions = groupByRegion(optionsWithCoffees(origins, filter.originCountryId));
-  const shownVarieties = optionsWithCoffees(varieties, filter.varietyId);
-  const shownMethods = optionsWithCoffees(methods, filter.processingMethodId);
+  // Each list in the order of the label the viewer reads (#733).
+  const originLabel = (o: OriginCountry) => pick(locale, `${o.nameZh} ${o.nameEn}`, o.nameEn);
+  const methodLabel = (m: Counted<ProcessingMethod>) => pick(locale, `${m.nameZh} ${m.nameEn}`, m.nameEn);
+  const regions = groupByRegion(optionsWithCoffees(origins, filter.originCountryId)).map(
+    ([region, list]) => [region, byLabel(list, originLabel, locale)] as const,
+  );
+  const shownVarieties = byLabel(optionsWithCoffees(varieties, filter.varietyId), (v) => v.name, locale);
+  const shownMethods = byLabel(optionsWithCoffees(methods, filter.processingMethodId), methodLabel, locale);
   const counted = (name: string, n: number) => t(locale, "filter.optionCount", { name, n });
 
   return (
@@ -74,7 +79,7 @@ export function FilterSidebar({ locale, filter, sort, origins, varieties, method
             <optgroup key={region} label={regionLabel(locale, region)}>
               {list.map((o) => (
                 <option key={o.id} value={o.id}>
-                  {counted(pick(locale, `${o.nameZh} ${o.nameEn}`, o.nameEn), o.coffeeCount)}
+                  {counted(originLabel(o), o.coffeeCount)}
                 </option>
               ))}
             </optgroup>
@@ -100,7 +105,7 @@ export function FilterSidebar({ locale, filter, sort, origins, varieties, method
           <option value="">{t(locale, "filter.any")}</option>
           {shownMethods.map((m) => (
             <option key={m.id} value={m.id}>
-              {counted(pick(locale, `${m.nameZh} ${m.nameEn}`, m.nameEn), m.coffeeCount)}
+              {counted(methodLabel(m), m.coffeeCount)}
             </option>
           ))}
         </Select>

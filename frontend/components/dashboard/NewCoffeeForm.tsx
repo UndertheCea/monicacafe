@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { byLabel } from "@/lib/filterOptions";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BREW_METHODS, FILTER_OPTIONS, ROAST_LEVELS, type BrewMethod, type GrindOption, type RoastLevel } from "@/lib/api";
@@ -372,12 +373,12 @@ export function NewCoffeeForm({ locale }: { locale: Locale }) {
             {select(
               "origin",
               "cf.origin",
-              opts.originCountries.map((o) => ({ id: o.id, label: pick(locale, o.nameZh, o.nameEn) })),
+              byLabel(opts.originCountries.map((o) => ({ id: o.id, label: pick(locale, o.nameZh, o.nameEn) })), (o) => o.label, locale),
             )}
             {select(
               "process",
               "cf.process",
-              opts.processingMethods.map((o) => ({ id: o.id, label: pick(locale, o.nameZh, o.nameEn) })),
+              byLabel(opts.processingMethods.map((o) => ({ id: o.id, label: pick(locale, o.nameZh, o.nameEn) })), (o) => o.label, locale),
             )}
             {select("variety", "cf.variety", opts.coffeeVarieties.map((o) => ({ id: o.id, label: o.name })))}
             {select("roast", "cf.roast", ROAST_LEVELS.map((r) => ({ id: r, label: t(locale, `roast.${r}`) })), false)}

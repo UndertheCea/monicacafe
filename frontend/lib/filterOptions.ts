@@ -37,3 +37,14 @@ const REGION_KEYS: Record<string, string> = {
 export function regionKey(region: string): string | null {
   return Object.hasOwn(REGION_KEYS, region) ? REGION_KEYS[region] : null;
 }
+
+/**
+ * A copy of `list` ordered by the label the viewer reads (#733): zh-TW by
+ * stroke count (ICU, like the API's `COLLATE zh_tw`), English alphabetically.
+ * The API orders reference lists by their English name, which looks unsorted
+ * to a zh-TW visitor who sees the Chinese name first.
+ */
+export function byLabel<T>(list: readonly T[], label: (o: T) => string, locale: string): T[] {
+  const collator = new Intl.Collator(locale);
+  return [...list].sort((a, b) => collator.compare(label(a), label(b)));
+}

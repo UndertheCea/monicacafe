@@ -186,3 +186,44 @@ func TestListShopsSort(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// TestListShopsSortNameZhTW: the name sort follows zh-TW stroke order and
+// ignores Latin case (#733), not code points (台 U+53F0 < 大 U+5927 < 山).
+func TestListShopsSortNameZhTW(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+	suffix := fmt.Sprintf("zh%d", time.Now().UnixNano())
+	city := "排序市-" + suffix
+	err := s.InTx(ctx, func(tx *store.Store) error {
+		order := []string{"阿里山", "Zebra", "台北", "apple", "山嶺", "大", "一山"}
+		shops := make([]struct {
+			name              string
+			published, drafts int
+		}, len(order))
+		for i, n := range order {
+			shops[i].name, shops[i].published = n, 1
+		}
+		ids := seedShops(t, ctx, tx, suffix, shops)
+		for _, id := range ids {
+			c := city
+			if _, err := tx.UpdateShop(ctx, id, store.UpdateShopParams{City: &c}); err != nil {
+				return err
+			}
+		}
+		got, _, err := tx.ListShops(ctx, store.ShopFilter{City: &city}, store.ShopSortName, 20, 0)
+		if err != nil {
+			return err
+		}
+		var out []string
+		for _, sh := range got {
+			out = append(out, sh.Name)
+		}
+		if g, want := strings.Join(out, ","), "一山,大,山嶺,台北,阿里山,apple,Zebra"; g != want {
+			t.Errorf("name sort: got %s, want %s", g, want)
+		}
+		return errRollback
+	})
+	if !errors.Is(err, errRollback) {
+		t.Fatal(err)
+	}
+}

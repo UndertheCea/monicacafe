@@ -1,0 +1,13 @@
+-- 034: Chinese names sort the way a Taiwan reader expects (#733).
+-- The database has no locale (the alpine image, initdb's defaults), so
+-- ORDER BY on a name compared code points: 台北 came before 大 and 山, and
+-- uppercase Latin before lowercase. /map's city list sorts with ICU in the
+-- browser (stroke order for zh-TW), so the same names came out in two orders.
+--
+-- An ICU collation for Traditional Chinese (Taiwan) orders Han characters by
+-- stroke count and Latin case-insensitively. Queries name it explicitly
+-- (`COLLATE zh_tw`, store.shops.go); column collations stay as they were, so
+-- indexes and equality checks are untouched.
+--
+-- Fails here, loudly, on a server built without ICU rather than at query time.
+CREATE COLLATION IF NOT EXISTS zh_tw (provider = icu, locale = 'zh-Hant-TW');

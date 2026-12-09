@@ -15,6 +15,49 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 111 — 2026-12-09 — audit: Taiwan input / ordering, partial failures, bfcache (six slices)
+PR: #TBD
+
+Session 110's PR #727 was still open, green and clean: merged it first. No question has a new owner answer (the only new-looking
+comment on #552 is agent-written), and every open slice (#219, #223, #226) is still blocked. Go / npm direct dependencies are current
+(TypeScript 7, dependabot #252, still blocked by typescript-eslint 8.75's `typescript <6.1` peer). Three Sonnet audits on angles not
+yet taken:
+- Taiwan-specific input and ordering (full-width digits / IME, Chinese collation): DB sorts names by code point while /map sorts
+  with ICU → #733; the /coffees price filter drops `１２００` / `1,200` → #730; full-width emails don't fold → #731. IME composition
+  clean (no Enter handlers on text an IME types into); seller number fields already fold (`parseWhole`).
+- Partial failures (does an extra take a page down?): the coffee page bundled similar / more-from-shop with the coffee → #728; the
+  shop page bundled the archive → #729. Home, /coffees search terms, client sections already isolate their extras.
+- bfcache / multi-tab session state: no `pageshow` handling; cross-tab sign-out landed on /login, not home → #732.
+Sonnet sub-agents built #730 and #731 in worktrees (cherry-picked); the rest by hand.
+
+### Shipped (one line per slice: area — what — key files)
+- #728 frontend — `COFFEE_EXTRAS` (more from shop + similar) fetched next to `COFFEE` and caught; `coffeeExtras` (`lib/moreFromShop.ts`,
+  `app/coffees/[id]/page.tsx`). `COFFEE_PAGE` is gone.
+- #729 frontend — `SHOP_ARCHIVE` its own caught query; `emptyLineupKey` falls back to the published count (`lib/shopQuery.ts`,
+  `app/shops/[slug]/page.tsx`); archive-page noindex only when the archive loaded.
+- #730 frontend — price fields `type=text inputMode=numeric`; `wholeNTD` NFKC-folds and drops correctly grouped commas
+  (`lib/coffeeFilters.ts`, `FilterSidebar.tsx`, `coffeeQuery.test.mjs`).
+- #731 backend — `normaliseEmail` NFKC-folds before trim / lowercase (register, login, per-email limits); `cmd/admin` too; frontend
+  `foldEmail` in `validateCredentials`. `TestNewEmail`'s `ａ@x.com` now folds to `a@x.com` (accepted).
+- #732 frontend — `pageshow` with `persisted`: no hint cookie → drop the session, else re-check (`bfcacheRestoreAction` in
+  `lib/auth/token.ts`, `AuthProvider.tsx`); a cross-tab `logout` clears the retry and sets `signedOut` (lands home, #647).
+- #733 cross-cutting — migration 034 `CREATE COLLATION zh_tw (icu, zh-Hant-TW)`; /shops name sort and map pins `COLLATE zh_tw`
+  (integration test `TestListShopsSortNameZhTW`); `byLabel` (Intl.Collator) orders filter + seller-form option lists;
+  `health.ExpectedMigration` = 034.
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, go build / vet, **`go test ./...` incl. integration tests** against local PostgreSQL 16 (`scripts/test_db.sh`; Debian build
+  with ICU; no `-race` here, CI runs it); tsc, lint, `npm test` (581), `npm run build`; compose config; check_brief.
+- `zh_tw` ordering checked by hand in PostgreSQL 16: 一山, 大, 山嶺咖啡, 台北, 阿里山, apple, Zebra (Han first, by stroke). Not run on the
+  alpine `postgres:17.12` image here (no Docker); CI's backend job uses that image and runs the integration test.
+- Not run here: `smoke.sh`, e2e, real-browser checks of bfcache / extras failing (no compose stack); the price-field type change
+  was not screenshotted.
+
+### Decisions / deferred
+- ICU's zh-TW order puts Han before Latin; accepted for a Taiwan marketplace. Column collations are unchanged (indexes untouched).
+- Emails stored with full-width characters before #439 would now be unreachable by login; none can exist outside dev (not launched).
+- No new questions.
+
 ## Session 110 — 2026-12-08 — audit: forced colours, Safari image encoding (four slices)
 PR: #727
 

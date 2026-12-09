@@ -32,7 +32,8 @@ import (
 )
 
 func main() {
-	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	// Every line is scrubbed of emails, tokens and database URLs (#747).
+	logger := errreport.NewLogger(os.Stdout)
 	slog.SetDefault(logger)
 
 	if err := run(); err != nil {

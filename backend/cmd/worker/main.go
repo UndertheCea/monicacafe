@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/underthecea/monicacafe/backend/internal/db"
+	"github.com/underthecea/monicacafe/backend/internal/errreport"
 	"github.com/underthecea/monicacafe/backend/internal/jobs"
 	"github.com/underthecea/monicacafe/backend/internal/platform/config"
 )
@@ -54,7 +55,8 @@ func main() {
 		}
 		return
 	}
-	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)))
+	// Every line is scrubbed of emails, tokens and database URLs (#747).
+	slog.SetDefault(errreport.NewLogger(os.Stdout))
 	if err := run(); err != nil {
 		slog.Error("worker exited", "err", err)
 		os.Exit(1)

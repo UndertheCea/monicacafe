@@ -110,10 +110,8 @@ export function FilterSidebar({ locale, filter, sort, origins, varieties, method
         <legend className={LABEL}>{t(locale, "filter.price")}</legend>
         <div className="mt-1 flex items-center gap-2">
           <Input
-            type="number"
+            type="text"
             name="min"
-            min={0}
-            step={1}
             inputMode="numeric"
             defaultValue={filter.minPriceTwd ?? ""}
             placeholder={t(locale, "filter.min")}
@@ -121,10 +119,8 @@ export function FilterSidebar({ locale, filter, sort, origins, varieties, method
           />
           <span className="text-faint">–</span>
           <Input
-            type="number"
+            type="text"
             name="max"
-            min={0}
-            step={1}
             inputMode="numeric"
             defaultValue={filter.maxPriceTwd ?? ""}
             placeholder={t(locale, "filter.max")}

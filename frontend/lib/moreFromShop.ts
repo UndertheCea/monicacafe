@@ -30,3 +30,17 @@ export const SIMILAR_COFFEES = 4;
 export function alsoLike<T extends { id: string }>(similar: T[], shown: { id: string }[], currentId: string, max = SIMILAR_COFFEES): T[] {
   return moreFromShop(similar.filter((c) => !shown.some((s) => s.id === c.id)), currentId, max);
 }
+
+/**
+ * The coffee page's two extra sections from their own query (#728): `null`
+ * (the query failed or the coffee vanished between the two requests) leaves
+ * both sections empty, so they don't render and the coffee still does.
+ */
+export function coffeeExtras<T extends { id: string }>(
+  extras: { more: { coffees: { total: number; nodes: T[] } }; similar: T[] } | null,
+  currentId: string,
+): { fromShop: T[]; moreTotal: number; alsoLike: T[] } {
+  if (!extras) return { fromShop: [], moreTotal: 0, alsoLike: [] };
+  const fromShop = moreFromShop(extras.more.coffees.nodes, currentId);
+  return { fromShop, moreTotal: extras.more.coffees.total, alsoLike: alsoLike(extras.similar, fromShop, currentId) };
+}

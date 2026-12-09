@@ -15,6 +15,42 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 113 — 2026-12-09 — dependabot bumps + age keys, private data out of logs, shellcheck (four slices)
+PR: #749
+
+No session PR was open (only dependabot's #735–#737), no question has a new owner answer, and every open slice (#219, #223, #226) is
+still blocked. #735 and #736 were green; #737 (Alpine 3.25.0, Node 26.14.0) failed the restore drill with `age: unknown identity type`.
+Two Sonnet audits on angles not yet taken:
+- Dates / time zones end to end (server-rendered dates, Taipei day boundaries in Go / SQL, backups, sitemap): nothing found.
+  `formatTaipeiDate`, `taipeiYear`, `tz.ToTaipei` and the `TZ=UTC-8` backup stamps are all consistent.
+- Private data in logs / reports / responses → #746 (nginx logged `$request_uri`: presigned S3 signatures and `?q=`) and #747 (raw
+  panic / resolver errors in slog). Fine: error-report payloads (scrubbed, path only), no GraphQL variables logged, BFF silent,
+  ECPay never logged, backup scripts don't echo secrets.
+staticcheck was not run (an unpinned `go run …@latest` was refused by the sandbox); shellcheck 0.11 was → #748.
+
+### Shipped (one line per slice: area — what — key files)
+- #745 cross-cutting — #735 / #736 / #737 applied (Alpine 3.25.0 in three images, Node 26.14.0, SeaweedFS 4.56 incl. the backend job,
+  Meilisearch 1.59, setup-node 7.2.0); the drill's key extraction takes the whole `AGE-SECRET-KEY-` line and the `# public key:` value
+  instead of `[A-Z0-9]*`, which cuts a dashed key type such as age 1.3's `AGE-SECRET-KEY-PQ-1…` (`ci.yml`).
+- #746 cross-cutting — `map $request_uri $log_path` / `map $http_referer $log_referer` cut at `?` (and `#`); the JSON log uses them
+  (`nginx/nginx.conf`, `tests/nginxAccessLog.test.mjs`). nginx's error log still prints the request line of a failed upstream request.
+- #747 backend — `errreport.ScrubAttr` (slog ReplaceAttr: strings, errors, Stringers, []byte, the message) + `errreport.NewLogger`, used
+  by `cmd/server` and `cmd/worker`; `logscrub_test.go`.
+- #748 cross-cutting — CI `shellcheck --severity=warning` over every committed `.sh` (compose job); `migrate.sh` baseline compare `\>` →
+  `-gt` (checked in dash, bash, busybox 1.37).
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, go vet, **`go test ./...` incl. integration tests** against `postgres:17.12-alpine` in Docker (`scripts/test_db.sh`; no `-race`
+  here, CI runs it); `migrate_selftest.sh` passes; tsc, lint, `npm test` (594), `npm run build`; compose config; check_brief; shellcheck.
+- #746 against the real `nginx:1.31.10-alpine` with the compose templates: a signed `/media/` URL and a search-page Referer log as
+  `/media/a.webp` and `http://127.0.0.1/coffees`.
+- #745 NOT reproduced here: Alpine's package mirror is refused by the session proxy, so the age version in 3.25 couldn't be checked; CI's
+  stack job (build + drill) on the PR is the test. No full compose stack / smoke / e2e locally this session.
+
+### Decisions / deferred
+- Log scrubbing uses the same rules as error reports, so an email in a log line becomes `[email]` everywhere (no server log names a user
+  by email today; ids are kept). No new questions.
+
 ## Session 112 — 2026-12-09 — audit: security headers, abandoned-request rollback, JSON-LD offers, LCP images (six slices)
 PR: #744
 

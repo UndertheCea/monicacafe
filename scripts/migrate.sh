@@ -203,7 +203,9 @@ trap 'rm -f "$script"' EXIT
   if [ "$tracked" != "t" ] && [ -n "$baseline" ]; then
     for f in $files; do
       v=$(basename "$f" .sql)
-      [ "$(printf %s "$v" | cut -c1-3)" \> "$baseline" ] && continue
+      # Numeric, not "\>": POSIX test has no string ordering (#748). Both sides
+      # are three digits; test reads leading zeros as decimal.
+      [ "$(printf %s "$v" | cut -c1-3)" -gt "$baseline" ] && continue
       line "INSERT INTO schema_migrations (version, baselined) VALUES ('$v', true) ON CONFLICT DO NOTHING;"
     done
   fi

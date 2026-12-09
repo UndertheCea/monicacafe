@@ -4,23 +4,35 @@ import { t, type Locale } from "@/lib/i18n/dict";
 import { ShopLogo } from "./ShopLogo";
 import { Card, Picture } from "@/components/ui";
 import { pluralKey } from "@/lib/plural";
+import type { CardImageLoading } from "@/lib/cardImage";
 
 export function ShopCard({
   shop,
   locale,
   headingLevel: Heading = "h2",
+  imageLoading = "lazy",
 }: {
   shop: ShopSummary;
   locale: Locale;
   /** The shop name's heading level: h3 when the card sits under a section heading (home). */
   headingLevel?: "h2" | "h3";
+  /** The banner's loading, from cardImageLoading(index) on /shops (#742). */
+  imageLoading?: CardImageLoading;
 }) {
   return (
     <Card as="article" className="relative flex flex-col overflow-hidden focus-within:ring-2 focus-within:ring-ink">
       {/* No banner: no band at all, the card stays plain white (#112). */}
       {shop.bannerUrl && (
         <div className="relative h-28 border-b border-line">
-          <Picture src={shop.bannerUrl} thumb width={640} height={112} alt="" />
+          <Picture
+            src={shop.bannerUrl}
+            thumb
+            width={640}
+            height={112}
+            priority={imageLoading === "high"}
+            eager={imageLoading === "eager"}
+            alt=""
+          />
         </div>
       )}
       <div className="flex flex-1 flex-col p-4">

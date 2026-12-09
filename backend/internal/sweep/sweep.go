@@ -152,7 +152,7 @@ func (l PGLocker) TryLock(ctx context.Context, key int64) (func(), bool, error) 
 		if err := conn.QueryRow(uctx, "SELECT pg_advisory_unlock($1)", key).Scan(&unlocked); err != nil || !unlocked {
 			// Never hand a connection that may still hold the lock back to the
 			// pool: close it, which drops the session and the lock with it.
-			_ = conn.Conn().Close(context.Background())
+			_ = conn.Conn().Close(uctx)
 		}
 		conn.Release()
 	}

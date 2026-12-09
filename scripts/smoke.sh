@@ -130,10 +130,15 @@ if [[ -z "$coffee_path" || -z "$shop_path" ]]; then
   echo "FAIL detail pages: no coffee / shop URL in sitemap.xml"; fail=1
 else
   detail_check "$coffee_path" "$(printf '{"query":"{ coffee(id: \\"%s\\") { name } }"}' "${coffee_path##*/}")"
-  if curl -s --max-time 15 "$BASE_URL$coffee_path" | grep '<script type="application/ld+json"[^>]*>{"@context":"https://schema.org","@type":"Product"' >/dev/null; then
-    echo "ok   Product JSON-LD on $coffee_path"
+  # Product JSON-LD on the priced demo coffee (one price → an Offer, #740). Not the sitemap's first
+  # coffee: with SEED_REFERENCE_SHOPS that can be a price-less reference coffee, which emits no Product.
+  ld_path=/coffees/00000000-0000-4000-8000-000000000201
+  ld=$(curl -s --max-time 15 "$BASE_URL$ld_path") || ld=""
+  if grep '<script type="application/ld+json"[^>]*>{"@context":"https://schema.org","@type":"Product"' <<<"$ld" >/dev/null \
+      && grep -F '"offers":{"@type":"Offer","price":450,"priceCurrency":"TWD"' <<<"$ld" >/dev/null; then
+    echo "ok   Product JSON-LD with an Offer on $ld_path"
   else
-    echo "FAIL no Product JSON-LD on $coffee_path"; fail=1
+    echo "FAIL no Product JSON-LD with an Offer on $ld_path"; fail=1
   fi
   detail_check "$shop_path" "$(printf '{"query":"{ shop(slug: \\"%s\\") { name } }"}' "${shop_path##*/}")"
 fi
@@ -174,6 +179,36 @@ if [[ "$BASE_URL" == "$API_URL" ]]; then
     echo "FAIL missing /_next/static chunk is cached immutable: $(grep -i '^\(HTTP\|cache-control\)' <<<"$chunk" | tr -d '\r' | tr '\n' ' ')"; fail=1
   else
     echo "ok   missing /_next/static chunk not immutable"
+  fi
+fi
+
+# Security headers on every response through nginx, its own errors included (#738):
+# each exactly once (upstream copies are hidden). Skipped when BASE_URL bypasses nginx.
+if [[ "$BASE_URL" == "$API_URL" ]]; then
+  sec_check() { # label curl-args...
+    local label=$1 hdrs h missing=""; shift
+    hdrs=$(curl -s -o /dev/null -D - --max-time 15 "$@" | tr -d '\r') || hdrs=""
+    for h in 'x-content-type-options: nosniff' 'referrer-policy: strict-origin-when-cross-origin' \
+             'x-frame-options: DENY' 'cross-origin-opener-policy: same-origin'; do
+      [[ $(grep -ic "^$h\$" <<<"$hdrs") == 1 ]] || missing+=" [${h%%:*}]"
+    done
+    if [[ -z "$missing" ]]; then echo "ok   security headers on $label"; else echo "FAIL $label: missing or repeated$missing"; fail=1; fi
+  }
+  sec_check "/ (HTML)" "$BASE_URL/"
+  sec_check "/api/health" "$BASE_URL/api/health"
+  sec_check "/graphql" "$BASE_URL/graphql" -H 'Content-Type: application/json' -d '{"query":"{ __typename }"}'
+  sec_check "missing /_next/static chunk" "$BASE_URL/_next/static/does-not-exist.js"
+  sec_check "nginx 403 (DELETE on /${S3_BUCKET:-media}/)" -X DELETE "$BASE_URL/${S3_BUCKET:-media}/shops/x.jpg"
+fi
+
+# Site icons (#743): the hashed URL the page links is kept a year, the bare path a day.
+if [[ "$BASE_URL" == "$API_URL" ]]; then
+  icon_href=$(curl -s --max-time 15 "$BASE_URL/" | grep -o 'href="/icon\.svg?[^"]*"' | head -1 | sed 's/^href="//; s/"$//' || true)
+  icon_cc() { curl -s -o /dev/null -D - --max-time 15 "$1" | tr -d '\r' | grep -i '^cache-control:' || true; }
+  if [[ -n "$icon_href" && "$(icon_cc "$BASE_URL$icon_href")" == *immutable* && "$(icon_cc "$BASE_URL/icon.svg")" == *max-age=86400* ]]; then
+    echo "ok   icons cached ($icon_href immutable, /icon.svg a day)"
+  else
+    echo "FAIL icon caching: '${icon_href:-no icon link}' → $(icon_cc "$BASE_URL${icon_href:-/icon.svg}")"; fail=1
   fi
 fi
 

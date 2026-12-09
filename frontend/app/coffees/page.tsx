@@ -1,3 +1,4 @@
+import { cardImageLoading } from "@/lib/cardImage";
 import { pluralKey } from "@/lib/plural";
 import type { Metadata } from "next";
 import { cache } from "react";
@@ -173,11 +174,12 @@ export default async function CoffeesPage({ searchParams }: { searchParams: Prom
             </Card>
           ) : (
             <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-              {list.nodes.map((c) => (
+              {list.nodes.map((c, i) => (
                 <CoffeeCard
                   key={c.id}
                   coffee={c}
                   locale={locale}
+                  imageLoading={cardImageLoading(i)}
                   match={terms.length > 0 ? findSearchMatch(cardSearchFields(c, locale), terms) : null}
                 />
               ))}

@@ -24,7 +24,7 @@ test("brew label keys: omni spelled out on the page", () => {
 });
 
 test("coffeeJsonLd adds the brew method as a Roasted for property", () => {
-  const coffee = { id: "c1", name: "Nyeri", description: "", imageUrls: [], shop: { name: "Dawn" }, variants: [] };
+  const coffee = { id: "c1", name: "Nyeri", description: "", imageUrls: [], shop: { name: "Dawn" }, variants: [{ priceTwd: 500, weightG: 200, stock: 3, isAvailable: true }] };
   assert.equal(coffeeJsonLd({ ...coffee, brewMethod: null }, "https://moni.cafe").additionalProperty, undefined);
   assert.equal(coffeeJsonLd({ ...coffee, brewMethod: "SIPHON" }, "https://moni.cafe").additionalProperty, undefined);
   const ld = coffeeJsonLd(

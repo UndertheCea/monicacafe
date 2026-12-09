@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -71,7 +72,7 @@ func (s *Store) InTx(ctx context.Context, fn func(tx *Store) error) error {
 	if err != nil {
 		return fmt.Errorf("begin tx: %w", err)
 	}
-	defer func() { _ = tx.Rollback(ctx) }()
+	defer rollback(ctx, tx)
 	if err := fn(&Store{db: tx}); err != nil {
 		return err
 	}
@@ -92,11 +93,25 @@ func (s *Store) inSnapshot(ctx context.Context, fn func(db DB) error) error {
 	if err != nil {
 		return fmt.Errorf("begin snapshot: %w", err)
 	}
-	defer func() { _ = tx.Rollback(ctx) }()
+	defer rollback(ctx, tx)
 	if err := fn(tx); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)
+}
+
+// rollbackTimeout bounds a ROLLBACK sent after the request's context is gone.
+const rollbackTimeout = 5 * time.Second
+
+// rollback ends tx unless it was committed (pgx makes that a no-op). It runs
+// on a context the request's cancellation can't stop (#739): a client that
+// hung up mid-request cancels ctx, and a ROLLBACK on a cancelled context isn't
+// sent, so pgx closes the connection and the pool dials a new one. If the
+// connection is really broken (a query was interrupted), pgx closes it anyway.
+func rollback(ctx context.Context, tx pgx.Tx) {
+	rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), rollbackTimeout)
+	defer cancel()
+	_ = tx.Rollback(rctx)
 }
 
 // mapErr converts driver errors into store sentinel errors.

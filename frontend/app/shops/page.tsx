@@ -1,3 +1,4 @@
+import { cardImageLoading } from "@/lib/cardImage";
 import { pluralKey } from "@/lib/plural";
 import type { Metadata } from "next";
 import { cache } from "react";
@@ -125,8 +126,8 @@ export default async function ShopsPage({ searchParams }: { searchParams: Promis
         </Card>
       ) : (
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {shops.nodes.map((s) => (
-            <ShopCard key={s.id} shop={s} locale={locale} />
+          {shops.nodes.map((s, i) => (
+            <ShopCard key={s.id} shop={s} locale={locale} imageLoading={cardImageLoading(i)} />
           ))}
         </div>
       )}

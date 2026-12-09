@@ -28,6 +28,7 @@ export function Picture({
   thumb = false,
   sizes,
   priority = false,
+  eager = false,
   className = "h-full w-full object-cover",
 }: {
   src: string;
@@ -39,6 +40,8 @@ export function Picture({
   /** Layout width of the image, e.g. "(min-width: 1024px) 560px, 100vw"; enables the srcSet. */
   sizes?: string;
   priority?: boolean;
+  /** Load eagerly at the default fetch priority (an image in the first viewport that isn't the main one, #742). */
+  eager?: boolean;
   className?: string;
 }) {
   const wanted = (thumb && thumbUrl(src)) || src;
@@ -62,7 +65,7 @@ export function Picture({
       alt={alt}
       width={width}
       height={height}
-      loading={priority ? "eager" : "lazy"}
+      loading={priority || eager ? "eager" : "lazy"}
       fetchPriority={priority ? "high" : undefined}
       decoding="async"
       onError={() => {

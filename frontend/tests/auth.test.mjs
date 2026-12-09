@@ -13,6 +13,7 @@ import {
   refreshDelayMs,
   safeNext,
   validateCredentials,
+  foldEmail,
 } from "../lib/auth/token.ts";
 
 const b64url = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
@@ -82,6 +83,13 @@ test("safeNext", () => {
   for (const [input] of cases) {
     assert.equal(new URL(safeNext(input), "https://moni.example").origin, "https://moni.example", String(input));
   }
+});
+
+test("foldEmail NFKC-folds full-width input (#731)", () => {
+  assert.equal(foldEmail("ｊｏｈｎ＠ｅｘａｍｐｌｅ．ｃｏｍ"), "john@example.com");
+  assert.equal(foldEmail("　john@example.com "), "john@example.com");
+  assert.equal(foldEmail("john@example.com"), "john@example.com");
+  assert.equal(validateCredentials("ｊｏｈｎ＠example.com", "password1"), null);
 });
 
 test("validateCredentials", () => {

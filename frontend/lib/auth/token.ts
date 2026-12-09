@@ -135,6 +135,11 @@ export function safeNext(
   return path + url.search + url.hash;
 }
 
+/** NFKC-fold and trim an email, like the backend's normaliseEmail (#731). */
+export function foldEmail(email: string): string {
+  return email.normalize("NFKC").trim();
+}
+
 /**
  * Light client-side checks; the backend re-validates everything. Pass
  * `password: null` to skip the length rule (login only needs it non-empty).
@@ -144,7 +149,7 @@ export function validateCredentials(
   password: string | null,
   displayName?: string,
 ): "email" | "password" | "displayName" | null {
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return "email";
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(foldEmail(email))) return "email";
   if (password !== null && !passwordLengthOk(password)) return "password";
   if (displayName !== undefined) {
     const n = [...displayName.trim()].length;

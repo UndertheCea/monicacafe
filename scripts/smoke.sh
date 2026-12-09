@@ -177,6 +177,25 @@ if [[ "$BASE_URL" == "$API_URL" ]]; then
   fi
 fi
 
+# Security headers on every response through nginx, its own errors included (#738):
+# each exactly once (upstream copies are hidden). Skipped when BASE_URL bypasses nginx.
+if [[ "$BASE_URL" == "$API_URL" ]]; then
+  sec_check() { # label curl-args...
+    local label=$1 hdrs h missing=""; shift
+    hdrs=$(curl -s -o /dev/null -D - --max-time 15 "$@" | tr -d '\r') || hdrs=""
+    for h in 'x-content-type-options: nosniff' 'referrer-policy: strict-origin-when-cross-origin' \
+             'x-frame-options: DENY' 'cross-origin-opener-policy: same-origin'; do
+      [[ $(grep -ic "^$h\$" <<<"$hdrs") == 1 ]] || missing+=" [${h%%:*}]"
+    done
+    if [[ -z "$missing" ]]; then echo "ok   security headers on $label"; else echo "FAIL $label: missing or repeated$missing"; fail=1; fi
+  }
+  sec_check "/ (HTML)" "$BASE_URL/"
+  sec_check "/api/health" "$BASE_URL/api/health"
+  sec_check "/graphql" "$BASE_URL/graphql" -H 'Content-Type: application/json' -d '{"query":"{ __typename }"}'
+  sec_check "missing /_next/static chunk" "$BASE_URL/_next/static/does-not-exist.js"
+  sec_check "nginx 403 (DELETE on /${S3_BUCKET:-media}/)" -X DELETE "$BASE_URL/${S3_BUCKET:-media}/shops/x.jpg"
+fi
+
 robots=$(curl -s --max-time 15 "$BASE_URL/robots.txt") || robots=""
 if [[ "$robots" == *"Sitemap:"*"/sitemap.xml"* ]]; then echo "ok   robots.txt → sitemap"; else echo "FAIL robots.txt: ${robots:0:200}"; fail=1; fi
 

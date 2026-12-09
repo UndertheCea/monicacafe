@@ -8,7 +8,7 @@ The order of the work ahead, and why, is in [`docs/ROADMAP.md`](docs/ROADMAP.md)
 Rewrite "Status", "Last session" and "Current focus" every session; keep this file under 250 lines
 (`scripts/check_brief.sh` enforces it in CI).
 
-Last updated: 2026-12-09 (after Session 111)
+Last updated: 2026-12-09 (after Session 112)
 
 ---
 
@@ -62,7 +62,7 @@ in the seller's case (#111, #294); on the coffee page it is plain. Rules for any
 | Hardening: production refuses published secrets and needs `APP_ENV` (#206); safe `?next=` (#208); only nginx reachable, BFF forwards nginx's X-Real-IP (#211); one frontend image for any host (#210) | Done |
 | Error contract (`graph/errors.go` ↔ `lib/errors.ts`, Go test; a client-abandoned request is `CLIENT_CLOSED_REQUEST`, not logged / reported as internal, #708); JSON access + panic logs with request id (#48, #53); Postgres pool cap + statement timeout (#52) | Done |
 | CI: backend, frontend (incl. lint), compose config, **full stack compose + smoke + browser checks** (Playwright journeys, axe on 13 pages, report → /admin; `e2e/`), `security`, dependabot, actions pinned by SHA. Go 1.27, Node 26, ESLint 10 (#271–#273) | Done (#216, #263–#265) |
-| nginx: gzip, no server version, `/media/` sandboxed (GET / HEAD / PUT only), per-IP `limit_req` on /graphql and /api/, timeouts + body caps, exact `/graphql`, JSON access log with request ids | Done (#64, #214) |
+| nginx: gzip, no server version, `/media/` sandboxed (GET / HEAD / PUT only), per-IP `limit_req` on /graphql and /api/, timeouts + body caps, exact `/graphql`, JSON access log with request ids; security headers on every response (#738), icons cached (#743) | Done (#64, #214) |
 | Coffee details (owner, #176): required = name, origin, process, variety, producer, region, altitude, ≥ 1 flavour note, an option; roast optional + 極淺焙 `EXTRA_LIGHT`. API + both forms (Essentials / folded More details) | Done (#181, #182, #190–#192) |
 | Header at every width: ☰ · centred wordmark · search icon; everything else in the navigation drawer (Home first, no visible heading, labelled language switch), `/menu` no-JS fallback | Done (#175, #185, #331) |
 | Reference shops (dev only): nine roasters' lists (`docs/reference-data/`, `reference_add`), gap report (`--strict` in CI, reviewed gaps "accepted"), migration 024 adds the values they use; 159 / 181 coffees load | Done (#169, #170–#174, #299–#303) |
@@ -78,8 +78,8 @@ in the seller's case (#111, #294); on the coffee page it is plain. Rules for any
 
 ## Last session
 
-**Session 111**: merged #727 first; no owner answers. Audits → coffee-page extras (#728) and shop archive (#729) can't blank the page;
-full-width price filter (#730) and emails (#731) fold; bfcache restore re-checks the session (#732); zh-TW stroke-order names (#733).
+**Session 112**: no owner answers; audits → nginx security headers on every response (#738) and cached icons (#743), rollback
+survives abandoned requests (#739), JSON-LD offers valid (#740), Log in / Log out / Sign up wording (#741), eager LCP card photos (#742).
 
 ## Current focus
 
@@ -90,7 +90,7 @@ full-width price filter (#730) and emails (#731) fold; bfcache restore re-checks
    `ParsePaymentInfo`, reconcile with `QueryTrade`. **#12** (commission) and **#201** (legal) gate
    payouts and launch.
 2. **Hosting waits on #199** (HTTPS compose #219, blocked; checklist in `docs/DEPLOY.md`). Then a `worker` service.
-3. No pickable slice left. Sessions 43, 45–111 audited / fixed the code; stage 1 waits on
+3. No pickable slice left. Sessions 43, 45–112 audited / fixed the code; stage 1 waits on
    #219, #223, #226. Orders wait on #205; they take stock with `ReserveLines` (refuses non-public coffees, #326) and give it back with `ReleaseHold` (River job).
 4. Production: `TRUSTED_PROXIES` to the real proxies only; never publish :3000 / :4000 / :9100 (the BFF trusts X-Real-IP);
    `DB_MAX_CONNS` × API instances below `max_connections`; map tile provider (#10); owner: secret scanning + a branch

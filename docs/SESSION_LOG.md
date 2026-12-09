@@ -15,6 +15,49 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 112 — 2026-12-09 — audit: security headers, abandoned-request rollback, JSON-LD offers, LCP images (six slices)
+PR: #744
+
+No session PR was open (only dependabot's), no question has a new owner answer, and every open slice (#219, #223, #226) is still
+blocked. Go and npm direct dependencies are current (TypeScript 7 stays with dependabot's #252). Angles not yet taken:
+- Sonnet audit, HTTP headers / caching through nginx → #738, #743. Fine: `/_next/static` and `/media/` immutable only for hits,
+  random never-reused media keys, `/graphql` and BFF `no-store`. Not filed: CORP (a CDN may serve `/media/` cross-origin), `Vary: Cookie`
+  (dynamic pages are `private, no-store` already).
+- Sonnet audit, Go context / timeouts / goroutines / shutdown order → #739 only; every outbound client has a timeout, no per-request goroutines.
+- Sonnet audit, page weight: Leaflet and the locale dictionaries are split correctly; measured LCP with Playwright → #742.
+- Sonnet audit, JSON-LD vs Google's Product / merchant-listing rules → #740. Not filed: no BreadcrumbList / WebSite (optional),
+  `shippingDetails` / return policy (wait on #201 / #205), Store address is city-only (nothing more is stored).
+- Sonnet audit, copy terminology (zh-TW + English): no simplified / mainland terms; 收藏 vs 儲存 is a deliberate split → #741.
+
+### Shipped (one line per slice: area — what — key files)
+- #738 cross-cutting — `nginx/security-headers.conf` (nosniff, Referrer-Policy, X-Frame-Options DENY, COOP same-origin, `always`, upstream
+  copies hidden) included at server level and in every location with its own `add_header`; compose mounts it;
+  `tests/nginxSecurityHeaders.test.mjs`; smoke checks HTML, `/api/health`, `/graphql`, a missing chunk and nginx's 403.
+- #739 backend — `store.rollback`: ROLLBACK on `context.WithoutCancel` + 5 s in `InTx` / `inSnapshot`; sweep unlock fallback closes on its
+  bounded context; integration test `TestInTxRollbackAfterCancelKeepsConnection` (fails before: one new connection dialled).
+- #740 frontend — `coffeeJsonLd` returns null without a usable price (page emits no Product), `Offer` for one distinct price,
+  `AggregateOffer` for several, both with `seller` + `itemCondition`; `#product` / `#store` `@id`s (`lib/seo.ts`, `tests/seo.test.mjs`).
+- #741 frontend — English Log in / Log out / Sign up (12 strings), zh-TW 保存 → 儲存 and 咖啡店家 → 店家; `tests/authWords.test.mjs`; e2e names.
+- #742 frontend — `lib/cardImage.ts` `cardImageLoading(index)` (high, eager ×3, lazy); `Picture` `eager`; /coffees, home coffees, /shops.
+- #743 cross-cutting — nginx icon location: `$icon_cache_control` (hashed query → a year immutable, bare path a day, errors no-store); smoke.
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, go build / vet, **`go test ./...` incl. integration tests** against local PostgreSQL 16 (`scripts/test_db.sh`; no `-race` here, CI
+  runs it); tsc, lint, `npm test` (590), `npm run build`; compose config; check_brief.
+- Docker works in this container, but compose image builds don't (build containers can't verify the session's TLS proxy for
+  proxy.golang.org). Instead: API binary + `next start` + the real `nginx:1.31.10-alpine` (host network, `--add-host` upstreams) +
+  `chrislusf/seaweedfs:4.55`: `smoke.sh` all ok except "spoofed client addresses" (curl comes from 127.0.0.1, which the local real-ip
+  config trusts; compose differs). nginx-generated 502s checked by hand for headers before the upstreams were up.
+- LCP: Playwright + PerformanceObserver at 390 / 1440 px with photos uploaded to seed coffees (filer + DB): before, a lazy card image
+  on /coffees (both) and / (1440); after, eager.
+- e2e (Playwright 1.65.2 pointed at the pre-installed headless shell, same local stack): 10 suites, 37 tests pass; moderation and cart
+  first hit the register limit (three smoke runs had used it) and passed after an API restart. The buyer journey covers #741's renames.
+
+### Decisions / deferred
+- COOP same-origin and X-Frame-Options DENY everywhere: nothing frames the site or relies on `window.opener` (Maps links are `noopener`).
+  Revisit COOP if ECPay checkout ever uses a popup (#205).
+- No new questions.
+
 ## Session 111 — 2026-12-09 — audit: Taiwan input / ordering, partial failures, bfcache (six slices)
 PR: #734
 

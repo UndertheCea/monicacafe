@@ -15,7 +15,7 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
-## Session 114 — 2026-12-10 — audit: text at 200% on phones, Go fuzzing (four slices)
+## Session 114 — 2026-12-10 — audit: text at 200% on phones, Go fuzzing (five slices)
 PR: #754
 
 No session PR was open (only dependabot's #252, TypeScript 7, still blocked by typescript-eslint 8.75's `typescript <6.1` peer), no
@@ -36,6 +36,9 @@ question has a new owner answer, and every open slice (#219, #223, #226) is stil
   `CartLink.tsx`, `tests/headerReflow.test.mjs`).
 - #752 cross-cutting — `e2e/layout.test.mjs` runs its 13 pages again with `html { font-size: 200% }` (context `bypassCSP` for the
   injected style).
+- #755 frontend — found by #752 in CI: the coffee page's "Sold by" card was 437 px wide at 390 px × 200%; it wraps now (`flex-wrap`, name
+  `basis-24` so it stays one row at normal sizes), checked by injecting the card into a built page (438 → 390 px, 100% unchanged). The
+  e2e failure message lists visible elements only (`CoffeeDetailView.tsx`, `e2e/layout.test.mjs`).
 - #753 backend — 13 `Fuzz*` targets in `fuzz_test.go` of search, twfmt, money, middleware, storage, ecpay, graph; CLAUDE.md verify
   block says how to fuzz one.
 

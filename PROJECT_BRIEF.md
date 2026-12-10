@@ -79,7 +79,7 @@ in the seller's case (#111, #294); on the coffee page it is plain. Rules for any
 ## Last session
 
 **Session 114**: no owner answers; header fits phones at 200% text size (#751) and e2e checks all 13 layout pages at 200% too
-(#752); 13 Go fuzz targets kept as tests (#753, fuzzing found nothing); `golang.org/x/crypto` / `x/text` bumped (#750).
+(#752), which caught the coffee page's "Sold by" card (#755); 13 Go fuzz targets kept as tests (#753, fuzzing found nothing); `golang.org/x/crypto` / `x/text` bumped (#750).
 
 ## Current focus
 

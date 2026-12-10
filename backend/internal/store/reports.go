@@ -47,12 +47,24 @@ func scanReport(row interface{ Scan(...any) error }) (*Report, error) {
 
 // CreateReport files a report. A second report by the same person on the same
 // target while the first is still open changes nothing (and isn't an error).
+// A comment target is share-locked first (#761): the author's edit or delete
+// takes FOR UPDATE on the row, so either the report commits before their
+// check-and-write statement starts (and it sees the report) or the comment is
+// gone and this returns ErrNotFound.
 func (s *Store) CreateReport(ctx context.Context, reporterID, targetType, targetID, reason, note string) error {
-	_, err := s.db.Exec(ctx, `
-		INSERT INTO reports (reporter_id, target_type, target_id, reason, note) VALUES ($1, $2, $3, $4, $5)
-		ON CONFLICT (reporter_id, target_type, target_id) WHERE status = 'OPEN' DO NOTHING`,
-		reporterID, targetType, targetID, reason, note)
-	return mapErr(err)
+	return s.InTx(ctx, func(tx *Store) error {
+		if targetType == "COMMENT" {
+			var one int
+			if err := mapErr(tx.db.QueryRow(ctx, `SELECT 1 FROM comments WHERE id = $1 FOR SHARE`, targetID).Scan(&one)); err != nil {
+				return err
+			}
+		}
+		_, err := tx.db.Exec(ctx, `
+			INSERT INTO reports (reporter_id, target_type, target_id, reason, note) VALUES ($1, $2, $3, $4, $5)
+			ON CONFLICT (reporter_id, target_type, target_id) WHERE status = 'OPEN' DO NOTHING`,
+			reporterID, targetType, targetID, reason, note)
+		return mapErr(err)
+	})
 }
 
 // ReportByID fetches one report.

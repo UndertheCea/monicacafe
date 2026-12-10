@@ -147,6 +147,9 @@ func (r *Resolver) report(ctx context.Context, targetType model.ReportTargetType
 		return false, errNotFound(lowerTarget(targetType))
 	}
 	err = r.Store.CreateReport(ctx, c.UserID, string(targetType), targetID, string(reason), text)
+	if errors.Is(err, store.ErrNotFound) {
+		return false, errNotFound(lowerTarget(targetType)) // deleted since the lookup (#761)
+	}
 	if errors.Is(err, store.ErrInvalidReference) {
 		return false, errUnauthenticated() // the reporter's account is gone
 	}

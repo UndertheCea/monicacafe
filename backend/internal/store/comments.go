@@ -64,8 +64,35 @@ func (s *Store) CommentsByIDs(ctx context.Context, ids []string) (map[string]*Co
 // to the current body changes nothing (edited_at stays as it was). A comment
 // with an open report keeps its text until an admin has looked at it (#660,
 // as deletes do, #630): ErrCommentReported. The check and the update are one
-// statement. Returns ErrNotFound if the comment does not exist.
+// statement, run after the comment row is locked (lockComment, #761): a report
+// being filed holds a share lock on that row, so the statement starts only once
+// it has committed and its fresh snapshot sees the report. Returns ErrNotFound
+// if the comment does not exist.
 func (s *Store) UpdateCommentBody(ctx context.Context, id, body string) (*Comment, error) {
+	var c *Comment
+	err := s.InTx(ctx, func(tx *Store) error {
+		if err := tx.lockComment(ctx, id); err != nil {
+			return err
+		}
+		var err error
+		c, err = tx.updateCommentBody(ctx, id, body)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return c, nil
+}
+
+// lockComment takes the comment's row lock (FOR UPDATE), or ErrNotFound. Lock
+// order for the report race (#761): comment row first, then the check-and-write
+// statement; CreateReport takes FOR SHARE on the same row before its insert.
+func (s *Store) lockComment(ctx context.Context, id string) error {
+	var one int
+	return mapErr(s.db.QueryRow(ctx, `SELECT 1 FROM comments WHERE id = $1 FOR UPDATE`, id).Scan(&one))
+}
+
+func (s *Store) updateCommentBody(ctx context.Context, id, body string) (*Comment, error) {
 	c, err := scanComment(s.db.QueryRow(ctx, `
 		WITH upd AS (
 			UPDATE comments SET body = $2, edited_at = now()
@@ -108,8 +135,18 @@ var ErrCommentReported = errors.New("store: the comment has an open report")
 // DeleteOwnComment removes a comment for its author unless a report on it is
 // open (#630), so whoever wrote reported text can't erase it before an admin
 // sees it (deleteCoffee has the same rule, #282). The check and the delete
-// are one statement. ErrNotFound if the comment doesn't exist.
+// are one statement, run after the row is locked (lockComment, #761) so a
+// report committing meanwhile is seen. ErrNotFound if the comment doesn't exist.
 func (s *Store) DeleteOwnComment(ctx context.Context, id string) error {
+	return s.InTx(ctx, func(tx *Store) error {
+		if err := tx.lockComment(ctx, id); err != nil {
+			return err
+		}
+		return tx.deleteOwnComment(ctx, id)
+	})
+}
+
+func (s *Store) deleteOwnComment(ctx context.Context, id string) error {
 	var deleted, reported bool
 	err := s.db.QueryRow(ctx, `
 		WITH open AS (

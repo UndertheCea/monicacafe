@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 116 — 2026-12-10 — audit: background sweeps, listing canonicals, sitemap cap, hydration (five slices)
-PR: #TBD
+PR: #768
 
 No session PR was open (only dependabot's #252, TypeScript 7, still blocked by typescript-eslint's peer range), no question has a
 new owner answer, and every open slice (#219, #223, #226) is still blocked. Go / npm direct dependencies are current. Three Sonnet

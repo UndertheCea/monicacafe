@@ -1,5 +1,6 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
 import { taipeiYear } from "@/lib/taipei";
 import { t, type Locale } from "@/lib/i18n/core";
 import { Field, Input } from "@/components/ui";
@@ -12,6 +13,9 @@ export interface ProvenanceValues {
   altitudeMin: string;
   altitudeMax: string;
 }
+
+const noopSubscribe = () => () => {};
+const lastYear = () => String(taipeiYear() - 1);
 
 /** Controlled when `values` + `onChange` are given (edit form); otherwise named inputs read with FormData. */
 function binder<K extends string>(values?: Record<K, string>, onChange?: (patch: Partial<Record<K, string>>) => void) {
@@ -92,6 +96,8 @@ export function HarvestYearField({
   onChange?: (patch: Partial<{ harvestYear: string }>) => void;
 }) {
   const bind = binder<"harvestYear">(values, onChange);
+  // Empty on the server and during hydration, then last year: the HTML matches even across Taipei New Year (#767).
+  const placeholderYear = useSyncExternalStore(noopSubscribe, lastYear, () => "");
   return (
     <div className="grid gap-4 sm:col-span-2 sm:grid-cols-2">
       <Field
@@ -106,7 +112,7 @@ export function HarvestYearField({
             {...p}
             inputMode="numeric"
             maxLength={4}
-            placeholder={String(taipeiYear() - 1)}
+            placeholder={placeholderYear}
           />
         )}
       </Field>

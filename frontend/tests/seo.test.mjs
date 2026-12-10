@@ -348,3 +348,10 @@ test("the root 404 titles itself \"page not found\" and isn't indexed (#673)", (
   assert.match(src, /export async function generateMetadata\(\)/);
   assert.match(src, /errorPageMetadata\(t\(await getLocale\(\), "notFound\.title"\)\)/);
 });
+
+test("HarvestYearField never calls taipeiYear() during render (#767)", () => {
+  const src = readFileSync(new URL("../components/dashboard/ProvenanceFields.tsx", import.meta.url), "utf8");
+  assert.equal(src.split("taipeiYear(").length - 1, 1, "exactly one call");
+  assert.match(src, /useSyncExternalStore\(noopSubscribe, lastYear, \(\) => ""\)/);
+  assert.doesNotMatch(src, /placeholder=\{String\(taipeiYear/);
+});

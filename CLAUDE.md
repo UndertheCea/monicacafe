@@ -107,6 +107,7 @@ CSS v4 · PostgreSQL 17 · Redis 7 · JWT HS256 (15-min access / 7-day refresh).
 cd backend && gofmt -l . && go build ./... && go vet ./... && go test ./... -count=1
 # integration tests in a database of their own (they leave rows behind, #295):
 # TEST_DATABASE_URL=$(../scripts/test_db.sh) go test -race ./...
+# fuzz a parser (targets in */fuzz_test.go, #753): go test -run='^$' -fuzz=FuzzExpand -fuzztime=30s ./internal/search
 cd frontend && npm ci && npx tsc --noEmit && npm run lint && npm test && npm run build
 cd .. && docker compose config --quiet && ./scripts/check_brief.sh
 # full stack: docker compose up --build -d && ./scripts/smoke.sh

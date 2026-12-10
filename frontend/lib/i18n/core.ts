@@ -56,3 +56,22 @@ export function localeFromLang(lang: string | null | undefined): Locale {
 export function pick(locale: Locale, zh: string, en: string): string {
   return locale === "en" ? en : zh;
 }
+
+/**
+ * Locale from a `document.cookie` string (the `locale` cookie, as getLocale reads it on the server), for
+ * app/global-error.tsx: the root layout crashed, so there is no `<html lang>` to read (#759).
+ */
+export function localeFromCookie(cookie: string | null | undefined): Locale {
+  for (const part of (cookie ?? "").split(";")) {
+    const eq = part.indexOf("=");
+    if (eq < 0 || part.slice(0, eq).trim() !== LOCALE_COOKIE) continue;
+    let v = part.slice(eq + 1).trim();
+    try {
+      v = decodeURIComponent(v);
+    } catch {
+      // A malformed escape: compared as it is.
+    }
+    return isLocale(v) ? v : DEFAULT_LOCALE;
+  }
+  return DEFAULT_LOCALE;
+}

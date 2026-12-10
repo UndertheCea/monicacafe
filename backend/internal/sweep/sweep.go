@@ -5,7 +5,9 @@ package sweep
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
+	"runtime/debug"
 	"sync"
 	"time"
 
@@ -43,6 +45,9 @@ type Runner struct {
 	Locker Locker
 	// Observe, when set, is told about every run (metrics).
 	Observe func(job, outcome string, deleted int)
+	// OnPanic, when set, is told about a job that panicked (error reporting);
+	// the panic is recovered either way and the run counts as an error (#763).
+	OnPanic func(job string, recovered any, stack []byte)
 	Logger  *slog.Logger
 	wg      sync.WaitGroup
 }
@@ -114,7 +119,7 @@ func (r *Runner) runLocked(ctx context.Context, job Job) (string, int) {
 		release = rel
 	}
 	defer release()
-	n, err := job.Run(ctx)
+	n, err := r.run(ctx, job)
 	if err != nil {
 		if ctx.Err() == nil {
 			r.logger().Warn("sweep failed", "job", job.Name, "err", err, "deleted", n)
@@ -122,6 +127,23 @@ func (r *Runner) runLocked(ctx context.Context, job Job) (string, int) {
 		return OutcomeError, n
 	}
 	return OutcomeOK, n
+}
+
+// run calls job.Run, turning a panic into an error so one bad object (say, a
+// malformed S3 listing) can't take the whole API process down on every tick
+// of every instance (#763). The caller's deferred release still runs.
+func (r *Runner) run(ctx context.Context, job Job) (n int, err error) {
+	defer func() {
+		if p := recover(); p != nil {
+			stack := debug.Stack()
+			r.logger().Error("sweep panicked", "job", job.Name, "panic", fmt.Sprint(p), "stack", string(stack))
+			if r.OnPanic != nil {
+				r.OnPanic(job.Name, p, stack)
+			}
+			n, err = 0, fmt.Errorf("sweep %s panicked: %v", job.Name, p)
+		}
+	}()
+	return job.Run(ctx)
 }
 
 // PGLocker takes session-level Postgres advisory locks on a dedicated pool

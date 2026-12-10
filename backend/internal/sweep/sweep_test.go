@@ -3,7 +3,9 @@ package sweep
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -143,4 +145,44 @@ func TestPGLockerExcludes(t *testing.T) {
 		t.Fatalf("TryLock after release = %v, %v", ok, err)
 	}
 	rel2()
+}
+
+func TestRunOncePanic(t *testing.T) {
+	tests := []struct {
+		name  string
+		panic any
+		want  string
+	}{
+		{"string panic", "bad listing", "bad listing"},
+		{"error panic", errors.New("nil map"), "nil map"},
+		{"nil deref", nil, "nil pointer"},
+	}
+	for _, tc := range tests {
+		locker := &fakeLocker{acquired: true}
+		var outcome, gotJob string
+		var gotPanic any
+		r := &Runner{Locker: locker,
+			Observe: func(_, o string, _ int) { outcome = o },
+			OnPanic: func(job string, p any, stack []byte) {
+				gotJob, gotPanic = job, p
+				if len(stack) == 0 {
+					t.Errorf("%s: empty stack", tc.name)
+				}
+			}}
+		run := func(context.Context) (int, error) {
+			if tc.panic == nil {
+				var p *Job
+				_ = p.Name // nil pointer dereference
+			}
+			panic(tc.panic)
+		}
+		// Must not propagate: a panic here would fail the whole test binary.
+		r.RunOnce(context.Background(), Job{Name: "j", Key: 1, Every: time.Hour, Run: run})
+		if outcome != OutcomeError || gotJob != "j" || locker.released.Load() != 1 {
+			t.Errorf("%s: outcome=%q job=%q released=%d; want error, j, 1", tc.name, outcome, gotJob, locker.released.Load())
+		}
+		if s := fmt.Sprint(gotPanic); !strings.Contains(s, tc.want) {
+			t.Errorf("%s: panic value %q, want it to contain %q", tc.name, s, tc.want)
+		}
+	}
 }

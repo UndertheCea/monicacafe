@@ -119,7 +119,12 @@ func run() error {
 	// the pool closes; an advisory lock lets only one API instance run each.
 	sweepCtx, stopSweeps := context.WithCancel(ctx)
 	defer stopSweeps()
-	sweeps := &sweep.Runner{Locker: sweep.PGLocker{Pool: pool}, Observe: m.ObserveSweep, Logger: slog.Default()}
+	sweeps := &sweep.Runner{Locker: sweep.PGLocker{Pool: pool}, Observe: m.ObserveSweep, Logger: slog.Default(),
+		// A panicking sweep is recovered by the runner; count and report it (#763).
+		OnPanic: func(job string, p any, stack []byte) {
+			m.Panic()
+			reporter.Report(errreport.Event{Kind: "panic", Message: "sweep " + job + ": " + middleware.PanicText(p), Stack: string(stack)})
+		}}
 	pruneEvery, _ := cfg.TokenPruneEvery() // checked by cfg.Validate
 	if pruneEvery > 0 {
 		sweeps.Start(sweepCtx, pruneJob(st, pruneEvery))

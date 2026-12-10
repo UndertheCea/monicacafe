@@ -1215,3 +1215,29 @@ func TestErrMissingReference(t *testing.T) {
 		}
 	}
 }
+
+func TestCartWriteErr(t *testing.T) {
+	other := errors.New("boom")
+	cases := []struct {
+		name string
+		err  error
+		want string // error code; "" means the error passes through unchanged
+	}{
+		{"variant gone", &store.ConstraintError{Kind: store.ErrInvalidReference, Constraint: "cart_items_variant_id_fkey"}, CodeNotFound},
+		{"user gone", &store.ConstraintError{Kind: store.ErrInvalidReference, Constraint: "cart_items_user_id_fkey"}, CodeUnauthenticated},
+		{"other error", other, ""},
+		{"nil", nil, ""},
+	}
+	for _, tc := range cases {
+		got := cartWriteErr(tc.err)
+		if tc.want == "" {
+			if got != tc.err {
+				t.Errorf("%s: got %v, want %v unchanged", tc.name, got, tc.err)
+			}
+			continue
+		}
+		if c := codeOf(got); c != tc.want {
+			t.Errorf("%s: code %s, want %s", tc.name, c, tc.want)
+		}
+	}
+}

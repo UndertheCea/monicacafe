@@ -20,7 +20,8 @@ function tsxFiles(dir) {
 test("only app/layout.tsx renders <main>", () => {
   const offenders = [...tsxFiles(join(root, "app")), ...tsxFiles(join(root, "components"))]
     .map((p) => relative(root, p))
-    .filter((p) => p !== join("app", "layout.tsx"))
+    // global-error.tsx replaces the whole layout when it crashes (#759), so it owns its own <main>.
+    .filter((p) => p !== join("app", "layout.tsx") && p !== join("app", "global-error.tsx"))
     .filter((p) => /<main[\s>]/.test(readFileSync(join(root, p), "utf8")));
   assert.deepEqual(offenders, [], "pages and components render a <div>; the layout owns <main>");
 });

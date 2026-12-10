@@ -39,3 +39,25 @@ test("withTimeout still honours the caller's own signal", async () => {
   ctl.abort(new DOMException("gone", "AbortError"));
   await assert.rejects(p, (e) => e.name === "AbortError");
 });
+
+// #756 / #757: every side has a timeout; the browser's sits between the server's 8 s and nginx's 30 s.
+import { BROWSER_FETCH_TIMEOUT_MS, fetchTimeoutMs } from "../lib/fetch-timeout.ts";
+import { readFileSync } from "node:fs";
+
+test("server and browser timeouts: 8 s on the server, 15 s in the browser, below nginx's 30 s", () => {
+  assert.equal(fetchTimeoutMs(true), 8000);
+  assert.equal(fetchTimeoutMs(false), BROWSER_FETCH_TIMEOUT_MS);
+  assert.ok(BROWSER_FETCH_TIMEOUT_MS > 8000 && BROWSER_FETCH_TIMEOUT_MS < 30000);
+  const nginx = readFileSync(new URL("../../nginx/nginx.conf", import.meta.url), "utf8");
+  for (const m of nginx.matchAll(/proxy_read_timeout\s+(\d+)s;/g)) assert.ok(Number(m[1]) * 1000 > BROWSER_FETCH_TIMEOUT_MS);
+});
+
+test("every GraphQL client and every /api/auth call carries a timeout", () => {
+  const gql = readFileSync(new URL("../lib/graphql.ts", import.meta.url), "utf8");
+  const clients = [...gql.matchAll(/new GraphQLClient\(endpoint, \{([\s\S]*?)\}\);/g)].map((m) => m[1]);
+  assert.equal(clients.length, 4);
+  for (const c of clients) assert.match(c, /fetch: (sideTimeoutFetch|timeoutFetch)/);
+  const auth = readFileSync(new URL("../components/auth/AuthProvider.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(auth, /[^A-Za-z]fetch\(/, "AuthProvider uses browserTimeoutFetch, not bare fetch");
+  assert.equal(auth.match(/browserTimeoutFetch\(/g).length, 6);
+});

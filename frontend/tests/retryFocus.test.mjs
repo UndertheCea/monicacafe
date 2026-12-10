@@ -23,8 +23,8 @@ test("retryFocusStep: heading while loading, the new Try again on a second failu
 test("every in-page Try again is a RetryButton", () => {
   const root = new URL("..", import.meta.url).pathname;
   const walk = (d) => readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? walk(join(d, n)) : [join(d, n)]));
-  // Page-level crashes reload the whole page (ErrorState, app/error.tsx): nothing to keep focus in.
-  const allowed = new Set(["components/RetryButton.tsx", "components/ErrorState.tsx", "app/error.tsx"]);
+  // Page-level crashes reload the whole page (ErrorState, app/error.tsx, app/global-error.tsx #759): nothing to keep focus in.
+  const allowed = new Set(["components/RetryButton.tsx", "components/ErrorState.tsx", "app/error.tsx", "app/global-error.tsx"]);
   const out = [...walk(join(root, "components")), ...walk(join(root, "app"))]
     .filter((p) => /\.tsx$/.test(p) && !allowed.has(relative(root, p)))
     .filter((p) => readFileSync(p, "utf8").includes('"crash.retry"'))

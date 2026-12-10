@@ -15,6 +15,42 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 115 — 2026-12-10 — audit: hung requests, share previews, layout crash, concurrent writes (six slices)
+PR: #762
+
+No session PR was open (only dependabot's #252, TypeScript 7, still blocked by typescript-eslint's `typescript <6.1` peer), no
+question has a new owner answer, and every open slice (#219, #223, #226) is still blocked. Go / npm direct dependencies are current.
+Three Sonnet audits on angles not taken before:
+- A slow (not down) backend: the auth BFF's `authedClient` and every browser request had no timeout → #756, #757. Fine: SSR clients
+  (8 s), sitemap, `/api/health`. No `loading.tsx` stays deliberate (#156, `tests/noLoadingBoundary.test.mjs`). No `global-error.tsx` → #759.
+- Share previews / installability: no og:image on home, listings, map or photo-less coffees, no `metadataBase`, no theme colour
+  → #758. A web app manifest isn't worth it in Stage 1 (no offline / install use).
+- The same mutation twice at once (double-click, two tabs): no duplicates or drifting counters; two narrow races surfaced → #760, #761.
+  Not filed: `addComment` sent twice posts twice (rate limit only; the form disables its button while sending).
+
+### Shipped (one line per slice: area — what — key files)
+- #756 frontend — `authedClient` (change password, sign out everywhere, delete account in the BFF) times out at 8 s on the server (`lib/graphql.ts`).
+- #757 frontend — browser `/api/auth/*` calls and the browser GraphQL clients abort after 15 s (below nginx's 30 s) → UNAVAILABLE;
+  `sideTimeoutFetch` / `browserTimeoutFetch` / `fetchTimeoutMs` (`lib/fetch-timeout.ts`, `AuthProvider.tsx`, `tests/fetch-timeout.test.mjs`).
+- #758 frontend — `public/share.png` (1200 × 630, the icon's "m") is the og:image fallback with its size; `metadataBase` from
+  `SITE_URL`; `viewport` theme colour white, light only (`lib/seo.ts`, `app/layout.tsx`, `tests/seo.test.mjs`).
+- #759 frontend — `app/global-error.tsx`: the crash panel with its own `<html>` / `<body>`, locale from the cookie (`localeFromCookie` in `lib/i18n/core.ts`).
+- #760 backend — `addToCart` maps a racing option delete's FK refusal to NOT_FOUND via `cartWriteErr` (`graph/cart.go`).
+- #761 backend — `UpdateCommentBody` / `DeleteOwnComment` lock the comment `FOR UPDATE` before their report check; `CreateReport`
+  takes `FOR SHARE` on a reported comment (gone → NOT_FOUND) (`internal/store/comments.go`, `reports.go`, `comment_report_race_test.go`).
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, vet, `go test ./...`; integration tests for store + graph comment / report / cart (`-race`) against a local **PostgreSQL 16**
+  (no Docker daemon here; all 34 migrations apply on 16); the full `go test -race ./...` ran on 16 too (in the sub-agent's worktree).
+  The new #761 tests fail on the old store code (checked).
+- tsc, lint, `npm test` (601), `npm run build`; check_brief.
+- #758: `next start` build → home has og:image `https://<SITE_URL>/share.png` with 1200 × 630, `summary_large_image`, theme-color; `/share.png` 200.
+- #759: layout made to throw in a local build: zh-TW and en panels render at 390 / 1440 px (screenshots looked right).
+- NOT run locally: compose stack / smoke / e2e (no Docker daemon) — CI's `stack` job covers them on the PR. Postgres 17 only in CI.
+
+### Decisions / deferred
+- Browser timeout 15 s: above the server's 8 s (its JSON answer wins), below nginx's 30 s (a test reads nginx.conf). No new questions.
+
 ## Session 114 — 2026-12-10 — audit: text at 200% on phones, Go fuzzing (five slices)
 PR: #754
 

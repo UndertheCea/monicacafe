@@ -85,3 +85,18 @@ test("the language switch's accessible name starts with its visible text (WCAG 2
     assert.ok(t(locale, "lang.toggleAria").startsWith(visible), `${locale}: label starts with "${visible}"`);
   }
 });
+
+test("localeFromCookie reads the locale cookie for the root crash page (#759)", async () => {
+  const { localeFromCookie } = await import("../lib/i18n/core.ts");
+  const cases = [
+    ["locale=en", "en"],
+    ["a=1; locale=en; b=2", "en"],
+    ["mc_s=1;locale=zh-TW", "zh-TW"],
+    ["locale=fr", "zh-TW"],
+    ["xlocale=en", "zh-TW"],
+    ["locale=%E0%A4%A", "zh-TW"],
+    ["", "zh-TW"],
+    [undefined, "zh-TW"],
+  ];
+  for (const [cookie, want] of cases) assert.equal(localeFromCookie(cookie), want, String(cookie));
+});

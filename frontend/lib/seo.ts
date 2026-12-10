@@ -35,6 +35,13 @@ export interface ShareInput {
 const OG_LOCALE: Record<ShareLocale, string> = { "zh-TW": "zh_TW", en: "en_US" };
 
 /**
+ * The share picture for a page without one of its own (home, listings, map, a coffee without a photo,
+ * #758): the site icon's "m", black on white, 1200 × 630 (`public/share.png`; the mark sits in the
+ * middle so square crops keep it). Without it LINE / Facebook showed a bare text card for the home page.
+ */
+export const DEFAULT_SHARE_IMAGE = { path: "/share.png", width: 1200, height: 630 } as const;
+
+/**
  * Absolute http(s) URL for `src` against `base`, or null for anything else. A
  * root-relative `src` ("/x", not "//host") is appended to `base` so a path prefix
  * in SITE_URL ("https://x.com/tw") is kept, as the sitemap does (#528).
@@ -58,7 +65,11 @@ export function shareDescription(text: string, max = 160): string {
 
 export function shareMetadata(i: ShareInput) {
   const url = absoluteUrl(i.path, i.base) ?? i.base;
-  const image = i.images.map((s) => (s ? absoluteUrl(s, i.base) : null)).find((s) => s !== null) ?? null;
+  const own = i.images.map((s) => (s ? absoluteUrl(s, i.base) : null)).find((s) => s !== null) ?? null;
+  const fallback = own ? null : absoluteUrl(DEFAULT_SHARE_IMAGE.path, i.base);
+  const image = own ?? fallback;
+  // Only the default's size is known; a seller's photo goes without (crawlers measure it).
+  const size = fallback ? { width: DEFAULT_SHARE_IMAGE.width, height: DEFAULT_SHARE_IMAGE.height } : {};
   const description = shareDescription(i.description) || (i.fallback ? shareDescription(i.fallback) : "");
   const other: ShareLocale = i.locale === "en" ? "zh-TW" : "en";
   return {
@@ -72,7 +83,7 @@ export function shareMetadata(i: ShareInput) {
       description,
       locale: OG_LOCALE[i.locale],
       alternateLocale: [OG_LOCALE[other]],
-      ...(image ? { images: [{ url: image, alt: i.title }] } : {}),
+      ...(image ? { images: [{ url: image, alt: i.title, ...size }] } : {}),
     },
     twitter: {
       card: image ? ("summary_large_image" as const) : ("summary" as const),

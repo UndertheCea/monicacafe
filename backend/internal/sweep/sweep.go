@@ -29,8 +29,27 @@ type Job struct {
 	Every time.Duration
 	// RunNow runs once immediately instead of waiting one Every first.
 	RunNow bool
+	// Timeout bounds one run (its context is cancelled after it). Zero means
+	// DefaultTimeout(Every), so no run holds its lock connection for ever (#764).
+	Timeout time.Duration
 	// Run does the work and returns how many rows / objects it deleted.
 	Run func(ctx context.Context) (deleted int, err error)
+}
+
+// MaxTimeout caps the default per-run deadline.
+const MaxTimeout = 30 * time.Minute
+
+// DefaultTimeout is half the interval (so a run never overlaps the next tick
+// by much), at most MaxTimeout and at least one minute.
+func DefaultTimeout(every time.Duration) time.Duration {
+	return min(max(every/2, time.Minute), MaxTimeout)
+}
+
+func (j Job) timeout() time.Duration {
+	if j.Timeout > 0 {
+		return j.Timeout
+	}
+	return DefaultTimeout(j.Every)
 }
 
 // Outcomes reported to Observe.
@@ -72,6 +91,25 @@ func (r *Runner) Start(ctx context.Context, job Job) {
 // after the context given to Start is cancelled. Call it before closing the
 // database pool.
 func (r *Runner) Wait() { r.wg.Wait() }
+
+// WaitTimeout is Wait with a bound: it reports false when some job is still
+// running after d (one that ignores its cancelled context), so shutdown can
+// go on instead of hanging until the container is killed (#764).
+func (r *Runner) WaitTimeout(d time.Duration) bool {
+	done := make(chan struct{})
+	go func() {
+		r.wg.Wait()
+		close(done)
+	}()
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-done:
+		return true
+	case <-t.C:
+		return false
+	}
+}
 
 func (r *Runner) loop(ctx context.Context, job Job) {
 	ticker := time.NewTicker(job.Every)
@@ -133,6 +171,8 @@ func (r *Runner) runLocked(ctx context.Context, job Job) (string, int) {
 // malformed S3 listing) can't take the whole API process down on every tick
 // of every instance (#763). The caller's deferred release still runs.
 func (r *Runner) run(ctx context.Context, job Job) (n int, err error) {
+	ctx, cancel := context.WithTimeout(ctx, job.timeout())
+	defer cancel()
 	defer func() {
 		if p := recover(); p != nil {
 			stack := debug.Stack()

@@ -245,7 +245,7 @@ services:
     ports:
       - "127.0.0.1:${BACKEND_PORT:-4000}:4000"
     restart: unless-stopped
-    # SIGTERM: up to 10 s for in-flight requests, then the sweeps, then up to
+    # SIGTERM: up to 10 s for in-flight requests, then up to 5 s for the sweeps (#764), then up to
     # 3 s to flush error reports (cmd/server); Docker's 10 s default cut it off (#582).
     stop_grace_period: 20s
 

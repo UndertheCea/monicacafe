@@ -241,9 +241,16 @@ func run() error {
 	}
 	// Stop the sweeps and wait for them: they use the pool, which closes next.
 	stopSweeps()
-	sweeps.Wait()
+	if !sweeps.WaitTimeout(sweepShutdownWait) {
+		slog.Error("shutdown: a sweep did not stop in time; closing the pool anyway", "waited", sweepShutdownWait)
+	}
 	return serveErr
 }
+
+// sweepShutdownWait bounds how long shutdown waits for the sweeps after
+// cancelling them (#764); they all honour their context, so this is a backstop.
+// 10 s drain + 5 s + 3 s report flush stays inside compose's 20 s grace period.
+const sweepShutdownWait = 5 * time.Second
 
 // Advisory-lock keys, one per sweep ("moni" + 1, 2; scripts/migrate.sh uses
 // the bare 1836019305).

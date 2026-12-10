@@ -9,7 +9,7 @@ import { WORDMARK } from "@/lib/brand";
  * letters themselves are hidden from screen readers so the name isn't read twice.
  */
 export function Wordmark({ size = "md" }: { size?: "md" | "sm" }) {
-  const text = size === "md" ? "text-[1.625rem] sm:text-[2rem]" : "text-2xl";
+  const text = size === "md" ? "text-[clamp(20px,7vw,26px)] sm:text-[32px]" : "text-2xl";
   return (
     <Link
       href="/"

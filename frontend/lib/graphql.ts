@@ -1,15 +1,16 @@
 import { GraphQLClient, GraphQLRequestError } from "./gqlClient";
 import { UNAVAILABLE, parseGraphQLErrors, rateLimitedFromStatus, unavailableFromStatus } from "./errors";
 
-import { timeoutFetch } from "./fetch-timeout";
+import { sideTimeoutFetch, timeoutFetch } from "./fetch-timeout";
 import { browserGraphqlUrl, serverGraphqlUrl } from "./endpoint";
 
 // Server code talks to the backend directly (GRAPHQL_URL_INTERNAL, e.g.
 // http://backend:4000/graphql inside docker compose); the browser calls
 // /graphql on the page's own origin, behind nginx (lib/endpoint.ts, #210).
-// The server-side clients use timeoutFetch (8 s, lib/fetch-timeout.ts, #529) so a hung
-// backend fails with UNAVAILABLE instead of hanging the render; a TimeoutError is not a
-// GraphQLRequestError, so toApiError already maps it to UNAVAILABLE.
+// Every client times out (lib/fetch-timeout.ts): 8 s on the server (#529, the auth BFF too, #756),
+// 15 s in the browser (#757), so a hung backend fails with UNAVAILABLE instead of hanging a render
+// or leaving a button disabled; a TimeoutError is not a GraphQLRequestError, so toApiError already
+// maps it to UNAVAILABLE.
 const env = {
   nodeEnv: process.env.NODE_ENV,
   publicUrl: process.env.NEXT_PUBLIC_GRAPHQL_URL,
@@ -18,7 +19,7 @@ const env = {
 const endpoint = typeof window === "undefined" ? serverGraphqlUrl(env) : browserGraphqlUrl(env, window.location.origin);
 
 export const gqlClient = new GraphQLClient(endpoint, {
-  ...(typeof window === "undefined" ? { fetch: timeoutFetch } : {}),
+  fetch: sideTimeoutFetch,
   credentials: "include",
   // Catalogue data changes often in Stage 1; never serve stale lists.
   cache: "no-store",
@@ -49,6 +50,7 @@ export function authedClient(accessToken: string, xff?: string) {
   if (xff) headers["X-Forwarded-For"] = xff;
   return new GraphQLClient(endpoint, {
     headers,
+    fetch: sideTimeoutFetch,
     credentials: "include",
     cache: "no-store",
   });

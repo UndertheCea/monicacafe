@@ -9,6 +9,7 @@ import { ApiError, authedClient, toApiError, unavailable, type TypedDocument } f
 import type { SessionErrorBody, SessionPayload, SessionUser } from "@/lib/auth/session";
 import { bfcacheRestoreAction, clearSessionHintCookie, createAuthEpoch, hasSessionHint, nextSessionKey, type SessionKey, localExpiry, refreshDelayMs, refreshOutcome, refreshRetryDelayMs } from "@/lib/auth/token";
 import { rateLimitedFromStatus, retryAfterSeconds } from "@/lib/errors";
+import { browserTimeoutFetch } from "@/lib/fetch-timeout";
 import { forgetCartOnUserSwitch } from "@/lib/cartStore";
 
 type State =
@@ -67,7 +68,7 @@ function refreshSession(): Promise<SessionPayload | null> {
     const run = async (): Promise<SessionPayload | null> => {
       let res: Response;
       try {
-        res = await fetch("/api/auth/refresh", { method: "POST", credentials: "same-origin" });
+        res = await browserTimeoutFetch("/api/auth/refresh", { method: "POST", credentials: "same-origin" });
       } catch {
         throw unavailable();
       }
@@ -107,7 +108,7 @@ async function asError(res: Response): Promise<ApiError> {
 async function postAuth(action: "login" | "register", body: Record<string, string>): Promise<SessionPayload> {
   let res: Response;
   try {
-    res = await fetch(`/api/auth/${action}`, {
+    res = await browserTimeoutFetch(`/api/auth/${action}`, {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
@@ -267,7 +268,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       await inflight?.catch(() => null);
       // The route handler revokes the session named by the httpOnly cookie.
-      const res = await withRefreshLock(() => fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" }));
+      const res = await withRefreshLock(() => browserTimeoutFetch("/api/auth/logout", { method: "POST", credentials: "same-origin" }));
       cleared = res.ok;
     } finally {
       // Not cleared by the handler (offline, proxy error): drop the hint here,
@@ -283,7 +284,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logoutEverywhere = useCallback(async () => {
     const send = async (token: string) => {
       try {
-        return await fetch("/api/auth/logout-all", {
+        return await browserTimeoutFetch("/api/auth/logout-all", {
           method: "POST",
           credentials: "same-origin",
           headers: { Authorization: `Bearer ${token}` },
@@ -314,7 +315,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     async (password: string) => {
       const send = async (token: string) => {
         try {
-          return await fetch("/api/auth/delete-account", {
+          return await browserTimeoutFetch("/api/auth/delete-account", {
             method: "POST",
             credentials: "same-origin",
             headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
@@ -354,7 +355,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const send = (token: string) =>
         withRefreshLock(async () => {
           try {
-            return await fetch("/api/auth/password", {
+            return await browserTimeoutFetch("/api/auth/password", {
               method: "POST",
               credentials: "same-origin",
               headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },

@@ -231,7 +231,7 @@ test("changePassword can't be overtaken by a refresh (#495)", async () => {
   const start = src.indexOf("const changePassword = useCallback(");
   assert.ok(start >= 0);
   const body = src.slice(start, src.indexOf("useCallback(", start + 36));
-  const post = body.indexOf('fetch("/api/auth/password"');
+  const post = body.indexOf('Fetch("/api/auth/password"'); // browserTimeoutFetch (#757)
   assert.ok(post > 0);
   assert.ok(body.slice(0, post).includes("withRefreshLock("), "the password request runs under the refresh lock");
   const wait = body.indexOf("await inflight");

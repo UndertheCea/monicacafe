@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import {
   absoluteUrl,
   coffeeJsonLd,
+  DEFAULT_SHARE_IMAGE,
   errorPageMetadata,
   listingCanonicalPath,
   listingRobots,
@@ -68,11 +69,23 @@ test("shareMetadata: canonical, locales and the first usable image", () => {
   assert.equal(m.twitter.card, "summary_large_image");
 });
 
-test("shareMetadata without images uses a small card and no image tags", () => {
-  const m = shareMetadata({ base, path: "/shops/moni", title: "Moni", description: "", images: [null], locale: "en" });
+test("shareMetadata without a usable image falls back to the site's share picture (#758)", () => {
+  const m = shareMetadata({ base, path: "/shops/moni", title: "Moni", description: "", images: [null, "javascript:x"], locale: "en" });
   assert.equal(m.openGraph.locale, "en_US");
-  assert.equal("images" in m.openGraph, false);
-  assert.equal(m.twitter.card, "summary");
+  assert.deepEqual(m.openGraph.images, [{ url: "https://moni.cafe/share.png", alt: "Moni", width: 1200, height: 630 }]);
+  assert.deepEqual(m.twitter.images, ["https://moni.cafe/share.png"]);
+  assert.equal(m.twitter.card, "summary_large_image");
+  // A path prefix in SITE_URL is kept.
+  const p = shareMetadata({ base: "https://x.com/tw", path: "/", title: "M", description: "", images: [], locale: "zh-TW" });
+  assert.equal(p.openGraph.images[0].url, "https://x.com/tw/share.png");
+});
+
+test("the default share picture exists at its stated size", () => {
+  const png = readFileSync(new URL("../public" + DEFAULT_SHARE_IMAGE.path, import.meta.url));
+  assert.equal(png.subarray(1, 4).toString("latin1"), "PNG");
+  assert.equal(png.readUInt32BE(16), DEFAULT_SHARE_IMAGE.width);
+  assert.equal(png.readUInt32BE(20), DEFAULT_SHARE_IMAGE.height);
+  assert.ok(png.length < 300_000, "small enough for every crawler");
 });
 
 const coffee = {

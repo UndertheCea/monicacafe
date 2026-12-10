@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter_Tight } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/components/auth/AuthProvider";
@@ -12,6 +12,7 @@ import { getLocale } from "@/lib/i18n/server";
 import { REQUEST_SEARCH_HEADER } from "@/lib/navMenu";
 import { headers } from "next/headers";
 import { buttonClass } from "@/lib/ui";
+import { siteBase } from "@/lib/sitemap";
 
 // Body text uses the system stack (Tailwind's font-sans); Geist / Geist Mono were loaded but never mapped, so
 // they were dropped in #234. The only web font is the wordmark's.
@@ -27,6 +28,8 @@ const wordmarkFont = Inter_Tight({
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
   return {
+    // File-convention images (apple-icon, icon) resolve against the public origin, not localhost (#758).
+    metadataBase: new URL(siteBase(process.env.SITE_URL) + "/"),
     title: {
       default: pageTitle(),
       template: pageTitle("%s"),
@@ -35,6 +38,9 @@ export async function generateMetadata(): Promise<Metadata> {
     keywords: t(locale, "site.keywords"),
   };
 }
+
+// Browser chrome (mobile address bar, task switcher) in the page's white, light only (#758).
+export const viewport: Viewport = { themeColor: "#ffffff", colorScheme: "light" };
 
 export default async function RootLayout({
   children,

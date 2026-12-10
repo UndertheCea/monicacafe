@@ -15,6 +15,42 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 114 — 2026-12-10 — audit: text at 200% on phones, Go fuzzing (four slices)
+PR: #PRNUM
+
+No session PR was open (only dependabot's #252, TypeScript 7, still blocked by typescript-eslint 8.75's `typescript <6.1` peer), no
+question has a new owner answer, and every open slice (#219, #223, #226) is still blocked. Angles not yet taken:
+- Sonnet audit, reflow at 320 px / text resize / text spacing / keyboard only: the header overflowed at 200% root font size → #751, and
+  #752 makes e2e guard every layout page at that size. Fine: text spacing (1.4.12) on all renderable pages, the drawer (native modal
+  `<dialog>`, Esc, focus return), every confirm / prompt refocuses its trigger, global `:focus-visible` outline, admin tables scroll
+  inside `overflow-x-auto`.
+- Sonnet fuzzing (never done before) of search, twfmt, money, client IP, storage keys, ECPay and the graph text helpers: no defects;
+  the targets became #753. `search.key` isn't idempotent on invalid UTF-8, which can't reach it (encoding/json replaces bad bytes).
+- A dead-code audit (deadcode / staticcheck via `go run …@version`) was refused by the sandbox; not run.
+- `go list -m -u`: x/crypto and x/text had updates dependabot hadn't opened → #750.
+
+### Shipped (one line per slice: area — what — key files)
+- #750 backend — golang.org/x/crypto 0.61.0, x/text 0.45.0 (+ x/sys, x/tools via tidy) (`backend/go.mod`).
+- #751 frontend — `ICON_BUTTON` is `h-[44px] w-[44px]` (icons, not text), the header wordmark `text-[clamp(20px,7vw,26px)]
+  sm:text-[32px]` (a logo, exempt from 1.4.4); at 390 px × 200% the page was 471 px wide, now 390 (`lib/ui.ts`, `Wordmark.tsx`,
+  `CartLink.tsx`, `tests/headerReflow.test.mjs`).
+- #752 cross-cutting — `e2e/layout.test.mjs` runs its 13 pages again with `html { font-size: 200% }` (context `bypassCSP` for the
+  injected style).
+- #753 backend — 13 `Fuzz*` targets in `fuzz_test.go` of search, twfmt, money, middleware, storage, ecpay, graph; CLAUDE.md verify
+  block says how to fuzz one.
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, go vet, **`go test ./...` incl. integration tests** against `postgres:17-alpine` in Docker (`scripts/test_db.sh`); each fuzz
+  target fuzzed 20–40 s; tsc, lint, `npm test` (597), `npm run build`; compose config; check_brief.
+- #751 with Playwright against `next start`: /login at 320 / 390 px × 100 / 150 / 200% has no sideways scroll; screenshots at 390 and
+  1440 px look as before. 11 pages at 390 px × 200% checked without a backend (only the closed search field sits past the edge, inside
+  a closed `<details>`, no scroll).
+- NOT run locally: the full compose stack / smoke / e2e (`docker compose build` can't verify the session proxy's TLS inside the build),
+  so #752's backend-backed pages (coffee, shop, dashboard, account) at 200% are first checked by CI's `stack` job on the PR.
+
+### Decisions / deferred
+- Icon buttons no longer grow with the text size (still 44 px tap targets); text around them still does. No new questions.
+
 ## Session 113 — 2026-12-09 — dependabot bumps + age keys, private data out of logs, shellcheck (four slices)
 PR: #749
 

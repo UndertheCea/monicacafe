@@ -155,9 +155,20 @@ func (r *Resolver) addToCart(ctx context.Context, variantID string, quantity int
 		return tx.SetCartLine(ctx, c.UserID, variantID, quantity, cv.Variant.PriceTWD)
 	})
 	if err != nil {
-		return nil, err
+		return nil, cartWriteErr(err)
 	}
 	return r.loadCart(ctx, c.UserID)
+}
+
+// cartWriteErr maps the foreign-key refusal of a cart line insert: a seller
+// who hard-deletes the option between the read and the insert makes it
+// NOT_FOUND, not INTERNAL; the buyer's own row gone is UNAUTHENTICATED (#760).
+// Any other error passes through.
+func cartWriteErr(err error) error {
+	if errors.Is(err, store.ErrInvalidReference) {
+		return errMissingReference(err, "variant")
+	}
+	return err
 }
 
 func (r *Resolver) updateCartItem(ctx context.Context, id string, quantity int) (*model.Cart, error) {

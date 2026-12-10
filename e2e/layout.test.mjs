@@ -68,7 +68,8 @@ for (const [size, css] of SIZES) {
             scroll: document.documentElement.scrollWidth,
             // The widest elements that stick out past the viewport, to name the culprit in the failure message.
             wide: [...document.querySelectorAll("body *")]
-              .filter((el) => el.getBoundingClientRect().right > document.documentElement.clientWidth + 1)
+              // Visible ones only: the closed header search field sits past the edge without widening the page.
+              .filter((el) => el.getBoundingClientRect().right > document.documentElement.clientWidth + 1 && el.checkVisibility())
               .slice(0, 5)
               .map((el) => `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 60)}`),
           }));

@@ -3,7 +3,9 @@ package sweep
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -143,4 +145,132 @@ func TestPGLockerExcludes(t *testing.T) {
 		t.Fatalf("TryLock after release = %v, %v", ok, err)
 	}
 	rel2()
+}
+
+func TestRunOncePanic(t *testing.T) {
+	tests := []struct {
+		name  string
+		panic any
+		want  string
+	}{
+		{"string panic", "bad listing", "bad listing"},
+		{"error panic", errors.New("nil map"), "nil map"},
+		{"nil deref", nil, "nil pointer"},
+	}
+	for _, tc := range tests {
+		locker := &fakeLocker{acquired: true}
+		var outcome, gotJob string
+		var gotPanic any
+		r := &Runner{Locker: locker,
+			Observe: func(_, o string, _ int) { outcome = o },
+			OnPanic: func(job string, p any, stack []byte) {
+				gotJob, gotPanic = job, p
+				if len(stack) == 0 {
+					t.Errorf("%s: empty stack", tc.name)
+				}
+			}}
+		run := func(context.Context) (int, error) {
+			if tc.panic == nil {
+				var p *Job
+				_ = p.Name // nil pointer dereference
+			}
+			panic(tc.panic)
+		}
+		// Must not propagate: a panic here would fail the whole test binary.
+		r.RunOnce(context.Background(), Job{Name: "j", Key: 1, Every: time.Hour, Run: run})
+		if outcome != OutcomeError || gotJob != "j" || locker.released.Load() != 1 {
+			t.Errorf("%s: outcome=%q job=%q released=%d; want error, j, 1", tc.name, outcome, gotJob, locker.released.Load())
+		}
+		if s := fmt.Sprint(gotPanic); !strings.Contains(s, tc.want) {
+			t.Errorf("%s: panic value %q, want it to contain %q", tc.name, s, tc.want)
+		}
+	}
+}
+
+func TestDefaultTimeout(t *testing.T) {
+	tests := []struct{ every, want time.Duration }{
+		{time.Minute, time.Minute},
+		{10 * time.Minute, 5 * time.Minute},
+		{time.Hour, 30 * time.Minute},
+		{6 * time.Hour, MaxTimeout},
+	}
+	for _, tc := range tests {
+		if got := DefaultTimeout(tc.every); got != tc.want {
+			t.Errorf("DefaultTimeout(%v) = %v, want %v", tc.every, got, tc.want)
+		}
+	}
+}
+
+func TestRunOnceDeadline(t *testing.T) {
+	tests := []struct {
+		name    string
+		job     Job
+		wantMax time.Duration
+	}{
+		{"explicit timeout", Job{Timeout: 20 * time.Millisecond, Every: time.Hour}, 20 * time.Millisecond},
+		{"default from Every", Job{Every: 4 * time.Minute}, 2 * time.Minute},
+	}
+	for _, tc := range tests {
+		var left time.Duration
+		var outcome string
+		job := tc.job
+		job.Name = "j"
+		job.Run = func(ctx context.Context) (int, error) {
+			d, ok := ctx.Deadline()
+			if !ok {
+				t.Fatalf("%s: run has no deadline", tc.name)
+			}
+			left = time.Until(d)
+			if tc.job.Timeout > 0 { // a run that waits on its context ends at the deadline
+				<-ctx.Done()
+				return 0, ctx.Err()
+			}
+			return 0, nil
+		}
+		r := &Runner{Observe: func(_, o string, _ int) { outcome = o }}
+		r.RunOnce(context.Background(), job)
+		if left <= 0 || left > tc.wantMax {
+			t.Errorf("%s: deadline in %v, want (0, %v]", tc.name, left, tc.wantMax)
+		}
+		wantOutcome := OutcomeOK
+		if tc.job.Timeout > 0 {
+			wantOutcome = OutcomeError
+		}
+		if outcome != wantOutcome {
+			t.Errorf("%s: outcome %q, want %q", tc.name, outcome, wantOutcome)
+		}
+	}
+}
+
+func TestWaitTimeout(t *testing.T) {
+	tests := []struct {
+		name      string
+		ignoreCtx bool
+		want      bool
+	}{
+		{"jobs stop on cancel", false, true},
+		{"a job ignores its context", true, false},
+	}
+	for _, tc := range tests {
+		stuck := make(chan struct{})
+		ctx, cancel := context.WithCancel(context.Background())
+		r := &Runner{}
+		started := make(chan struct{})
+		r.Start(ctx, Job{Name: "j", Every: time.Hour, RunNow: true, Timeout: time.Hour, Run: func(ctx context.Context) (int, error) {
+			close(started)
+			if tc.ignoreCtx {
+				<-stuck
+			} else {
+				<-ctx.Done()
+			}
+			return 0, nil
+		}})
+		<-started
+		cancel()
+		if got := r.WaitTimeout(50 * time.Millisecond); got != tc.want {
+			t.Errorf("%s: WaitTimeout = %v, want %v", tc.name, got, tc.want)
+		}
+		close(stuck)
+		r.Wait()
+	}
 }

@@ -1,7 +1,7 @@
 // Sitemap helpers (lib/sitemap.ts). Run with `npm test`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DEFAULT_SITE_URL, laterDate, pageOffsets, siteBase, sitemapEntries } from "../lib/sitemap.ts";
+import { DEFAULT_SITE_URL, laterDate, pageOffsets, siteBase, sitemapCapWarning, sitemapEntries } from "../lib/sitemap.ts";
 
 test("siteBase normalises SITE_URL", () => {
   const cases = [
@@ -75,4 +75,13 @@ test("sitemapEntries sets lastmod: coffees their own, shops the latest of shop a
   assert.equal(lm["/coffees/1"], "2026-03-01T00:00:00.000Z");
   assert.equal(lm["/coffees/3"], undefined);
   assert.ok(!("lastModified" in got[0]), "no undefined key on static entries");
+});
+
+test("sitemapCapWarning warns only when the total exceeds the cap (#766)", () => {
+  assert.equal(sitemapCapWarning("shops", 20_000, 20_000), null);
+  assert.equal(sitemapCapWarning("shops", 0, 20_000), null);
+  const w = sitemapCapWarning("coffees", 20_001, 20_000);
+  assert.match(w, /coffees/);
+  assert.match(w, /20001/);
+  assert.match(w, /20000/);
 });

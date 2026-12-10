@@ -97,8 +97,11 @@ export function shareMetadata(i: ShareInput) {
 /**
  * Canonical path of a listing page (/coffees, /shops): filters, sort and search are dropped so every
  * combination points at one URL; only the page number is kept (page 1 = the bare path) (#195).
+ * When `filtered` (a filter, sort or search is active) the page shows different content from the
+ * unfiltered page N, so the canonical is the bare base path (#765).
  */
-export function listingCanonicalPath(base: string, page: number): string {
+export function listingCanonicalPath(base: string, page: number, filtered = false): string {
+  if (filtered) return base;
   const n = Number.isSafeInteger(page) && page > 1 ? page : 1;
   return n > 1 ? `${base}?page=${n}` : base;
 }

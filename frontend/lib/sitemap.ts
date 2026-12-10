@@ -23,6 +23,11 @@ export function pageOffsets(total: number, size: number, maxItems: number): numb
   return out;
 }
 
+/** A warning when a catalogue kind has more rows than one sitemap file lists (the rest are left out), else null (#766). */
+export function sitemapCapWarning(kind: string, total: number, cap: number): string | null {
+  return total > cap ? `sitemap: ${kind} total ${total} exceeds the cap of ${cap}; ${total - cap} left out of the sitemap` : null;
+}
+
 export interface SitemapEntry {
   url: string;
   changeFrequency: "daily" | "weekly";

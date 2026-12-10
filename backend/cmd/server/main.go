@@ -119,7 +119,12 @@ func run() error {
 	// the pool closes; an advisory lock lets only one API instance run each.
 	sweepCtx, stopSweeps := context.WithCancel(ctx)
 	defer stopSweeps()
-	sweeps := &sweep.Runner{Locker: sweep.PGLocker{Pool: pool}, Observe: m.ObserveSweep, Logger: slog.Default()}
+	sweeps := &sweep.Runner{Locker: sweep.PGLocker{Pool: pool}, Observe: m.ObserveSweep, Logger: slog.Default(),
+		// A panicking sweep is recovered by the runner; count and report it (#763).
+		OnPanic: func(job string, p any, stack []byte) {
+			m.Panic()
+			reporter.Report(errreport.Event{Kind: "panic", Message: "sweep " + job + ": " + middleware.PanicText(p), Stack: string(stack)})
+		}}
 	pruneEvery, _ := cfg.TokenPruneEvery() // checked by cfg.Validate
 	if pruneEvery > 0 {
 		sweeps.Start(sweepCtx, pruneJob(st, pruneEvery))
@@ -236,9 +241,16 @@ func run() error {
 	}
 	// Stop the sweeps and wait for them: they use the pool, which closes next.
 	stopSweeps()
-	sweeps.Wait()
+	if !sweeps.WaitTimeout(sweepShutdownWait) {
+		slog.Error("shutdown: a sweep did not stop in time; closing the pool anyway", "waited", sweepShutdownWait)
+	}
 	return serveErr
 }
+
+// sweepShutdownWait bounds how long shutdown waits for the sweeps after
+// cancelling them (#764); they all honour their context, so this is a backstop.
+// 10 s drain + 5 s + 3 s report flush stays inside compose's 20 s grace period.
+const sweepShutdownWait = 5 * time.Second
 
 // Advisory-lock keys, one per sweep ("moni" + 1, 2; scripts/migrate.sh uses
 // the bare 1836019305).

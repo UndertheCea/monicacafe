@@ -67,7 +67,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
     title,
     ...shareMetadata({
       base: siteBase(process.env.SITE_URL),
-      path: listingCanonicalPath("/coffees", page),
+      path: listingCanonicalPath("/coffees", page, Object.keys(filter).length > 0 || parsed.sort !== ""),
       title,
       description: t(locale, "coffees.subtitle"),
       images: [],

@@ -15,6 +15,42 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 116 — 2026-12-10 — audit: background sweeps, listing canonicals, sitemap cap, hydration (five slices)
+PR: #TBD
+
+No session PR was open (only dependabot's #252, TypeScript 7, still blocked by typescript-eslint's peer range), no question has a
+new owner answer, and every open slice (#219, #223, #226) is still blocked. Go / npm direct dependencies are current. Three Sonnet
+audits on angles not taken before:
+- Background work (sweeps, River): no panic recovery in `sweep.Runner` → #763; no per-run deadline and an unbounded `Wait` at
+  shutdown → #764. Fine: advisory locks, batch termination, statement timeout, media sweep caps, worker drain. Not filed: startup
+  jitter (the lock makes a re-run on deploy harmless); River job options (only `noop` exists; set them with the first real job);
+  stock-hold expiry (part of the #205 order work).
+- Crawl / HTTP status: filtered page 2+ canonicalised to the unfiltered page N → #765; the sitemap cap is silent → #766. Fine: real
+  404s for missing / hidden coffees and shops (smoke checks them), robots + noindex pairing, `?page=` clamping, sitemap lastmod.
+  Past-the-end `?page=` stays 200 + noindex (deliberate, #402).
+- Dates / numbers / hydration: every date goes through Asia/Taipei; NT$ formatting is locale-independent; one hydration edge → #767.
+
+### Shipped (one line per slice: area — what — key files)
+- #763 backend — `sweep.Runner` recovers a panicking job (logged with stack, `OnPanic` → panics metric + error report), outcome
+  error, lock still released (`internal/sweep/sweep.go`, `cmd/server/main.go`).
+- #764 backend — `Job.Timeout` (default half of `Every`, 1–30 min) bounds each run; `Runner.WaitTimeout`, server waits ≤ 5 s for
+  sweeps (10 s drain + 5 s + 3 s flush < compose's 20 s grace) (`sweep.go`, `main.go`, `docker-compose.yml` comment).
+- #765 frontend — `listingCanonicalPath(base, page, filtered)`: any filter / sort / search → the bare base path (`lib/seo.ts`,
+  `app/coffees/page.tsx`, `app/shops/page.tsx`).
+- #766 frontend — `sitemapCapWarning` logs when shops / coffees exceed `MAX_PER_KIND` (`lib/sitemap.ts`, `app/sitemap.ts`).
+- #767 frontend — harvest-year placeholder via `useSyncExternalStore` (empty on the server, last Taipei year after hydration)
+  (`components/dashboard/ProvenanceFields.tsx`).
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, build, vet; `go test -race ./...` with `TEST_DATABASE_URL` against a local **PostgreSQL 16** (all 34 migrations apply);
+  new table tests: panicking job (string / error / nil deref), deadlines, `WaitTimeout`, `DefaultTimeout`.
+- tsc, lint, `npm test` (605), `npm run build`; check_brief.
+- NOT run locally: compose stack / smoke / e2e (no Docker daemon) — CI's `stack` job covers them. Postgres 17 only in CI.
+
+### Decisions / deferred
+- Sweep run deadline defaults to half the interval, capped at 30 min (media cleanup: 6 h → 30 min; the rest waits for the next tick).
+  No new questions.
+
 ## Session 115 — 2026-12-10 — audit: hung requests, share previews, layout crash, concurrent writes (six slices)
 PR: #762
 

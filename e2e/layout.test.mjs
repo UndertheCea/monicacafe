@@ -15,7 +15,8 @@ let coffeePath;
 
 before(async () => {
   browser = await launch();
-  ctx = await browser.newContext({ baseURL: BASE_URL, viewport: VIEWPORT });
+  // bypassCSP: the 200% pass injects a style tag next to the nonce'd ones (#752).
+  ctx = await browser.newContext({ baseURL: BASE_URL, viewport: VIEWPORT, bypassCSP: true });
   await ctx.addCookies([{ name: "locale", value: "en", url: BASE_URL }]);
   page = await ctx.newPage();
   await step(page, "layout-setup", async () => {
@@ -46,27 +47,38 @@ const pages = [
   ["cart", "/cart", READY.emptyCart],
 ];
 
-describe("no horizontal scrolling at 390 px", () => {
-  for (const [label, path, client] of pages) {
-    it(label, async () => {
-      await step(page, `layout-${label}`, async () => {
-        await page.goto(typeof path === "function" ? path() : path);
-        await page.waitForLoadState("networkidle");
-        if (client) await loaded(page, client);
-        const m = await page.evaluate(() => ({
-          client: document.documentElement.clientWidth,
-          scroll: document.documentElement.scrollWidth,
-          // The widest elements that stick out past the viewport, to name the culprit in the failure message.
-          wide: [...document.querySelectorAll("body *")]
-            .filter((el) => el.getBoundingClientRect().right > document.documentElement.clientWidth + 1)
-            .slice(0, 5)
-            .map((el) => `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 60)}`),
-        }));
-        assert.ok(
-          m.scroll <= m.client,
-          `${label}: page is ${m.scroll}px wide in a ${m.client}px viewport; sticking out: ${m.wide.join(" | ")}`,
-        );
+// #752: the same pages with the text at 200% (WCAG 1.4.4 / 1.4.10), as Android's and desktop browsers' text-size
+// settings do it: they scale the root font size, so anything sized in rem doubles. The header once grew to 471 px (#751).
+const SIZES = [
+  ["390 px", null],
+  ["390 px, text at 200%", "html { font-size: 200% !important; }"],
+];
+
+for (const [size, css] of SIZES) {
+  describe(`no horizontal scrolling at ${size}`, () => {
+    for (const [label, path, client] of pages) {
+      it(label, async () => {
+        await step(page, `layout-${label}${css ? "-200" : ""}`, async () => {
+          await page.goto(typeof path === "function" ? path() : path);
+          await page.waitForLoadState("networkidle");
+          if (client) await loaded(page, client);
+          if (css) await page.addStyleTag({ content: css });
+          const m = await page.evaluate(() => ({
+            client: document.documentElement.clientWidth,
+            scroll: document.documentElement.scrollWidth,
+            // The widest elements that stick out past the viewport, to name the culprit in the failure message.
+            wide: [...document.querySelectorAll("body *")]
+              // Visible ones only: the closed header search field sits past the edge without widening the page.
+              .filter((el) => el.getBoundingClientRect().right > document.documentElement.clientWidth + 1 && el.checkVisibility())
+              .slice(0, 5)
+              .map((el) => `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 60)}`),
+          }));
+          assert.ok(
+            m.scroll <= m.client,
+            `${label} (${size}): page is ${m.scroll}px wide in a ${m.client}px viewport; sticking out: ${m.wide.join(" | ")}`,
+          );
+        });
       });
-    });
-  }
-});
+    }
+  });
+}

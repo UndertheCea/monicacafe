@@ -172,9 +172,11 @@ export function CoffeeDetailView({
           )}
         </section>
 
-        <Card as="aside" className="mt-8 flex items-center gap-4 p-4">
+        {/* Wraps: at 200% text the logo, name and "Visit shop" don't fit one phone row (#755); the name's small
+            basis keeps them on one row at normal sizes, however long the name (it truncates). */}
+        <Card as="aside" className="mt-8 flex flex-wrap items-center gap-4 p-4">
           <ShopLogo name={coffee.shop.name} logoUrl={coffee.shop.logoUrl} size="sm" />
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 basis-24">
             <p className="text-xs text-muted">{t(locale, "coffee.soldBy")}</p>
             <p className="truncate font-semibold text-ink">{coffee.shop.name}</p>
           </div>

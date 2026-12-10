@@ -46,7 +46,7 @@ export function buttonClass({
 
 /** A round icon-only button (☰, ×, ↑ / ↓): 44 × 44 px, outlined. */
 export const ICON_BUTTON =
-  "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line bg-white text-ink motion-safe:transition-colors hover:border-ink disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:border-line";
+  "inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-full border border-line bg-white text-ink motion-safe:transition-colors hover:border-ink disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:border-line";
 
 /**
  * Text inputs, selects and textareas. 44 px tall; the border turns red when `aria-invalid` is set, so a field marked

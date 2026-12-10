@@ -45,7 +45,7 @@ export function CartLink({ locale }: { locale: Locale }) {
     <Link
       href="/cart"
       aria-label={t(locale, label.key, label.vars)}
-      className={ICON_BUTTON.replace("w-11", "min-w-11 gap-1 px-3")}
+      className={ICON_BUTTON.replace("w-[44px]", "min-w-[44px] gap-1 px-3")}
     >
       <svg aria-hidden="true" viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.75">
         <path d="M4.5 7h11l-.8 9.5h-9.4L4.5 7Z" strokeLinejoin="round" />

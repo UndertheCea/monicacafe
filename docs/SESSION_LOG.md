@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 115 — 2026-12-10 — audit: hung requests, share previews, layout crash, concurrent writes (six slices)
-PR: #PR
+PR: #762
 
 No session PR was open (only dependabot's #252, TypeScript 7, still blocked by typescript-eslint's `typescript <6.1` peer), no
 question has a new owner answer, and every open slice (#219, #223, #226) is still blocked. Go / npm direct dependencies are current.

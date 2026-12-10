@@ -266,6 +266,20 @@ test("listingCanonicalPath keeps only the page number (#195)", () => {
   for (const [base, page, want] of cases) assert.equal(listingCanonicalPath(base, page), want, `${base} ${page}`);
 });
 
+test("listingCanonicalPath: a filtered, sorted or searched listing canonicalises to the bare path (#765)", () => {
+  assert.equal(listingCanonicalPath("/coffees", 2, true), "/coffees");
+  assert.equal(listingCanonicalPath("/shops", 5, true), "/shops");
+  assert.equal(listingCanonicalPath("/coffees", 1, true), "/coffees");
+  assert.equal(listingCanonicalPath("/coffees", 2, false), "/coffees?page=2");
+  assert.equal(listingCanonicalPath("/shops", 3), "/shops?page=3");
+});
+
+test("listing pages tell listingCanonicalPath when filters, sort or search are active (#765)", () => {
+  const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+  assert.match(read("app/coffees/page.tsx"), /listingCanonicalPath\("\/coffees", page, Object\.keys\(filter\)\.length > 0 \|\| parsed\.sort !== ""\)/);
+  assert.match(read("app/shops/page.tsx"), /listingCanonicalPath\("\/shops", page, Boolean\(q \|\| city \|\| sort\)\)/);
+});
+
 test("listingRobots: keyword-search results are noindex, follow; plain listings are left alone (#195)", () => {
   for (const q of [undefined, null, "", "   "]) assert.equal(listingRobots(q), undefined, JSON.stringify(q));
   assert.deepEqual(listingRobots("geisha"), { index: false, follow: true });

@@ -330,6 +330,7 @@ export const en: Messages = {
   "comments.cancel": "Cancel",
   "comments.edited": "edited",
   "comments.fromShop": "Roaster",
+  "comments.deletedAuthor": "Deleted account",
   "comments.fromShopTitle": "The shop selling this coffee",
   "comments.editedAt": "Edited {date}",
   "comments.editError": "Couldn't save your edit. Please try again.",

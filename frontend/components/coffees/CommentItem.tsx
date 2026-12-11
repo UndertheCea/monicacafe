@@ -1,5 +1,6 @@
 import type { CommentData } from "@/lib/api";
-import type { Locale } from "@/lib/i18n/dict";
+import { commentAuthorName } from "@/lib/comments";
+import { t, type Locale } from "@/lib/i18n/core";
 import { formatTaipeiDate } from "@/lib/utils";
 import { AuthorBadge } from "./AuthorBadge";
 import { CommentBody } from "./CommentBody";
@@ -23,7 +24,7 @@ export function CommentItem({
     <li data-row={c.id} className="p-4">
       <div className="flex items-baseline justify-between gap-3">
         <span>
-          <span className="font-semibold text-ink">{c.user.displayName}</span>
+          <AuthorName user={c.user} locale={locale} />
           <AuthorBadge comment={c} locale={locale} />
         </span>
         <span data-row-action className="flex items-baseline gap-3">
@@ -37,4 +38,10 @@ export function CommentItem({
       <CommentBody comment={c} coffeePublished={coffeePublished} locale={locale} />
     </li>
   );
+}
+
+function AuthorName({ user, locale }: { user: { displayName: string }; locale: Locale }) {
+  const n = commentAuthorName(user);
+  if ("name" in n) return <span className="font-semibold text-ink">{n.name}</span>;
+  return <span className="font-semibold text-muted">{t(locale, n.key)}</span>;
 }

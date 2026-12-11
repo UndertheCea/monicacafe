@@ -163,6 +163,9 @@ func (r *coffeeVarietyResolver) CoffeeCount(ctx context.Context, obj *model.Coff
 func (r *commentResolver) User(ctx context.Context, obj *model.Comment) (*model.User, error) {
 	u, err := r.loadersFor(ctx).UserByID.Load(ctx, obj.UserID)
 	if err != nil {
+		if isLoaderNotFound(err) {
+			return deletedAuthor(obj.UserID), nil
+		}
 		return nil, fmt.Errorf("load author %s of comment %s: %w", obj.UserID, obj.ID, err)
 	}
 	return toUser(u), nil

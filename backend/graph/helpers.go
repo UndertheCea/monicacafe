@@ -210,6 +210,16 @@ func toUser(u *store.User) *model.User {
 	}
 }
 
+// deletedAuthor stands in for a comment author whose account was deleted after
+// the comments were read in this request (DeleteUser removes both in one
+// transaction, so only a request in flight can see the gap). Comment.user is
+// non-null, and an error would null the comment, the list and the coffee, so
+// one vanished author would turn the whole coffee page into a 404 (#771). The
+// empty display name tells the frontend to show "deleted account".
+func deletedAuthor(id string) *model.User {
+	return &model.User{ID: id, RoleValue: model.UserRoleBuyer}
+}
+
 func toShop(s *store.Shop) *model.Shop {
 	return &model.Shop{
 		ID: s.ID, OwnerID: s.OwnerID, Slug: s.Slug, Name: s.Name, Description: s.Description,

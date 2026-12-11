@@ -8,6 +8,7 @@ import {
   appendComments,
   canEditComment,
   commentAuthorBadge,
+  commentAuthorName,
   commentCoffeeHref,
   commentEditErrorKey,
   deleteControl,
@@ -219,4 +220,12 @@ test("commentPostErrorKey: NOT_FOUND says the coffee is gone, anything else asks
   const { commentPostErrorKey } = await import("../lib/comments.ts");
   assert.equal(commentPostErrorKey("NOT_FOUND"), "comments.postGone");
   for (const code of ["INTERNAL_SERVER_ERROR", "UNAVAILABLE", "FORBIDDEN", ""]) assert.equal(commentPostErrorKey(code), "comments.error", code);
+});
+
+test("commentAuthorName: an empty name is the deleted-account stand-in (#771)", () => {
+  const cases = [
+    [{ displayName: "阿明" }, { name: "阿明" }],
+    [{ displayName: "" }, { key: "comments.deletedAuthor" }],
+  ];
+  for (const [user, want] of cases) assert.deepEqual(commentAuthorName(user), want);
 });

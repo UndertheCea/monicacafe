@@ -27,6 +27,14 @@ export function deleteControl(
   return viewer.role === "ADMIN" ? "takedown" : "none";
 }
 
+/**
+ * The name shown for a comment's author. An empty name means the account was
+ * deleted while the page was being built (the API's stand-in author, #771).
+ */
+export function commentAuthorName(user: { displayName: string }): { name: string } | { key: "comments.deletedAuthor" } {
+  return user.displayName ? { name: user.displayName } : { key: "comments.deletedAuthor" };
+}
+
 /** Comments per page: the first page is server-rendered, "load more" fetches the next. */
 export const COMMENTS_PAGE = 20;
 

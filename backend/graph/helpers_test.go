@@ -182,6 +182,9 @@ func TestCleanFlavorNotesSeparators(t *testing.T) {
 		{"milk, dark", false},
 		{"莓果，柑橘", false},
 		{"莓果、柑橘", false},
+		{"\u200d", false},       // only a joiner (#781)
+		{"\u0301\u20dd", false}, // only combining marks
+		{"cafe\u0301", true},
 	} {
 		_, err := cleanFlavorNotes([]string{tt.note})
 		if (err == nil) != tt.ok {

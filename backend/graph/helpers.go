@@ -822,6 +822,11 @@ func cleanFlavorNotes(notes []string) ([]string, error) {
 		}
 		// The dashboard edits notes as one comma / 、 separated line, so a note
 		// holding a separator would be split in two by the next save (#666).
+		// A note of only joiners / combining marks would satisfy "at least one
+		// note" while showing nothing, as provenance text can't (#781).
+		if !hasVisibleRune(n) {
+			return nil, errBadInput("flavorNotes", "a flavor note must contain visible text")
+		}
 		if strings.ContainsAny(n, flavorNoteSeparators) {
 			return nil, errBadInput("flavorNotes", "a flavor note can't contain a comma or 、")
 		}

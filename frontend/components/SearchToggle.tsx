@@ -16,6 +16,7 @@ import { headerSearchValue } from "@/lib/coffeeQuery";
 export function SearchToggle({ locale, requestSearch }: { locale: Locale; /** The request's query string (#719). */ requestSearch: string }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDetailsElement>(null);
+  const summary = useRef<HTMLElement>(null);
   const pathname = usePathname();
   const [shownFor, setShownFor] = useState(pathname);
   if (shownFor !== pathname) {
@@ -27,6 +28,15 @@ export function SearchToggle({ locale, requestSearch }: { locale: Locale; /** Th
     <details
       ref={ref}
       open={open}
+      onKeyDown={(e) => {
+        // Esc closes the panel and puts focus back on the search icon (#775).
+        if (e.key === "Escape" && open) {
+          e.stopPropagation();
+          e.preventDefault();
+          setOpen(false);
+          summary.current?.focus();
+        }
+      }}
       onToggle={(e) => {
         const isOpen = e.currentTarget.open;
         setOpen(isOpen);
@@ -34,6 +44,7 @@ export function SearchToggle({ locale, requestSearch }: { locale: Locale; /** Th
       }}
     >
       <summary
+        ref={summary}
         aria-label={t(locale, "nav.searchOpen")}
         className={`${ICON_BUTTON} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}
       >

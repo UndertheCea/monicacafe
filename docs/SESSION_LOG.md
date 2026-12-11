@@ -15,6 +15,45 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 118 — 2026-12-11 — audit: vanished comment author, stale reference snapshot, overlay keyboard / pointer edges (six slices)
+PR: #TBD
+
+No session PR was open (only dependabot's #252, TypeScript 7, still blocked by typescript-eslint's peer range), no question has a
+new owner answer, and every open slice (#219, #223, #226) is still blocked. Go / npm direct dependencies are current (Playwright
+1.66.0 came out yesterday; left to dependabot). Three Sonnet audits on angles not taken before:
+- HTTP caching / freshness: clean. Only the home page, filter options and sitemap use the 60 s anonymous catalogue cache (documented
+  in `lib/catalogueCache.ts`; nothing revalidates it on takedown, bounded by the TTL); every page is dynamic and nginx has no
+  `proxy_cache`, so no per-locale or private page reaches a shared cache. Media keys are random per upload, so `immutable` is right.
+- Schema nullability vs resolvers: a vanished comment author → #771; a stale reference snapshot → #772. Dataloaders, cart lines
+  on archived variants, nullable cross-references and frontend types all fine.
+- Overlay keyboard / focus: the `<dialog>` drawers are sound (trap, Esc, focus return, scroll lock); edges → #773–#776.
+
+### Shipped (one line per slice: area — what — key files)
+- #771 cross-cutting — `Comment.user` resolves a loader miss (author deleted mid-request) to a stand-in author instead of an error that
+  nulled the whole coffee page; "已刪除的帳號 / Deleted account" label (`graph/helpers.go` `deletedAuthor`, `CommentItem.tsx`, `lib/comments.ts`).
+- #772 backend — `refCache.find`: a miss on a snapshot older than `refRetry` reloads once, so a migration-added origin / process can't
+  blank a listing for the 5-min TTL (`graph/refcache.go`, resolvers for originCountry / variety / processingMethod).
+- #773 frontend — drawers close only on a press that began and ended on the backdrop (text selection released outside no longer
+  closes the report drawer) (`Drawer.tsx`, `lib/drawer.ts`).
+- #774 frontend — `ConfirmButton` ignores the blur caused by pressing inside its group (Safari / Firefox on macOS don't focus clicked
+  buttons, so Yes after tabbing to Cancel cancelled) (`ConfirmButton.tsx`, `lib/confirmGroup.ts`).
+- #775 frontend — Esc closes the header search panel (focus back on the icon) and `ReasonPrompt` (now a labelled group).
+- #776 frontend — modified clicks on menu links don't close the drawer (`isPlainLeftClick`); `scrollbar-gutter: stable` on `html`
+  so locking scroll behind a drawer doesn't shift the page.
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, build, vet, `go test -race ./...` with `TEST_DATABASE_URL` against a local **PostgreSQL 16**; note the `graph` package now
+  needs more than go test's default 10 min under `-race` here (`-timeout 40m`). tsc, lint, `npm test` (609), `npm run build`,
+  `docker compose config`, check_brief.
+- #776: header width measured at 390 / 1440 px with the menu closed and open (unchanged) in headless Chromium.
+- NOT tested: #774 in Safari / Firefox on macOS (helper test + code reading only); Esc handling (#775) in a real browser; compose
+  stack / smoke / e2e locally (no Docker daemon) — CI's `stack` job covers them.
+
+### Decisions / deferred
+- Not filed: revalidating the catalogue cache on takedowns (60 s TTL is the documented bound); year-long `immutable` on media
+  (keys are unique per upload; a takedown of an illegal image would also need a CDN purge — a hosting (#199) concern).
+- None; no new questions.
+
 ## Session 117 — 2026-12-11 — Go 1.27.5 for six stdlib vulnerabilities; audits clean (one slice)
 PR: #769
 

@@ -1625,8 +1625,10 @@ func (r *mutationResolver) UnfollowShop(ctx context.Context, id string) (*model.
 		return nil, err
 	}
 	if sh.SuspendedAt != nil {
-		// The follow is gone, but a suspended shop's profile isn't returned (#282).
-		return nil, errNotFound("shop")
+		// The follow is gone, but a suspended shop's profile isn't returned (#282),
+		// and the answer is the missing shop's null, not NOT_FOUND, so it doesn't
+		// tell a suspended shop from one that never existed (#782).
+		return nil, nil
 	}
 	return toShop(sh), nil
 }

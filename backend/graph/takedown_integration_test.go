@@ -166,7 +166,13 @@ func TestTakedownsStick(t *testing.T) {
 	seller.expectCode(graph.CodeShopSuspended, `mutation($id: ID!, $in: UpdateShopInput!) { updateShop(id: $id, input: $in) { id } }`,
 		map[string]any{"id": shopID, "in": map[string]any{"name": "新名字"}})
 	buyer.expectCode(graph.CodeNotFound, `mutation($id: ID!) { followShop(id: $id) { id } }`, map[string]any{"id": shopID})
-	buyer.expectCode(graph.CodeNotFound, `mutation($id: ID!) { unfollowShop(id: $id) { id } }`, map[string]any{"id": shopID})
+	// Unfollowing answers null, as for a shop that doesn't exist, so it can't
+	// tell a suspended shop from a missing one (#782).
+	var unf struct{ UnfollowShop *struct{ ID string } }
+	buyer.mustDo(`mutation($id: ID!) { unfollowShop(id: $id) { id } }`, map[string]any{"id": shopID}, &unf)
+	if unf.UnfollowShop != nil {
+		t.Fatalf("unfollowShop on a suspended shop returned %+v", unf.UnfollowShop)
+	}
 	// Nor may it add coffees (#431).
 	var refs struct {
 		OriginCountries   []struct{ ID string }

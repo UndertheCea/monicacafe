@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { DRAWER_BREAKPOINT_PX, INLINE_SIDEBAR_QUERY, isOutside } from "../lib/drawer.ts";
+import { DRAWER_BREAKPOINT_PX, closesOnBackdropClick, INLINE_SIDEBAR_QUERY, isOutside } from "../lib/drawer.ts";
 
 test("isOutside: only points beyond the panel's edges are backdrop clicks", () => {
   const box = { left: 0, top: 0, right: 320, bottom: 800 };
@@ -31,4 +31,11 @@ test("the drawer's dim is the only tint: black at 40%, no blur or colour", () =>
   const drawer = readFileSync(new URL("../components/Drawer.tsx", import.meta.url), "utf8");
   assert.match(drawer, /backdrop:bg-black\/40/);
   assert.doesNotMatch(drawer, /backdrop-blur|\bblur-|amber-|yellow-|bg-gradient|bg-linear/);
+});
+
+test("closesOnBackdropClick: both the press and the click must be on the backdrop (#773)", () => {
+  assert.equal(closesOnBackdropClick(true, true), true);
+  assert.equal(closesOnBackdropClick(false, true), false); // selection dragged out of the panel
+  assert.equal(closesOnBackdropClick(true, false), false);
+  assert.equal(closesOnBackdropClick(false, false), false);
 });

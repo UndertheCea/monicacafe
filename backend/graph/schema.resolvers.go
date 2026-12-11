@@ -64,7 +64,7 @@ func (r *coffeeResolver) Shop(ctx context.Context, obj *model.Coffee) (*model.Sh
 
 // OriginCountry is the resolver for the originCountry field.
 func (r *coffeeResolver) OriginCountry(ctx context.Context, obj *model.Coffee) (*model.OriginCountry, error) {
-	refs, err := r.refs.get(ctx)
+	refs, err := r.refs.find(ctx, func(s *refSnapshot) bool { return s.originBy[obj.OriginCountryID] != nil })
 	if err != nil {
 		return nil, err
 	}
@@ -80,7 +80,7 @@ func (r *coffeeResolver) Variety(ctx context.Context, obj *model.Coffee) (*model
 	if obj.VarietyID == nil {
 		return nil, nil
 	}
-	refs, err := r.refs.get(ctx)
+	refs, err := r.refs.find(ctx, func(s *refSnapshot) bool { return s.varietyBy[*obj.VarietyID] != nil })
 	if err != nil {
 		return nil, err
 	}
@@ -89,7 +89,7 @@ func (r *coffeeResolver) Variety(ctx context.Context, obj *model.Coffee) (*model
 
 // ProcessingMethod is the resolver for the processingMethod field.
 func (r *coffeeResolver) ProcessingMethod(ctx context.Context, obj *model.Coffee) (*model.ProcessingMethod, error) {
-	refs, err := r.refs.get(ctx)
+	refs, err := r.refs.find(ctx, func(s *refSnapshot) bool { return s.methodBy[obj.ProcessingMethodID] != nil })
 	if err != nil {
 		return nil, err
 	}

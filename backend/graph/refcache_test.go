@@ -112,3 +112,48 @@ func TestRefCacheWarmReadersDontWait(t *testing.T) {
 	close(release)
 	<-done
 }
+
+func TestRefCacheFindReloadsOnMiss(t *testing.T) {
+	boom := errors.New("db down")
+	type call struct {
+		at     time.Duration // since the start
+		id     string        // origin id looked up
+		wantID string        // origin id in the returned snapshot
+		wantN  int           // loader calls so far
+	}
+	cases := []struct {
+		name    string
+		results []error
+		calls   []call
+	}{
+		{"hit: no reload", []error{nil},
+			[]call{{0, "1", "1", 1}, {refRetry * 2, "1", "1", 1}}},
+		{"miss on a fresh snapshot: no reload", []error{nil, nil},
+			[]call{{0, "1", "1", 1}, {refRetry / 2, "2", "1", 1}}},
+		{"miss on an older snapshot reloads once", []error{nil, nil, nil},
+			[]call{{0, "1", "1", 1}, {refRetry, "2", "2", 2}, {refRetry + time.Second, "9", "2", 2}}},
+		{"failed reload serves the old snapshot and backs off", []error{nil, boom, nil},
+			[]call{{0, "1", "1", 1}, {refRetry, "3", "1", 2}, {refRetry + time.Second, "3", "1", 2}, {3 * refRetry, "3", "3", 3}}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			f := &fakeRefs{results: tc.results}
+			start := time.Date(2026, 12, 11, 0, 0, 0, 0, time.UTC)
+			var now time.Time
+			c := &refCache{load: f.load, now: func() time.Time { return now }}
+			for i, cl := range tc.calls {
+				now = start.Add(cl.at)
+				snap, err := c.find(context.Background(), func(s *refSnapshot) bool { return s.originBy[cl.id] != nil })
+				if err != nil {
+					t.Fatalf("call %d: %v", i, err)
+				}
+				if got := snap.origins[0].ID; got != cl.wantID {
+					t.Fatalf("call %d: snapshot %s, want %s", i, got, cl.wantID)
+				}
+				if f.calls != cl.wantN {
+					t.Fatalf("call %d: %d loads, want %d", i, f.calls, cl.wantN)
+				}
+			}
+		})
+	}
+}

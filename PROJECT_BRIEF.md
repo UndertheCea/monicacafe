@@ -78,8 +78,8 @@ in the seller's case (#111, #294); on the coffee page it is plain. Rules for any
 
 ## Last session
 
-**Session 117**: audit only, no slices: no owner answers; ordering / paging, Unicode length limits, DB integrity / migrations,
-metric labels and IME input all came back clean; master verified green (Go race + Postgres 16, frontend tests + build).
+**Session 117**: no owner answers; Go 1.27.5 for six go1.27.4 stdlib vulnerabilities govulncheck reported (#770). Audits of
+ordering / paging, Unicode length limits, DB integrity / migrations, metric labels and IME input came back clean.
 
 ## Current focus
 

@@ -15,7 +15,7 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
-## Session 117 — 2026-12-11 — audit only: nothing to fix (no slices)
+## Session 117 — 2026-12-11 — Go 1.27.5 for six stdlib vulnerabilities; audits clean (one slice)
 PR: #769
 
 No session PR was open (only dependabot's #252, TypeScript 7, still blocked by typescript-eslint 8.75's `typescript <6.1.0` peer),
@@ -32,11 +32,13 @@ no question has a new owner answer, and every open slice (#219, #223, #226) is s
   on a password field).
 
 ### Shipped (one line per slice: area — what — key files)
-- None.
+- #770 cross-cutting — Go 1.27.5: govulncheck turned red on this PR with six go1.27.4 stdlib vulnerabilities (GO-2026-7037/7038/
+  7039/7049/7051/7052: net/http, http2, mime/multipart, encoding/json), all fixed in 1.27.5 (`backend/go.mod`, `backend/Dockerfile`).
 
 ### Verification (what ran and passed; what was NOT tested and why)
-- gofmt, vet, `go test -race ./...` with `TEST_DATABASE_URL` against a local **PostgreSQL 16** (34 migrations apply); tsc, lint,
-  `npm test` (605), `npm run build`, check_brief.
+- gofmt, vet, `go test -race ./...` with `TEST_DATABASE_URL` against a local **PostgreSQL 16** (34 migrations apply), on go1.27.4
+  and again on go1.27.5; tsc, lint, `npm test` (605), `npm run build`, check_brief.
+- govulncheck can't reach vuln.go.dev from here; CI's `security` job checks it. The `golang:1.27.5-alpine` image is built in CI only.
 - NOT run locally: compose stack / smoke / e2e (no Docker daemon) — CI's `stack` job covers them.
 
 ### Decisions / deferred

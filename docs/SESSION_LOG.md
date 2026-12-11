@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 119 — 2026-12-11 — audit: deep offsets, "gone" toggles, invisible notes, unfollow oracle (five slices)
-PR: #TBD
+PR: #783
 
 No session PR was open (only dependabot's #252, TypeScript 7, still blocked: typescript-eslint 8.75 peers `typescript <6.1.0`), no
 question has a new owner answer, and every open slice (#219, #223, #226) is still blocked. Seven Sonnet audits on angles not taken before:

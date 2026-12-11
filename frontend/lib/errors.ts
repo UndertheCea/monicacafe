@@ -101,6 +101,20 @@ export function rateLimitMessage(retryAfter?: number): RateLimitMessage {
   return { key: m === 1 ? "error.rateLimitedMin.one" : "error.rateLimitedMin.other", vars: { n: m } };
 }
 
+/**
+ * Message for a failed save / follow toggle (#779). NOT_FOUND means the coffee was
+ * unpublished or the shop suspended since the page loaded, so "try again" can't help.
+ */
+export function toggleErrorMessage(
+  kind: "save" | "follow",
+  code: string | undefined,
+  retryAfter?: number,
+): RateLimitMessage | { key: "save.error" | "save.gone" | "follow.error" | "follow.gone" } {
+  if (code === "RATE_LIMITED") return rateLimitMessage(retryAfter);
+  if (code === "NOT_FOUND") return { key: kind === "save" ? "save.gone" : "follow.gone" };
+  return { key: kind === "save" ? "save.error" : "follow.error" };
+}
+
 /** HTTP status the /api/auth route handlers answer with for a backend error code. */
 export function authErrorStatus(code: string): number {
   // Every ApiErrorCode but INTERNAL_SERVER_ERROR is a refusal of the request,

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
-import { isOutside } from "@/lib/drawer";
+import { closesOnBackdropClick, isOutside } from "@/lib/drawer";
 import { ICON_BUTTON } from "@/lib/ui";
 
 interface Props {
@@ -36,6 +36,7 @@ interface Props {
 export function Drawer({ id, open, onClose, title, hideTitle = false, closeLabel, inlineClassName = "", children }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = `${id}-title`;
+  const pressOnDialog = useRef(false); // where the current press started (#773)
 
   useEffect(() => {
     const d = ref.current;
@@ -62,8 +63,13 @@ export function Drawer({ id, open, onClose, title, hideTitle = false, closeLabel
         e.preventDefault(); // Esc: let React state close it, so open stays in step
         onClose();
       }}
+      onPointerDown={(e) => {
+        pressOnDialog.current = e.target === e.currentTarget;
+      }}
       onClick={(e) => {
-        if (e.target !== e.currentTarget || e.detail === 0) return; // only pointer clicks on the backdrop
+        const pressed = pressOnDialog.current;
+        pressOnDialog.current = false;
+        if (e.detail === 0 || !closesOnBackdropClick(pressed, e.target === e.currentTarget)) return; // only pointer clicks that began and ended on the backdrop
         if (isOutside(e.currentTarget.getBoundingClientRect(), e.clientX, e.clientY)) onClose();
       }}
       className={`group max-h-none max-w-none border-0 bg-transparent p-0 text-ink [&:not([open])]:static [&:not([open])]:w-auto ${inlineClassName} open:fixed open:block open:inset-y-0 open:left-0 open:right-auto open:m-0 open:h-dvh open:w-[85vw] open:max-w-[24rem] sm:open:w-[24rem] open:overflow-y-auto open:bg-white open:p-4 motion-safe:open:animate-[drawer-in_160ms_ease-out] backdrop:bg-black/40`}

@@ -170,3 +170,11 @@ export function isCurrentPage(href: string, pathname: string | null | undefined)
   const norm = (p: string) => (p.length > 1 ? p.replace(/\/+$/, "") : p) || "/";
   return norm(href.split("?", 1)[0]) === norm(pathname.split("?", 1)[0]);
 }
+
+/**
+ * Whether a click is a plain left click (#776). Ctrl / Cmd / Shift / Alt or a non-primary button open the link
+ * elsewhere (new tab, window, download), so the page, and the drawer over it, stay as they are.
+ */
+export function isPlainLeftClick(e: { button: number; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; altKey: boolean }): boolean {
+  return e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey;
+}

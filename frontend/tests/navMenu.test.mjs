@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { authHref, loginHrefFrom, menuFrom, menuHref, NAV_HOME, pageWithQuery, showSignInLink, NAV_LANGUAGE_LABEL, navMenu, isCurrentPage } from "../lib/navMenu.ts";
+import { authHref, loginHrefFrom, menuFrom, menuHref, NAV_HOME, pageWithQuery, showSignInLink, NAV_LANGUAGE_LABEL, navMenu, isCurrentPage, isPlainLeftClick } from "../lib/navMenu.ts";
 import { t } from "../lib/i18n/dict.ts";
 
 const flat = (sections) =>
@@ -174,4 +174,12 @@ test("isCurrentPage: exact path, ignoring query and trailing slash (#709)", () =
     ["/coffees", null, false],
   ];
   for (const [href, path, want] of cases) assert.equal(isCurrentPage(href, path), want, `${href} @ ${path}`);
+});
+
+test("isPlainLeftClick: only an unmodified primary-button click counts (#776)", () => {
+  const base = { button: 0, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false };
+  assert.equal(isPlainLeftClick(base), true);
+  for (const patch of [{ button: 1 }, { button: 2 }, { ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { altKey: true }]) {
+    assert.equal(isPlainLeftClick({ ...base, ...patch }), false, JSON.stringify(patch));
+  }
 });

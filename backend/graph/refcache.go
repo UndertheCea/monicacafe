@@ -91,6 +91,25 @@ func (c *refCache) get(ctx context.Context) (*refSnapshot, error) {
 	return fresh, nil
 }
 
+// find returns a snapshot for which has reports true. A miss on a snapshot
+// older than refRetry reloads once first: a coffee may name a reference row a
+// migration added after the snapshot was taken (an older process during a
+// rolling deploy), and its non-null originCountry / processingMethod would
+// otherwise error and blank a whole listing until the TTL ran out (#772).
+// Repeated misses reload at most once per refRetry.
+func (c *refCache) find(ctx context.Context, has func(*refSnapshot) bool) (*refSnapshot, error) {
+	snap, err := c.get(ctx)
+	if err != nil || has(snap) {
+		return snap, err
+	}
+	c.mu.Lock()
+	if c.snap == snap && c.now().Sub(c.loadedAt) >= refRetry {
+		c.loadedAt = time.Time{} // due now, unless a failed reload is backing off
+	}
+	c.mu.Unlock()
+	return c.get(ctx)
+}
+
 // loadRefs reads the three reference tables into a new snapshot.
 func loadRefs(ctx context.Context, st *store.Store) (*refSnapshot, error) {
 	ocs, err := st.OriginCountries(ctx)

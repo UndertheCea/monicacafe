@@ -328,6 +328,7 @@ export const zhTW = {
   "comments.cancel": "取消",
   "comments.edited": "已編輯",
   "comments.fromShop": "店家",
+  "comments.deletedAuthor": "已刪除的帳號",
   "comments.fromShopTitle": "販售這支咖啡的店家",
   "comments.editedAt": "編輯於 {date}",
   "comments.editError": "儲存失敗，請再試一次",

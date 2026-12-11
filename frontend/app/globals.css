@@ -41,6 +41,8 @@
     /* Every in-page anchor (/account jump links, #archive, …) lands below the
        sticky header instead of under it (#451). */
     scroll-padding-top: 5rem;
+    /* Reserve the scrollbar's width, so locking scroll behind a drawer doesn't shift the page (#776). */
+    scrollbar-gutter: stable;
   }
 
   body {

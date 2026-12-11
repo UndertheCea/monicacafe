@@ -27,3 +27,11 @@ export interface Box {
 export function isOutside(box: Box, x: number, y: number): boolean {
   return x < box.left || x > box.right || y < box.top || y > box.bottom;
 }
+
+/**
+ * Whether a click closes the drawer (#773): the press and the click both landed on the <dialog> element itself
+ * (the backdrop), so a text selection dragged out of the panel and released over the dim doesn't close it.
+ */
+export function closesOnBackdropClick(pressOnDialog: boolean, clickOnDialog: boolean): boolean {
+  return pressOnDialog && clickOnDialog;
+}

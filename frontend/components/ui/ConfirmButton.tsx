@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ButtonSize } from "@/lib/ui";
+import { blurLeavesGroup } from "@/lib/confirmGroup";
 import { Button } from "./Button";
 
 /**
@@ -45,6 +46,19 @@ export function ConfirmButton({
   // focus was lost (the yes-button unmounted, #488); a visitor who moved on keeps their place.
   const returnFocus = useRef<false | "cancel" | "confirmed">(false);
   const resting = !disabled && !busy;
+  // Whether the latest pointer press was inside the group (#774): Safari / Firefox on macOS don't focus a button
+  // on click, so blurring Cancel by pressing Yes reports relatedTarget null and must not count as leaving.
+  const pressedInside = useRef(false);
+
+  useEffect(() => {
+    if (!confirming) return;
+    pressedInside.current = false;
+    const onDown = (e: PointerEvent) => {
+      pressedInside.current = !!group.current?.contains(e.target as Node | null);
+    };
+    document.addEventListener("pointerdown", onDown, true);
+    return () => document.removeEventListener("pointerdown", onDown, true);
+  }, [confirming]);
 
   useEffect(() => {
     if (confirming) {
@@ -86,13 +100,15 @@ export function ConfirmButton({
       aria-label={question}
       className={`inline-flex flex-wrap items-center gap-2 ${className ?? ""}`.trim()}
       onKeyDown={(e) => {
+        pressedInside.current = false; // keyboard moves count again (Tab out cancels)
         if (e.key === "Escape") {
           e.stopPropagation();
           cancel(true);
         }
       }}
       onBlur={(e) => {
-        if (!group.current?.contains(e.relatedTarget as Node | null)) cancel(false);
+        const relatedInside = !!group.current?.contains(e.relatedTarget as Node | null);
+        if (blurLeavesGroup(relatedInside, pressedInside.current)) cancel(false);
       }}
     >
       <span className="text-sm text-danger">{question}</span>

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useId } from "react";
 import { t, type Locale } from "@/lib/i18n/core";
-import { authHref, isCurrentPage, NAV_HOME, NAV_LANGUAGE_LABEL, navMenu, type NavViewer } from "@/lib/navMenu";
+import { authHref, isCurrentPage, isPlainLeftClick, NAV_HOME, NAV_LANGUAGE_LABEL, navMenu, type NavViewer } from "@/lib/navMenu";
 import { useAuth } from "./auth/AuthProvider";
 import { LanguageToggle } from "./LanguageToggle";
 import { LinkPending } from "./LinkPending";
@@ -40,6 +40,9 @@ export function NavMenuList({
   const viewer: NavViewer = user
     ? { signedIn: true, role: user.role, hasShop: user.shop !== null }
     : { signedIn: false };
+  const onLinkClick = (e: React.MouseEvent) => {
+    if (isPlainLeftClick(e)) onNavigate?.();
+  };
   const linkCls = "block py-1.5 text-base text-ink underline-offset-4 hover:underline";
 
   const rowCls = "grid grid-cols-[6.5rem_1fr] gap-3 py-4";
@@ -50,7 +53,7 @@ export function NavMenuList({
         <Link
           href={NAV_HOME.href}
           className={`${linkCls} font-bold`}
-          onClick={onNavigate}
+          onClick={onLinkClick}
           aria-current={isCurrentPage(NAV_HOME.href, pathname) ? "page" : undefined}
         >
           {t(locale, NAV_HOME.label)}
@@ -71,7 +74,7 @@ export function NavMenuList({
                     <Link
                       href={hrefOf(item.href)}
                       className={linkCls}
-                      onClick={onNavigate}
+                      onClick={onLinkClick}
                       aria-current={isCurrentPage(item.href, pathname) ? "page" : undefined}
                     >
                       {t(locale, item.label)}

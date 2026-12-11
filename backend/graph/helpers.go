@@ -342,8 +342,16 @@ func toComments(cs []*store.Comment) []*model.Comment {
 const (
 	defaultPageSize = 20
 	maxPageSize     = 100
+	// maxOffset is the deepest row any list pages to. The site's deepest link
+	// is page 10,000 of 12 (lib/pagination.ts MAX_PAGE), and no list holds
+	// a million rows, so nothing real is cut off (#778).
+	maxOffset = 1_000_000
 )
 
+// page clamps a list's limit to 1..maxPageSize and its offset to ≥ 0. An
+// offset past maxOffset gives an empty page as LIMIT 0: Postgres stops before
+// reading a row, where OFFSET 9e18 would sort the whole filtered set first and
+// throw it away (#778). totalCount still reports the real total.
 func page(limit, offset *int) (int, int) {
 	l, o := defaultPageSize, 0
 	if limit != nil {
@@ -351,6 +359,9 @@ func page(limit, offset *int) (int, int) {
 	}
 	if offset != nil && *offset > 0 {
 		o = *offset
+	}
+	if o > maxOffset {
+		return 0, maxOffset
 	}
 	return l, o
 }

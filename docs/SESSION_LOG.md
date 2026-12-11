@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 117 — 2026-12-11 — audit only: nothing to fix (no slices)
-PR: (this PR)
+PR: #769
 
 No session PR was open (only dependabot's #252, TypeScript 7, still blocked by typescript-eslint 8.75's `typescript <6.1.0` peer),
 no question has a new owner answer, and every open slice (#219, #223, #226) is still blocked. Go direct dependencies are current

@@ -15,6 +15,41 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 119 — 2026-12-11 — audit: deep offsets, "gone" toggles, invisible notes, unfollow oracle (five slices)
+PR: #TBD
+
+No session PR was open (only dependabot's #252, TypeScript 7, still blocked: typescript-eslint 8.75 peers `typescript <6.1.0`), no
+question has a new owner answer, and every open slice (#219, #223, #226) is still blocked. Seven Sonnet audits on angles not taken before:
+- Paging / sort determinism: clean (every offset-paged ORDER BY ends in a unique id; counts share the page's WHERE; loaders keyed by id).
+- Numeric bounds end to end: clean except an unbounded backend offset → #778.
+- Error codes → UI: clean except save / follow showing "try again" on NOT_FOUND → #779. Not filed (stale / tampered forms only):
+  `BAD_USER_INPUT` on `variants` and `createCoffee` FORBIDDEN (no shop) fall to the form's generic message.
+- DB constraints vs Go validation: every Go limit matches its CHECK (runes vs `char_length`), pairs set together, 23505 / 23503 mapped;
+  only invisible flavour notes → #781. 23514 stays INTERNAL on purpose (a validator gap should page someone, not read as user error).
+- zh-TW / English copy: no Simplified / Mainland wording, no hardcoded strings; two outliers → #780.
+- Client bundle: one locale's dictionary per visitor, leaflet only on /map and the location picker, no page / layout marked client; ~135 KB
+  gz baseline is React + Next. Not filed: a possibly duplicated `ErrorSummary` chunk on the dashboard coffee pages (unconfirmed).
+- Field-level authz across traversal: clean except `unfollowShop`'s NOT_FOUND for suspended shops → #782. `Report.*` / `AuditEntry.actor`
+  resolvers rely on their only parents being admin-gated (noted, not changed).
+
+### Shipped (one line per slice: area — what — key files)
+- #778 backend — `page()`: an offset past 1,000,000 gives `LIMIT 0` (Postgres stops before reading a row; totalCount unchanged) (`graph/helpers.go`).
+- #779 frontend — save / follow toggles: NOT_FOUND says "This coffee / shop is no longer on the site" (`lib/errors.ts` `toggleErrorMessage`,
+  `SaveButton.tsx`, `FollowButton.tsx`, `save.gone` / `follow.gone`).
+- #780 frontend — zh-TW: `shops.emptyCity` 店家 (not 咖啡館), `cf.weightG` 「重量（g）」.
+- #781 backend — `cleanFlavorNotes` refuses a note with no visible rune (only joiners / combining marks) (`graph/helpers.go`).
+- #782 backend — `unfollowShop` on a suspended shop answers null like a missing shop, not NOT_FOUND (`schema.resolvers.go`, `takedown_integration_test.go`).
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, build, vet, `go test ./...`; integration tests with `TEST_DATABASE_URL` against a local **PostgreSQL 16** (`TestTakedownsStick`,
+  `TestFollowShops` after #782; full `-race` run — see PR); tsc, lint, `npm test` (610), `npm run build`, `docker compose config`, check_brief.
+- NOT tested: compose stack / smoke / e2e locally (no Docker daemon) — CI's `stack` job covers them; the new messages in a real browser.
+
+### Decisions / deferred
+- `?page=` stays `parseInt`-lenient (`3abc` → 3, full-width → 1): harmless, canonical keeps only the page. Partial `updateCoffee` with only
+  `altitudeMinM` clears the max (documented "updates replace both ends").
+- No new questions.
+
 ## Session 118 — 2026-12-11 — audit: vanished comment author, stale reference snapshot, overlay keyboard / pointer edges (six slices)
 PR: #777
 

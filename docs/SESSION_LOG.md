@@ -37,7 +37,7 @@ new owner answer, and every open slice (#219, #223, #226) is still blocked. Go /
   closes the report drawer) (`Drawer.tsx`, `lib/drawer.ts`).
 - #774 frontend — `ConfirmButton` ignores the blur caused by pressing inside its group (Safari / Firefox on macOS don't focus clicked
   buttons, so Yes after tabbing to Cancel cancelled) (`ConfirmButton.tsx`, `lib/confirmGroup.ts`).
-- #775 frontend — Esc closes the header search panel (focus back on the icon) and `ReasonPrompt` (now a labelled group).
+- #775 frontend — Esc closes the header search panel (focus back on the icon) and `ReasonPrompt` (its field already carries the label; a group label duplicated it and broke `getByLabel`).
 - #776 frontend — modified clicks on menu links don't close the drawer (`isPlainLeftClick`); `scrollbar-gutter: stable` on `html`
   so locking scroll behind a drawer doesn't shift the page.
 

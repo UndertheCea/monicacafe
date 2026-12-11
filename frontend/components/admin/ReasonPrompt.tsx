@@ -51,8 +51,6 @@ export function ReasonPrompt({
     <form
       onSubmit={onSubmit}
       noValidate
-      role="group"
-      aria-label={t(locale, required ? "admin.reasonLabel" : "admin.noteLabel")}
       className="flex flex-wrap items-end gap-2 py-2"
       onKeyDown={(e) => {
         // Esc cancels like the Cancel button (#775); the caller returns focus to the opener.

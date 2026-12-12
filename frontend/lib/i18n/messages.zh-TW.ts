@@ -680,6 +680,7 @@ export const zhTW = {
   "admin.role.SELLER": "賣家",
   "admin.role.ADMIN": "管理員",
   "admin.error.forbidden": "沒有權限，請以管理員身分重新登入",
+  "admin.error.targetAdmin": "這個帳號是管理員。請先撤銷管理員權限（cmd/admin）。",
   "admin.error.state": "無法執行：狀態已經改變，或原因不符合規定",
   "admin.error.gone": "找不到這筆資料（可能已被刪除）",
   "admin.error.generic": "操作失敗，請再試一次",

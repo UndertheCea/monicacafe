@@ -102,6 +102,13 @@ func errUnauthenticated() error {
 
 func errForbidden(msg string) error { return &apiError{code: CodeForbidden, message: msg} }
 
+// errTargetIsAdmin refuses suspending an admin account. Field "role" tells the
+// admin screen it is about the target, not the viewer, so it doesn't say "log
+// in again as an admin" (#804).
+func errTargetIsAdmin() error {
+	return &apiError{code: CodeForbidden, message: "revoke the admin role first (cmd/admin)", field: "role"}
+}
+
 func errNotFound(what string) error {
 	return &apiError{code: CodeNotFound, message: what + " not found"}
 }

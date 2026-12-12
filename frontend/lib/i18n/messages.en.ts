@@ -682,6 +682,7 @@ export const en: Messages = {
   "admin.role.SELLER": "Seller",
   "admin.role.ADMIN": "Admin",
   "admin.error.forbidden": "Not allowed. Log in again as an admin.",
+  "admin.error.targetAdmin": "That account is an admin. Revoke the admin role first (cmd/admin).",
   "admin.error.state": "Couldn't do that: it's already in that state, or the reason isn't valid",
   "admin.error.gone": "Not found (it may have been deleted)",
   "admin.error.generic": "That didn't work. Please try again.",

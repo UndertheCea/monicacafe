@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { nextLoadKey, ownStateAfterLoad, ownStateOnStatus, ownValueOnStatus, toggleEnabled, type OwnStateLoad } from "@/lib/retry";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { COFFEE_SAVED, SAVE_COFFEE, UNSAVE_COFFEE } from "@/lib/api";
-import { rateLimitMessage } from "@/lib/errors";
+import { toggleErrorMessage } from "@/lib/errors";
 import { toApiError } from "@/lib/graphql";
 import { t, type Locale, type MessageKey } from "@/lib/i18n/core";
 import { settleSave, toggleSave, type SaveState } from "@/lib/saved";
@@ -87,7 +87,7 @@ export function SaveButton({ coffeeId, saveCount, locale }: { coffeeId: string; 
     } catch (err) {
       setState(before);
       const e = toApiError(err);
-      setError(e.code === "RATE_LIMITED" ? rateLimitMessage(e.retryAfter) : { key: "save.error" });
+      setError(toggleErrorMessage("save", e.code, e.retryAfter));
     } finally {
       setBusy(false);
     }

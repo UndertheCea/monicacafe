@@ -9,6 +9,7 @@ import {
   loadErrorKey,
   parseGraphQLErrors,
   rateLimitMessage,
+  toggleErrorMessage,
   rateLimitedFromStatus,
   retryAfterSeconds,
   unavailableFromStatus,
@@ -164,4 +165,12 @@ test("unavailableFromStatus: 502 / 503 / 504 read as UNAVAILABLE, nothing else d
   const want = { code: UNAVAILABLE, message: "could not reach the server" };
   for (const status of [502, 503, 504]) assert.deepEqual(unavailableFromStatus(status), want, String(status));
   for (const status of [200, 400, 404, 429, 500, 501]) assert.equal(unavailableFromStatus(status), undefined, String(status));
+});
+
+test("toggleErrorMessage: gone, rate limited, anything else retries (#779)", () => {
+  assert.deepEqual(toggleErrorMessage("save", "NOT_FOUND"), { key: "save.gone" });
+  assert.deepEqual(toggleErrorMessage("follow", "NOT_FOUND"), { key: "follow.gone" });
+  assert.deepEqual(toggleErrorMessage("save", "RATE_LIMITED", 30), rateLimitMessage(30));
+  assert.deepEqual(toggleErrorMessage("follow", "INTERNAL"), { key: "follow.error" });
+  assert.deepEqual(toggleErrorMessage("save", undefined), { key: "save.error" });
 });

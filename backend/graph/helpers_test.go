@@ -49,6 +49,9 @@ func TestPage(t *testing.T) {
 		{ip(0), ip(-5), 1, 0},
 		{ip(1000), ip(40), maxPageSize, 40},
 		{ip(2), ip(4), 2, 4},
+		{ip(12), ip(maxOffset), 12, maxOffset},
+		{ip(12), ip(maxOffset + 1), 0, maxOffset},
+		{nil, ip(9_000_000_000_000_000_000), 0, maxOffset},
 	}
 	for _, tc := range tests {
 		l, o := page(tc.limit, tc.offset)
@@ -179,6 +182,9 @@ func TestCleanFlavorNotesSeparators(t *testing.T) {
 		{"milk, dark", false},
 		{"莓果，柑橘", false},
 		{"莓果、柑橘", false},
+		{"\u200d", false},       // only a joiner (#781)
+		{"\u0301\u20dd", false}, // only combining marks
+		{"cafe\u0301", true},
 	} {
 		_, err := cleanFlavorNotes([]string{tt.note})
 		if (err == nil) != tt.ok {

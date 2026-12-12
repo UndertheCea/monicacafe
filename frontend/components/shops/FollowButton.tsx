@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { nextLoadKey, ownStateAfterLoad, ownStateOnStatus, ownValueOnStatus, toggleEnabled, type OwnStateLoad } from "@/lib/retry";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { FOLLOW_SHOP, SHOP_FOLLOWED, UNFOLLOW_SHOP } from "@/lib/api";
-import { rateLimitMessage } from "@/lib/errors";
+import { toggleErrorMessage } from "@/lib/errors";
 import { followControl, settleFollow, toggleFollow, type FollowState } from "@/lib/follows";
 import { toApiError } from "@/lib/graphql";
 import { t, type Locale, type MessageKey } from "@/lib/i18n/core";
@@ -97,7 +97,7 @@ export function FollowButton({
     } catch (err) {
       setState(before);
       const e = toApiError(err);
-      setError(e.code === "RATE_LIMITED" ? rateLimitMessage(e.retryAfter) : { key: "follow.error" });
+      setError(toggleErrorMessage("follow", e.code, e.retryAfter));
     } finally {
       setBusy(false);
     }

@@ -69,7 +69,7 @@ export function pageHref(sp: SearchParams, page: number, base = "/coffees"): str
     const s = one(v);
     if (s && k !== COFFEE_PARAM.page) params.set(k, s);
   }
-  if (page > 1) params.set("page", String(page));
+  if (page > 1) params.set(COFFEE_PARAM.page, String(page));
   const qs = params.toString();
   return qs ? `${base}?${qs}` : base;
 }

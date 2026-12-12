@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 122 — 2026-12-12 — dependency bumps; audit: option-editor, register and admin error messages, env docs (seven slices)
-PR: #PRNUM
+PR: #805
 
 No session PR was open (dependabot's #252, TypeScript 7, still blocked: typescript-eslint 8.75 peers `typescript <6.1.0`); no question
 has a new owner answer; #219, #223, #226 stay blocked. Three Sonnet audits on angles not taken before:

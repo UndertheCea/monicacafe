@@ -38,8 +38,13 @@ func TestDeleteAccount(t *testing.T) {
 		ProcessingMethods []struct{ ID string }
 	}
 	anon.mustDo(`{ originCountries { id } processingMethods { id } }`, nil, &refs)
-	var co struct{ CreateCoffee struct{ ID string } }
-	seller.mustDo(`mutation($in: CreateCoffeeInput!) { createCoffee(input: $in) { id } }`,
+	var co struct {
+		CreateCoffee struct {
+			ID       string
+			Variants []struct{ ID string }
+		}
+	}
+	seller.mustDo(`mutation($in: CreateCoffeeInput!) { createCoffee(input: $in) { id variants { id } } }`,
 		map[string]any{"in": withEssentials(t, map[string]any{
 			"name": "Delete Me Not", "description": "", "roastLevel": "DARK", "flavorNotes": []string{"Citrus"},
 			"originCountryId": refs.OriginCountries[0].ID, "processingMethodId": refs.ProcessingMethods[0].ID,
@@ -51,6 +56,30 @@ func TestDeleteAccount(t *testing.T) {
 	buyer.mustDo(`mutation($in: AddCommentInput!) { addComment(input: $in) { id } }`,
 		map[string]any{"in": map[string]any{"coffeeId": coffeeID, "body": "再見"}}, nil)
 	buyer.mustDo(`mutation($id: ID!) { saveCoffee(id: $id) { id } }`, map[string]any{"id": coffeeID}, nil)
+
+	// #794: follows, cart lines and reports must not outlive the account either.
+	var shopRow string
+	if err := pool.QueryRow(ctx, `SELECT shop_id FROM coffees WHERE id = $1`, coffeeID).Scan(&shopRow); err != nil {
+		t.Fatal(err)
+	}
+	buyer.mustDo(`mutation($id: ID!) { followShop(id: $id) { id } }`, map[string]any{"id": shopRow}, nil)
+	buyer.mustDo(`mutation($v: ID!) { addToCart(variantId: $v, quantity: 1) { itemCount } }`,
+		map[string]any{"v": co.CreateCoffee.Variants[0].ID}, nil)
+	buyer.mustDo(`mutation($id: ID!) { report(targetType: COFFEE, targetId: $id, reason: SPAM) }`,
+		map[string]any{"id": coffeeID}, nil)
+	var before int
+	for _, q := range []string{
+		`SELECT count(*) FROM shop_follows WHERE user_id = $1`,
+		`SELECT count(*) FROM cart_items WHERE user_id = $1`,
+		`SELECT count(*) FROM reports WHERE reporter_id = $1`,
+	} {
+		if err := pool.QueryRow(ctx, q, buyerAuth.User.ID).Scan(&before); err != nil {
+			t.Fatal(err)
+		}
+		if before != 1 {
+			t.Fatalf("setup: %s = %d, want 1", q, before)
+		}
+	}
 
 	const del = `mutation($p: String!) { deleteAccount(password: $p) }`
 	pw := map[string]any{"p": "correct-horse-battery"}
@@ -87,6 +116,8 @@ func TestDeleteAccount(t *testing.T) {
 		`SELECT count(*) FROM comments WHERE user_id = $1`,
 		`SELECT count(*) FROM saved_coffees WHERE user_id = $1`,
 		`SELECT count(*) FROM refresh_tokens WHERE user_id = $1`,
+		`SELECT count(*) FROM shop_follows WHERE user_id = $1`,
+		`SELECT count(*) FROM cart_items WHERE user_id = $1`,
 	} {
 		if err := pool.QueryRow(ctx, q, buyerAuth.User.ID).Scan(&n); err != nil {
 			t.Fatal(err)
@@ -94,6 +125,13 @@ func TestDeleteAccount(t *testing.T) {
 		if n != 0 {
 			t.Errorf("%s: %d rows left", q, n)
 		}
+	}
+	// The report stays for the admins, anonymised: reporter_id is SET NULL (migration 019).
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM reports WHERE target_id = $1 AND target_type = 'COFFEE' AND reporter_id IS NULL`, coffeeID).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	if n != 1 {
+		t.Errorf("report rows with NULL reporter_id = %d, want 1", n)
 	}
 	var view struct {
 		Coffee struct{ CommentCount, SaveCount int }

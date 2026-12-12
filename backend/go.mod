@@ -12,7 +12,7 @@ require (
 	github.com/prometheus/client_golang v1.25.0
 	github.com/riverqueue/river v0.51.2
 	github.com/riverqueue/river/riverdriver/riverpgxv5 v0.51.2
-	github.com/vektah/gqlparser/v2 v2.5.64
+	github.com/vektah/gqlparser/v2 v2.5.65
 	github.com/vikstrous/dataloadgen v0.0.10
 	golang.org/x/crypto v0.61.0
 	golang.org/x/text v0.45.0

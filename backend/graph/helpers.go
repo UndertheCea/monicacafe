@@ -888,7 +888,7 @@ func validateVariants(vs []*model.VariantInput) ([]store.CreateVariantParams, er
 	seen := make(map[string]bool, len(vs))
 	out := make([]store.CreateVariantParams, 0, len(vs))
 	for _, v := range vs {
-		p, err := validateVariant(v)
+		p, err := validateVariant(v, variantsField)
 		if err != nil {
 			return nil, err
 		}
@@ -902,18 +902,26 @@ func validateVariants(vs []*model.VariantInput) ([]store.CreateVariantParams, er
 	return out, nil
 }
 
-// validateVariant checks one new variant's fields.
-func validateVariant(v *model.VariantInput) (store.CreateVariantParams, error) {
+// variantsField names every option error "variants": createCoffee's options
+// are one list, shown together on the new-coffee form.
+func variantsField(string) string { return "variants" }
+
+// ownField names an option error after the input field itself, so addVariant
+// and updateVariant errors land under the right box on the option editor (#801).
+func ownField(name string) string { return name }
+
+// validateVariant checks one new variant's fields; field names each error.
+func validateVariant(v *model.VariantInput, field func(string) string) (store.CreateVariantParams, error) {
 	if v == nil || !v.Grind.IsValid() {
-		return store.CreateVariantParams{}, errBadInput("variants", "invalid grind option")
+		return store.CreateVariantParams{}, errBadInput(field("grind"), "invalid grind option")
 	}
 	if v.WeightG <= 0 || v.WeightG > maxWeightG {
-		return store.CreateVariantParams{}, errBadInput("variants", fmt.Sprintf("weightG must be 1–%d", maxWeightG))
+		return store.CreateVariantParams{}, errBadInput(field("weightG"), fmt.Sprintf("weightG must be 1–%d", maxWeightG))
 	}
-	if err := checkPrice(v.PriceTwd); err != nil {
+	if err := checkPrice(field("priceTwd"), v.PriceTwd); err != nil {
 		return store.CreateVariantParams{}, err
 	}
-	if err := checkStock(v.Stock); err != nil {
+	if err := checkStock(field("stock"), v.Stock); err != nil {
 		return store.CreateVariantParams{}, err
 	}
 	return store.CreateVariantParams{
@@ -923,16 +931,16 @@ func validateVariant(v *model.VariantInput) (store.CreateVariantParams, error) {
 
 // checkPrice: an option costs NT$1 or more, the cart's minimum
 // (MinCartPriceTWD); an NT$0 option could never be bought (#358).
-func checkPrice(p int) error {
+func checkPrice(field string, p int) error {
 	if p < MinCartPriceTWD || p > maxPriceTWD {
-		return errBadInput("variants", fmt.Sprintf("priceTwd must be %d–%d", MinCartPriceTWD, maxPriceTWD))
+		return errBadInput(field, fmt.Sprintf("priceTwd must be %d–%d", MinCartPriceTWD, maxPriceTWD))
 	}
 	return nil
 }
 
-func checkStock(n int) error {
+func checkStock(field string, n int) error {
 	if n < 0 || n > maxStock {
-		return errBadInput("variants", fmt.Sprintf("stock must be 0–%d", maxStock))
+		return errBadInput(field, fmt.Sprintf("stock must be 0–%d", maxStock))
 	}
 	return nil
 }
@@ -966,20 +974,20 @@ func validateVariantUpdate(in model.UpdateVariantInput) (store.UpdateVariantPara
 		if in.Stock == nil {
 			return p, errBadInput("expectedStock", "expectedStock only goes with a new stock")
 		}
-		if err := checkStock(*in.ExpectedStock); err != nil {
+		if err := checkStock("expectedStock", *in.ExpectedStock); err != nil {
 			return p, errBadInput("expectedStock", "expectedStock out of range")
 		}
 		p.ExpectedStock = in.ExpectedStock
 	}
 	if in.PriceTwd != nil {
-		if err := checkPrice(*in.PriceTwd); err != nil {
+		if err := checkPrice("priceTwd", *in.PriceTwd); err != nil {
 			return p, err
 		}
 		price := int64(*in.PriceTwd)
 		p.PriceTWD = &price
 	}
 	if in.Stock != nil {
-		if err := checkStock(*in.Stock); err != nil {
+		if err := checkStock("stock", *in.Stock); err != nil {
 			return p, err
 		}
 		p.Stock = in.Stock

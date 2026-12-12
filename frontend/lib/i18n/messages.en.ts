@@ -602,6 +602,7 @@ export const en: Messages = {
   "cf.error.duplicate": "Each grind + weight combination can only appear once",
   "cf.error.stockChanged": "Stock changed while you were editing (an order may have come in). The current number is loaded; check it and save again.",
   "cf.error.lastVariant": "A published coffee needs at least one option — unpublish it first",
+  "cf.error.variantGone": "This option was deleted in another tab or window. The list is reloaded.",
   "cf.error.generic": "Couldn't save. Please try again.",
   "form.fixFields": "Fields to fix: {n}",
   "form.jumpFirst": "Go to the first problem",

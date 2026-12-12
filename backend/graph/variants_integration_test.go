@@ -98,6 +98,23 @@ func TestVariantManagement(t *testing.T) {
 	}
 	seller.expectCode(graph.CodeBadInput, `mutation($id: ID!) { updateVariant(id: $id, input: {}) { id } }`, map[string]any{"id": v2.ID})
 	seller.expectCode(graph.CodeBadInput, `mutation($id: ID!) { updateVariant(id: $id, input: {priceTwd: -1}) { id } }`, map[string]any{"id": v2.ID})
+	// Range errors name the box they belong under on the option editor (#801).
+	for _, tc := range []struct {
+		query string
+		vars  map[string]any
+		field string
+	}{
+		{`mutation($id: ID!) { updateVariant(id: $id, input: {priceTwd: -1}) { id } }`, map[string]any{"id": v2.ID}, "priceTwd"},
+		{`mutation($id: ID!) { updateVariant(id: $id, input: {stock: -1}) { id } }`, map[string]any{"id": v2.ID}, "stock"},
+		{addQ, add("FINE", 100, 0, 1), "priceTwd"},
+		{addQ, add("FINE", 100, 300, -1), "stock"},
+		{addQ, add("FINE", 0, 300, 1), "weightG"},
+	} {
+		r := seller.do(tc.query, tc.vars, nil)
+		if len(r.Errors) == 0 || r.Errors[0].Extensions["code"] != graph.CodeBadInput || r.Errors[0].Extensions["field"] != tc.field {
+			t.Fatalf("want BAD_USER_INPUT field %s, got %+v", tc.field, r.Errors)
+		}
+	}
 
 	// ── Published coffees keep at least one variant ─────────────────────────
 	seller.mustDo(`mutation($id: ID!) { publishCoffee(id: $id) { id } }`, map[string]any{"id": coffeeID}, nil)
@@ -144,7 +161,8 @@ func TestVariantManagement(t *testing.T) {
 	for w := 1; w <= 10; w++ {
 		seller.mustDo(addQ, add("WHOLE_BEAN", w*100, 300+w, 1), nil)
 	}
-	seller.expectCode(graph.CodeBadInput, addQ, add("FINE", 100, 300, 1))
+	// The 11th option is LIMIT_REACHED, so the editor can tell it from a bad price (#801).
+	seller.expectCode(graph.CodeLimitReached, addQ, add("FINE", 100, 300, 1))
 }
 
 // rawCode runs one GraphQL request and returns the first error code ("" on

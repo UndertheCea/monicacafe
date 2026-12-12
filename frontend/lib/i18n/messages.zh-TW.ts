@@ -600,6 +600,7 @@ export const zhTW = {
   "cf.error.duplicate": "同一研磨與重量只能有一種規格",
   "cf.error.stockChanged": "庫存在你編輯時有變動（可能有新訂單），已更新為最新數字。請確認後再儲存一次。",
   "cf.error.lastVariant": "已上架的咖啡至少要保留一種規格，請先下架",
+  "cf.error.variantGone": "這個規格已在其他分頁或視窗刪除。列表已重新載入。",
   "cf.error.generic": "儲存失敗，請再試一次",
   "form.fixFields": "有 {n} 個欄位需要修正",
   "form.jumpFirst": "前往第一個問題",

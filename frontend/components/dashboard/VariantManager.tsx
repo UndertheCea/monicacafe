@@ -15,7 +15,7 @@ import {
 import { canManageCoffee } from "@/lib/dashboard/preview";
 import { LIMITS, parseWhole, variantProblems, type VariantDraft } from "@/lib/dashboard/validate";
 import { afterReload, mergeCoffeeFields, reloadGuard, replaceVariant, withoutVariant, type EditorLoad } from "@/lib/dashboard/editorState";
-import { addVariantErrorKey, followStored, rowPrice, variantRowDirty, variantSaveErrorKey, variantUpdateInput } from "@/lib/dashboard/variantSave";
+import { addVariantErrorKey, followStored, rowPrice, variantErrorReloads, variantFieldError, variantRowDirty, variantSaveErrorKey, variantUpdateInput } from "@/lib/dashboard/variantSave";
 import { toApiError } from "@/lib/graphql";
 import { dashWriteError } from "@/lib/dashboard/writeError";
 import { t, type Locale, type MessageKey } from "@/lib/i18n/core";
@@ -269,10 +269,14 @@ function VariantRow({
       onSaved(r.updateVariant);
       setSaved(true);
     } catch (err) {
-      const { code, retryAfter } = toApiError(err);
+      const { code, field, retryAfter } = toApiError(err);
+      // An out-of-range value goes under its box (#801).
+      const boxed = variantFieldError(code, field);
+      if (boxed && boxed.box !== "weight") return fe.failField(boxed.box, { key: boxed.key });
       // The row keeps what the seller typed; the reload brings the new stored
-      // stock, so the next save is checked against it.
-      if (code === "STOCK_CHANGED") onStale();
+      // stock, so the next save is checked against it, or drops an option
+      // deleted in another tab (#801).
+      if (variantErrorReloads(code)) onStale();
       fe.fail({ fields: {}, form: dashWriteError(code, retryAfter) ?? { key: variantSaveErrorKey(code) } });
     } finally {
       setBusy(false);
@@ -289,9 +293,17 @@ function VariantRow({
       onDeleted();
     } catch (err) {
       const e = toApiError(err);
+      // Already deleted in another tab: the reload drops the row (#801).
+      if (e.code === "NOT_FOUND") {
+        focusAfterRemoval(row.current);
+        return onDeleted();
+      }
+      if (e.code === "FORBIDDEN") onStale();
       fe.fail({
         fields: {},
-        form: dashWriteError(e.code, e.retryAfter) ?? { key: e.code === "BAD_USER_INPUT" ? "cf.error.lastVariant" : "cf.error.generic" },
+        form: dashWriteError(e.code, e.retryAfter) ?? {
+          key: e.code === "BAD_USER_INPUT" ? "cf.error.lastVariant" : e.code === "FORBIDDEN" ? "cf.notYours" : "cf.error.generic",
+        },
       });
     } finally {
       setBusy(false);
@@ -443,12 +455,14 @@ function AddVariantForm({
       setAdded(true);
     } catch (err) {
       const { code, field, retryAfter } = toApiError(err);
+      const boxed = variantFieldError(code, field);
       if (code === "CONFLICT") fe.failField("weight", { key: "cf.error.duplicate" });
+      else if (boxed) fe.failField(boxed.box, { key: boxed.key }); // out of range: under its box (#801)
       else {
-        const key = addVariantErrorKey(code, field);
+        const key = addVariantErrorKey(code);
         fe.fail({ fields: {}, form: dashWriteError(code, retryAfter) ?? (key === "cf.error.tooManyVariants" ? { key, vars: { max: LIMITS.variants } } : { key }) });
-        // Another tab filled the coffee up: reload so the list (and the cap notice) shows it.
-        if (key === "cf.error.tooManyVariants") onAdded();
+        // Another tab filled the coffee up, or deleted / lost it: reload so the list (and the cap notice) shows it.
+        if (code === "LIMIT_REACHED" || code === "NOT_FOUND" || code === "FORBIDDEN") onAdded();
       }
     } finally {
       setBusy(false);

@@ -25,7 +25,6 @@ import (
 	"github.com/underthecea/monicacafe/backend/internal/metrics"
 	"github.com/underthecea/monicacafe/backend/internal/middleware"
 	"github.com/underthecea/monicacafe/backend/internal/platform/config"
-	"github.com/underthecea/monicacafe/backend/internal/ratelimit"
 	"github.com/underthecea/monicacafe/backend/internal/storage"
 	"github.com/underthecea/monicacafe/backend/internal/store"
 	"github.com/underthecea/monicacafe/backend/internal/sweep"
@@ -87,30 +86,8 @@ func run() error {
 	resolver.UploadDailyBytes, _ = cfg.UploadDailyBytes() // checked by cfg.Validate
 	rules, _ := cfg.RateLimits()                          // checked by cfg.Validate
 	// lim builds one limiter and counts its rejections under the bucket name.
-	lim := func(bucket string, rule ratelimit.Rule) *ratelimit.Limiter {
-		l := ratelimit.New(rule)
-		l.OnReject(m.RateLimitRejected(bucket))
-		return l
-	}
-	resolver.Limits = graph.Limits{
-		LoginIP:      lim("login_ip", rules.LoginIP),
-		LoginEmail:   lim("login_email", rules.LoginEmail),
-		LoginEmailIP: lim("login_email_ip", rules.LoginEmailIP),
-		RegisterIP:   lim("register_ip", rules.RegisterIP),
-		RefreshIP:    lim("refresh_ip", rules.RefreshIP),
-
-		CommentUser:  lim("comment_user", rules.CommentUser),
-		UploadUser:   lim("upload_user", rules.UploadUser),
-		PasswordUser: lim("password_user", rules.PasswordUser),
-		SaveUser:     lim("save_user", rules.SaveUser),
-		CartUser:     lim("cart_user", rules.CartUser),
-		ReportUser:   lim("report_user", rules.ReportUser),
-
-		SellerWriteUser:  lim("seller_write_user", rules.SellerWriteUser),
-		ExportUser:       lim("export_user", rules.ExportUser),
-		AccountWriteUser: lim("account_write_user", rules.AccountWriteUser),
-		ProfileUser:      lim("profile_user", rules.ProfileUser),
-	}
+	lim := limiterFactory(m.RateLimitRejected)
+	resolver.Limits = buildLimits(rules, lim)
 	proxies, err := middleware.ParsePrefixes(cfg.TrustedProxies)
 	if err != nil {
 		return err

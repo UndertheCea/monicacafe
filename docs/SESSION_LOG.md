@@ -15,6 +15,34 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 121 — 2026-12-12 — audit: untested authorization, stock, limiter and BFF guards get tests (six slices)
+PR: #797
+
+No session PR was open (dependabot's #252, TypeScript 7, still blocked: typescript-eslint 8.75 peers `typescript <6.1.0`); no question
+has a new owner answer; #219, #223, #226 stay blocked. Go and npm direct dependencies are current. Audits on angles not taken before:
+- Dead i18n keys: all 699 keys used (70 only through dynamic keys: plurals, enums). A Sonnet dead-code audit was refused by the sandbox; not run.
+- Test robustness (Sonnet): Taipei year handled everywhere (`validateHarvestYear`, `taipeiYear`, seed, tests inject instants); one stale-volume
+  smoke failure → #796. Not filed: 5–20 ms sleeps for distinct timestamps and 300 ms "still blocked" windows in two race tests (weak, not flaky).
+- Coverage gaps (Sonnet): serious behaviours with no check at any level → #791–#795. Not filed: frontend GraphQL documents unvalidated (false:
+  `TestFrontendOperationsFitTheLimits` validates every one), `lib/serverQuery.ts` X-Real-IP forwarding untested (needs a `next/headers` mock).
+
+### Shipped (one line per slice: area — what — key files)
+- #791 backend — `updateVariant` with a stale `expectedStock` → STOCK_CHANGED (field stock), stock unchanged (`graph/stock_changed_integration_test.go`).
+- #792 backend — another seller gets FORBIDDEN on updateCoffee / unpublishCoffee / add / update / deleteVariant, nothing changes (`graph/ownership_integration_test.go`).
+- #793 backend — `buildLimits` (`cmd/server/limits.go`) + reflection test that every `graph.Limits` field is set from its same-named rule;
+  cart / upload / account-write buckets refuse past their burst, per account (`graph/user_limits_integration_test.go`).
+- #794 backend — account deletion also removes follows and cart lines; filed reports stay with `reporter_id` NULL (`delete_account_integration_test.go`).
+- #795 cross-cutting — smoke: foreign Origin / cross-site POST to `/api/auth/logout` → 403 field origin, own Origin refreshes; /graphql body > 1 MB → nginx 413.
+- #796 cross-cutting — smoke reads the seeded Yirgacheffe's harvest year back from the API instead of `date +%Y` (`scripts/smoke.sh`).
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, build, vet, `go test -race ./...` with `TEST_DATABASE_URL` on a local **PostgreSQL 16** (all integration tests incl. the four new ones);
+  tsc, lint, `npm test` (617), `npm run build`, `docker compose config`, check_brief, `bash -n scripts/smoke.sh`.
+- NOT tested locally: the smoke changes (no Docker daemon; CI's `stack` job runs them), shellcheck (not installed; CI runs it).
+
+### Decisions / deferred
+- No new questions. Smoke's own-Origin check sends `SITE_URL` (default `$BASE_URL`), matching the BFF's allowed origin.
+
 ## Session 120 — 2026-12-12 — audits clean; untested security helpers get tests, smoke jar leak, gqlparser (six slices)
 PR: #790
 

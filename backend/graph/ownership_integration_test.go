@@ -1,0 +1,84 @@
+package graph_test
+
+import (
+	"fmt"
+	"testing"
+	"time"
+
+	"github.com/underthecea/monicacafe/backend/graph"
+)
+
+// TestSellerCannotTouchOtherShop (#792): a seller of another shop is refused
+// FORBIDDEN on every coffee / option mutation, and nothing changes. Requires
+// TEST_DATABASE_URL.
+func TestSellerCannotTouchOtherShop(t *testing.T) {
+	url, _ := newTestServer(t)
+	run := fmt.Sprintf("%d", time.Now().UnixNano())
+	a, _ := register(t, url, "owna+"+run+"@example.com")
+	b, _ := register(t, url, "ownb+"+run+"@example.com")
+	anon := &gqlClient{t: t, url: url}
+
+	for i, c := range []*gqlClient{a, b} {
+		c.mustDo(`mutation($in: CreateShopInput!) { createShop(input: $in) { id } }`,
+			map[string]any{"in": map[string]any{"slug": fmt.Sprintf("own%d-%s", i, run), "name": "歸屬測試", "description": "", "city": "高雄市"}}, nil)
+	}
+	var refs struct {
+		OriginCountries   []struct{ ID string }
+		ProcessingMethods []struct{ ID string }
+	}
+	anon.mustDo(`{ originCountries { id } processingMethods { id } }`, nil, &refs)
+	var created struct {
+		CreateCoffee struct {
+			ID       string
+			Variants []struct{ ID string }
+		}
+	}
+	a.mustDo(`mutation($in: CreateCoffeeInput!) { createCoffee(input: $in) { id variants { id } } }`,
+		map[string]any{"in": withEssentials(t, map[string]any{
+			"name": "Owned By A", "description": "", "roastLevel": "MEDIUM", "flavorNotes": []string{"Citrus"},
+			"originCountryId": refs.OriginCountries[0].ID, "processingMethodId": refs.ProcessingMethods[0].ID,
+			"variants": []map[string]any{{"grind": "WHOLE_BEAN", "weightG": 200, "priceTwd": 450, "stock": 7}},
+		})}, &created)
+	coffeeID, variantID := created.CreateCoffee.ID, created.CreateCoffee.Variants[0].ID
+	a.mustDo(`mutation($id: ID!) { publishCoffee(id: $id) { id } }`, map[string]any{"id": coffeeID}, nil)
+
+	cases := []struct {
+		name, query string
+		vars        map[string]any
+	}{
+		{"updateCoffee", `mutation($id: ID!) { updateCoffee(id: $id, input: {name: "Hijacked"}) { id } }`, map[string]any{"id": coffeeID}},
+		{"unpublishCoffee", `mutation($id: ID!) { unpublishCoffee(id: $id) { id } }`, map[string]any{"id": coffeeID}},
+		{"addVariant", `mutation($c: ID!, $in: VariantInput!) { addVariant(coffeeId: $c, input: $in) { id } }`,
+			map[string]any{"c": coffeeID, "in": map[string]any{"grind": "FINE", "weightG": 250, "priceTwd": 500, "stock": 1}}},
+		{"updateVariant", `mutation($id: ID!) { updateVariant(id: $id, input: {priceTwd: 1, stock: 0}) { id } }`, map[string]any{"id": variantID}},
+		{"deleteVariant", `mutation($id: ID!) { deleteVariant(id: $id) }`, map[string]any{"id": variantID}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			b.t = t
+			defer func() { b.t = nil }()
+			b.expectCode(graph.CodeForbidden, tc.query, tc.vars)
+		})
+	}
+	b.t = t
+
+	var after struct {
+		Coffee struct {
+			Name        string
+			IsPublished bool
+			Variants    []struct {
+				ID       string
+				PriceTwd int
+				Stock    int
+			}
+		}
+	}
+	a.mustDo(`query($id: ID!) { coffee(id: $id) { name isPublished variants { id priceTwd stock } } }`, map[string]any{"id": coffeeID}, &after)
+	co := after.Coffee
+	if co.Name != "Owned By A" || !co.IsPublished {
+		t.Fatalf("coffee changed: %+v", co)
+	}
+	if len(co.Variants) != 1 || co.Variants[0].ID != variantID || co.Variants[0].PriceTwd != 450 || co.Variants[0].Stock != 7 {
+		t.Fatalf("options changed: %+v", co.Variants)
+	}
+}

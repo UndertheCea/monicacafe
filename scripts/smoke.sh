@@ -388,10 +388,15 @@ else
   echo "ok   graphql brew method filter"
 fi
 
-# Harvest year (#129–#134): the seed dates crops relative to this year, so
-# minHarvestYear = last year lists the Yirgacheffe (201, last year's crop) and
-# not the older Huila (203) or the unset blend (206).
-recent=$(( $(TZ=Asia/Taipei date +%Y) - 1 ))
+# Harvest year (#129–#134): the seed dates crops relative to the year it ran
+# in, so minHarvestYear = the Yirgacheffe's year (201, last year's crop) lists
+# it and not the older Huila (203) or the unset blend (206). The year is read
+# back from the API, not recomputed, so a volume seeded last December still
+# passes in January (#796).
+recent=$(curl -s --max-time 15 "$API_URL/graphql" -H 'Content-Type: application/json' \
+  -d '{"query":"{ coffee(id: \"00000000-0000-4000-8000-000000000201\") { harvestYear } }"}' \
+  | grep -o '"harvestYear":[0-9]*' | cut -d: -f2) || recent=""
+[[ "$recent" =~ ^[0-9]{4}$ ]] || recent=0
 body=$(curl -s --max-time 15 "$API_URL/graphql" -H 'Content-Type: application/json' \
   -d "{\"query\":\"{ coffees(filter: { minHarvestYear: $recent, inStock: true }, limit: 100) { nodes { id harvestYear } } }\"}") || body=""
 if [[ "$body" == *'"errors"'* || "$body" != *"\"id\":\"00000000-0000-4000-8000-000000000201\",\"harvestYear\":$recent"* \

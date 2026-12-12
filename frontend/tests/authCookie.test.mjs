@@ -1,7 +1,8 @@
 // Refresh cookie + Origin check from SITE_URL (#215), CSP reporting.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { originAllowed, readRefreshToken, refreshCookie } from "../lib/auth/cookie.ts";
+import { isHttpsSite, originAllowed, readRefreshToken, refreshCookie } from "../lib/auth/cookie.ts";
+import { isAuthPath } from "../lib/auth/token.ts";
 import { buildCsp, REPORTING_ENDPOINTS } from "../lib/csp.ts";
 import { isReportContentType, summariseReports } from "../lib/cspReport.ts";
 
@@ -112,4 +113,49 @@ test("readCappedText stops at the byte cap even without Content-Length", async (
   });
   assert.equal(await readCappedText(endless, 8 * 1024), null);
   assert.ok(pulled <= 10);
+});
+
+// #788: isHttpsSite / refreshCookie edge cases and isAuthPath. SITE_URL is passed in
+// by the caller (the route handler reads process.env at call time), so no env is touched.
+test("isHttpsSite: only an https SITE_URL, whitespace and trailing slashes tolerated", () => {
+  for (const [url, want] of [
+    ["https://moni.example", true],
+    ["  https://moni.example/  ", true],
+    ["https://moni.example///", true],
+    ["http://moni.example", false],
+    ["http://localhost:3000", false],
+    ["ftp://moni.example", false],
+    ["", false],
+    ["   ", false],
+    [undefined, false],
+    ["moni.example", false],
+  ]) assert.equal(isHttpsSite(url), want, JSON.stringify(url));
+});
+
+test("refreshCookie: https gives __Host- + Secure + Path=/, http/unset the legacy cookie", () => {
+  const host = { name: "__Host-mc_rt", path: "/", secure: true };
+  const legacy = { name: "mc_rt", path: "/api/auth", secure: false };
+  assert.deepEqual(refreshCookie(" https://moni.example/ "), host);
+  assert.deepEqual(refreshCookie("http://moni.example"), legacy);
+  assert.deepEqual(refreshCookie(undefined), legacy);
+  assert.equal(refreshCookie("https://moni.example").path, "/");
+  assert.equal(refreshCookie("http://moni.example").secure, false);
+});
+
+test("isAuthPath: login, register and menu, ignoring query and hash", () => {
+  for (const [p, want] of [
+    ["/login", true],
+    ["/login?next=/x", true],
+    ["/login#a", true],
+    ["/register", true],
+    ["/register?x=1", true],
+    ["/menu", true],
+    ["/menu#top", true],
+    ["/loginx", false],
+    ["/login/", false],
+    ["/menu/extra", false],
+    ["/", false],
+    ["", false],
+    ["/coffees?next=/login", false],
+  ]) assert.equal(isAuthPath(p), want, p);
 });

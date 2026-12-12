@@ -15,6 +15,36 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 120 — 2026-12-12 — audits clean; untested security helpers get tests, smoke jar leak, gqlparser (six slices)
+PR: #790
+
+Session 119's PR #783 was still open: its `stack` job failed on a Docker Hub 504 (`auth.docker.io/token`) while pulling
+postgres, not on the diff; one re-run of the failed job, then merged before this session's PR. No question has a new owner answer
+(the #552 comment is an earlier session's note); #219, #223, #226 stay blocked. Five Sonnet audits on angles not taken before:
+- pgx correctness (rows closed + `Err()`, rollbacks, tx vs pool, NULL scans, contexts): clean.
+- Locale formatting + metadata (Taipei dates on server and client, `formatTWD`, plurals, `og:locale`, locale cookie): clean. Not
+  filed: the locale cookie has no `Secure` (holds only `zh-TW` / `en`).
+- ECPay / money against AioCheckOut v5 (MAC encoding, trade no / date, item names, SimulatePaid, ATM / CVS expiry, QueryTrade): clean.
+  The future #205 handler must compare `Notification.Amount` with the order total itself (`ParseNotification` doesn't take it).
+- Ops (dockerignore, image contents, PID 1 signals, depends_on, volumes, backup TZ, CI wiring): one leak → #785.
+- Test coverage: `graph` pure helpers that hold security rules had no test of any kind → #786, #787; frontend auth / paging helpers → #788, #789.
+
+### Shipped (one line per slice: area — what — key files)
+- #784 backend — gqlparser v2.5.64 → v2.5.65 (only direct Go dependency behind; `gqlgen generate` no diff) (`go.mod`).
+- #785 cross-cutting — smoke.sh: the change-password cookie-jar copy is created with the others and removed by the EXIT trap (`scripts/smoke.sh`).
+- #786 backend — table tests for `mediaURL` / `checkMediaURL` / `coffeeImageURLs` (41 cases) (`graph/media_url_test.go`).
+- #787 backend — table tests for `checkDisplayName` / `checkShopName` / `noNewContactInfo*` / `moderationReason` (43 cases) (`graph/name_checks_test.go`).
+- #788 frontend — `isHttpsSite`, both refresh-cookie shapes, `isAuthPath` (`tests/authCookie.test.mjs`).
+- #789 frontend — `parsePage` / `pageHref` cases; `pageHref` writes `COFFEE_PARAM.page` (`tests/pageHref.test.mjs`, `lib/coffeeFilters.ts`).
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, build, vet, `go test -race ./...` with `TEST_DATABASE_URL` on a local **PostgreSQL 16** (all integration tests); tsc, lint,
+  `npm test` (617), `npm run build`, `docker compose config`, check_brief, `shellcheck --severity=warning scripts/smoke.sh`.
+- NOT tested: compose stack / smoke / e2e locally (no Docker daemon) — CI's `stack` job runs smoke.sh with the trap change.
+
+### Decisions / deferred
+- `isAuthPath("/login/")` is false and `parsePage` stays `parseInt`-lenient; both harmless, left as is. No new questions.
+
 ## Session 119 — 2026-12-11 — audit: deep offsets, "gone" toggles, invisible notes, unfollow oracle (five slices)
 PR: #783
 

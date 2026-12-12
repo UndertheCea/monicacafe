@@ -266,7 +266,9 @@ else
 fi
 # Logout (#74) ends only this browser's session, server-side, with no access
 # token: the saved pre-logout cookie is refused, a second session still refreshes.
-other_jar=$(mktemp); trap 'rm -f "$jar" "$old_jar" "$other_jar"' EXIT
+# new_jar (the change-password check below) holds a refresh cookie too, so the
+# trap removes it even when a step in between fails (#785).
+other_jar=$(mktemp); new_jar=$(mktemp); trap 'rm -f "$jar" "$old_jar" "$other_jar" "$new_jar"' EXIT
 curl -s -o /dev/null --max-time 15 -c "$other_jar" -X POST -H 'Content-Type: application/json' \
   -d "$(printf '{"email":"%s@example.com","password":"smoke-test-pw"}' "$bff_run")" "$BASE_URL/api/auth/login" || true
 cp "$jar" "$old_jar"
@@ -290,9 +292,9 @@ cp "$jar" "$old_jar"; before=$(cookie "$jar")
 pw=$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 -b "$jar" -c "$jar" -X POST \
   -H 'Content-Type: application/json' -H "Authorization: Bearer $access" \
   -d '{"currentPassword":"smoke-test-pw","newPassword":"smoke-test-pw-2"}' "$BASE_URL/api/auth/password" || echo 000)
-after=$(cookie "$jar"); new_jar=$(mktemp); cp "$jar" "$new_jar"
+after=$(cookie "$jar"); cp "$jar" "$new_jar"
 cp "$old_jar" "$jar"; stale=$(bff refresh)
-cp "$new_jar" "$jar"; fresh=$(bff refresh); rm -f "$new_jar"
+cp "$new_jar" "$jar"; fresh=$(bff refresh); : >"$new_jar"
 if [[ -n "$access" && "$pw" == "200" && -n "$after" && "$after" != "$before" && "$stale" == "401" && "$fresh" == "200" ]]; then
   echo "ok   change password via BFF: new cookie works, old one refused"
 else

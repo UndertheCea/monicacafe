@@ -264,6 +264,22 @@ if [[ "$reg" == "200" && "${first%% *}" == "/api/auth" && "$ref" == "200" && -n 
 else
   echo "FAIL auth cookie: register $reg, cookie '${first%% *}', refresh $ref, replay $replay"; fail=1
 fi
+# Cross-site requests (#795): the BFF refuses an auth POST from a foreign
+# Origin, or one the browser marks cross-site, with 403 and field "origin",
+# before it reads the cookie, so the session above still refreshes; the site's
+# own Origin is accepted. (The own-origin check uses SITE_URL, as the BFF does.)
+xs_body=$(curl -s -w ' %{http_code}' --max-time 15 -b "$jar" -X POST -H 'Content-Type: application/json' \
+  -H 'Origin: https://evil.example' -d '{}' "$BASE_URL/api/auth/logout") || xs_body="000"
+xs_fetch=$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 -b "$jar" -X POST -H 'Content-Type: application/json' \
+  -H 'Sec-Fetch-Site: cross-site' -d '{}' "$BASE_URL/api/auth/logout") || xs_fetch=000
+own_origin=$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 -b "$jar" -c "$jar" -X POST -H 'Content-Type: application/json' \
+  -H "Origin: ${SITE_URL:-$BASE_URL}" -H 'Sec-Fetch-Site: same-origin' -d '{}' "$BASE_URL/api/auth/refresh") || own_origin=000
+if [[ "${xs_body##* }" == "403" && "$xs_body" == *'"field":"origin"'* && "$xs_fetch" == "403" && "$own_origin" == "200" ]]; then
+  echo "ok   auth BFF: foreign Origin / cross-site POSTs refused (403 origin), own Origin accepted"
+else
+  echo "FAIL auth BFF origin check: foreign Origin '${xs_body:0:200}', cross-site $xs_fetch, own Origin refresh $own_origin"; fail=1
+fi
+
 # Logout (#74) ends only this browser's session, server-side, with no access
 # token: the saved pre-logout cookie is refused, a second session still refreshes.
 # new_jar (the change-password check below) holds a refresh cookie too, so the
@@ -538,6 +554,15 @@ fi
 # ── Image storage (S3 store behind nginx at /media/) ────────────────────────
 # A missing object must come back from the store as 404 (not nginx's 502/404 page),
 # and listing the bucket must be refused.
+# nginx caps /graphql bodies at 1 MB (#795): a bigger one never reaches the
+# API (whose own cap is 100 KB and answers in JSON) and gets nginx's 413 page.
+big=$(head -c 1100000 /dev/zero | tr '\0' 'a' | curl -s -w ' %{http_code}' --max-time 15 -X POST \
+  -H 'Content-Type: application/json' --data-binary @- "$API_URL/graphql") || big="000"
+if [[ "${big##* }" == "413" && "$big" == *'Request Entity Too Large'* ]]; then
+  echo "ok   nginx: /graphql body over 1 MB → 413"
+else
+  echo "FAIL nginx /graphql body cap: expected nginx's 413, got '${big:0:200}'"; fail=1
+fi
 check_status "$BASE_URL/media/shops/__no-such-image__.png" 404
 check_status "$BASE_URL/media/" 403
 check_status "$BASE_URL/media/?list-type=2" 403

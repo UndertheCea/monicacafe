@@ -28,6 +28,9 @@ then, work through this list before anything listens on a public address.
    - With uploads on (`S3_ACCESS_KEY` set): `S3_ENDPOINT` set to the public `https://` origin browsers upload to (e.g.
      `https://monicafe.tw` when nginx serves the bucket), and `MEDIA_PUBLIC_URL`, if set, `https://` too. The dev default
      `http://localhost` would sign every upload for localhost and save image links that never work.
+     `S3_INTERNAL_ENDPOINT` (compose default `http://seaweedfs:8333`) is where the API and `backup` reach the bucket from
+     the server side (the orphaned-image sweep, media backups); empty, they use `S3_ENDPOINT`. Set it when the store is
+     not the compose SeaweedFS, and it may stay private `http://`.
    - `TRUSTED_PROXIES`: set explicitly. Empty, the API's built-in default (every private range) and `0.0.0.0/0` are
      refused. The compose default (loopback plus `COMPOSE_SUBNET`, i.e. nginx and the Next server) is right for the
      compose stack; do not add the TLS proxy there, nginx has already resolved the client address (step 2).
@@ -175,9 +178,13 @@ The defaults suit one small VPS. Every value below is read at start (restart the
 | `RATE_LIMIT_*_USER` | see `.env.example` | `moni_rate_limit_rejections_total` shows a bucket throttling ordinary use. Limits are per instance, so N instances allow N× the burst. |
 | `MEDIA_CLEANUP_INTERVAL` (≥ 1m, 0 = off) / `MEDIA_CLEANUP_MIN_AGE` (≥ 1h) | 6h / 24h | Turn the sweep off (0) while restoring or moving the bucket; keep the age well above the 10-minute presign window. |
 | `MEDIA_CLEANUP_MAX_FRACTION` (0–1) / `MEDIA_CLEANUP_DRY_RUN` | 0.2 / false | A sweep logs that it refused to run (more than this share would go): run once with `DRY_RUN=true`, check the count, then raise the fraction for that one run. |
+| `UPLOAD_DAILY_BYTES_PER_SHOP` (whole bytes, 0 = no budget) | 209715200 (200 MiB) | Sellers get `UPLOAD_QUOTA` while uploading the photos of a normal catalogue; it counts declared sizes per shop over a rolling 24 hours. Raise it rather than telling sellers to wait; 0 removes the abuse cap (#217). |
 | `TOKEN_PRUNE_INTERVAL` / `CART_PRUNE_INTERVAL` (≥ 1m, 0 = off) | 1h / 6h | Rarely; 0 only to stop a sweep while investigating. |
 
 ## Upgrading Postgres to a new major (manual, #317)
+
+For ordinary upgrades the `migrate` service applies new migrations on every start. A volume created before
+`schema_migrations` existed (#209) is refused once: set `MIGRATE_BASELINE` (see `.env.example`) for one start.
 
 Dependabot never proposes a new major of `postgres`, `redis` or `getmeili/meilisearch`: a new Postgres major can't
 start on the old data directory, and CI (which starts from an empty volume) wouldn't notice. To upgrade:

@@ -212,6 +212,26 @@ export function authErrorMessage(
 }
 
 /**
+ * The login / register box an auth message belongs under, or null for one about the
+ * whole form (wrong password, rate limit, …). An email that is already registered
+ * goes under the email box, like every other email problem (#802).
+ */
+export function authErrorField(key: AuthErrorMessage["key"]): "displayName" | "email" | "password" | null {
+  switch (key) {
+    case "auth.error.email":
+    case "auth.error.taken":
+      return "email";
+    case "auth.error.password":
+      return "password";
+    case "auth.error.displayName":
+    case "form.error.badChars": // only register's display name (#500)
+      return "displayName";
+    default:
+      return null;
+  }
+}
+
+/**
  * The error for an HTTP 429 whose body isn't the API's JSON: nginx's own
  * request limit (limit_req, #214) answers with an HTML page and no
  * `extensions`. Any other status returns undefined. `retryAfter` is the

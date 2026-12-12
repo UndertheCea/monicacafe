@@ -160,7 +160,7 @@ func (r *Resolver) setUserSuspended(ctx context.Context, id, reason string, susp
 			return nil, err
 		}
 		if target.Role == string(model.UserRoleAdmin) {
-			return nil, errForbidden("revoke the admin role first (cmd/admin)")
+			return nil, errTargetIsAdmin()
 		}
 	}
 	err = r.Store.SetUserSuspended(ctx, c.UserID, id, suspended, reason)
@@ -168,7 +168,7 @@ func (r *Resolver) setUserSuspended(ctx context.Context, id, reason string, susp
 		return nil, errNotFound("user")
 	}
 	if errors.Is(err, store.ErrIsAdmin) {
-		return nil, errForbidden("revoke the admin role first (cmd/admin)") // granted after the check above (#485)
+		return nil, errTargetIsAdmin() // granted after the check above (#485)
 	}
 	if err != nil {
 		return nil, noChange(err, "the account is already in that state")

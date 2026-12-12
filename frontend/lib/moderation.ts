@@ -80,7 +80,15 @@ export function adminErrorKey(
   code: string,
   field?: string,
   reason?: string,
-): "admin.error.forbidden" | "admin.error.state" | "admin.error.gone" | "admin.error.generic" | "form.error.badChars" {
+):
+  | "admin.error.forbidden"
+  | "admin.error.targetAdmin"
+  | "admin.error.state"
+  | "admin.error.gone"
+  | "admin.error.generic"
+  | "form.error.badChars" {
+  // The account to suspend is an admin (granted after the list loaded): about the target, not the viewer (#804).
+  if (code === "FORBIDDEN" && field === "role") return "admin.error.targetAdmin";
   if (code === "FORBIDDEN" || code === "UNAUTHENTICATED") return "admin.error.forbidden";
   if (code === "BAD_USER_INPUT" && field === "reason" && reason !== undefined && hasInvisibleChars(reason)) {
     return "form.error.badChars";
@@ -93,10 +101,11 @@ export function adminErrorKey(
 /**
  * Whether a refused moderation action means the row is out of date (#636): another admin acted
  * first (NOT_FOUND, or a BAD_USER_INPUT about the row's state rather than the `reason` field), so the
- * lists should reload. A refused reason, rate limit or permission error leaves the rows as they are.
+ * lists should reload; so does an account that became an admin (FORBIDDEN field `role`, #804), whose row then
+ * shows the role and no actions. A refused reason, rate limit or permission error leaves the rows as they are.
  */
 export function isStaleRefusal(code: string, field?: string): boolean {
-  return code === "NOT_FOUND" || (code === "BAD_USER_INPUT" && field !== "reason");
+  return code === "NOT_FOUND" || (code === "BAD_USER_INPUT" && field !== "reason") || (code === "FORBIDDEN" && field === "role");
 }
 
 /** Message for a failed admin action, with the wait when the admin acted too often (#533). */

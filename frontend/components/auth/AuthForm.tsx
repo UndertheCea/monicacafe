@@ -6,7 +6,7 @@ import { useState } from "react";
 import { t, type Locale, type MessageKey } from "@/lib/i18n/core";
 import { toApiError } from "@/lib/graphql";
 import { safeNext, validateCredentials } from "@/lib/auth/token";
-import { authErrorMessage, type AuthErrorMessage } from "@/lib/errors";
+import { authErrorField, authErrorMessage, type AuthErrorMessage } from "@/lib/errors";
 import { useAuth } from "./AuthProvider";
 import { Button, Card, ErrorSummary, Field, Input, useFormErrors } from "@/components/ui";
 import { CARD } from "@/lib/ui";
@@ -22,12 +22,7 @@ const FIELDS: Record<Mode, readonly AuthField[]> = {
 
 /** Field-specific messages go under their field; the rest (wrong password, rate limit, …) to the summary. */
 function placeAuthError(m: AuthErrorMessage): FormErrors<AuthField> {
-  const field = {
-    "auth.error.email": "email",
-    "auth.error.password": "password",
-    "auth.error.displayName": "displayName",
-    "form.error.badChars": "displayName", // only register's display name (#500)
-  }[m.key as string] as AuthField | undefined;
+  const field = authErrorField(m.key);
   return field ? { fields: { [field]: m } } : { fields: {}, form: m };
 }
 

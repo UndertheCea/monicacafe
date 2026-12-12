@@ -130,6 +130,8 @@ test("adminErrorKey", () => {
     ["INTERNAL_SERVER_ERROR", "admin.error.generic"],
   ];
   for (const [code, want] of cases) assert.equal(adminErrorKey(code), want, code);
+  // Suspending an account that is an admin is about the target, not the viewer (#804).
+  assert.equal(adminErrorKey("FORBIDDEN", "role"), "admin.error.targetAdmin");
 });
 
 test("reportTargetHref links to the public page, or nowhere once deleted", () => {
@@ -269,6 +271,7 @@ test("isStaleRefusal is true when another admin changed the row first (#636)", (
     ["BAD_USER_INPUT", "id", true],
     ["BAD_USER_INPUT", "reason", false],
     ["FORBIDDEN", undefined, false],
+    ["FORBIDDEN", "role", true], // the account became an admin (#804)
     ["RATE_LIMITED", undefined, false],
     ["INTERNAL", undefined, false],
   ];

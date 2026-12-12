@@ -1226,7 +1226,7 @@ func (r *mutationResolver) AddVariant(ctx context.Context, coffeeID string, inpu
 	if err != nil {
 		return nil, err
 	}
-	params, err := validateVariant(&input)
+	params, err := validateVariant(&input, ownField)
 	if err != nil {
 		return nil, err
 	}
@@ -1240,7 +1240,7 @@ func (r *mutationResolver) AddVariant(ctx context.Context, coffeeID string, inpu
 			return err
 		}
 		if n >= maxVariants {
-			return errBadInput("variants", fmt.Sprintf("a coffee can have at most %d variants", maxVariants))
+			return errLimitReached("variants", fmt.Sprintf("a coffee can have at most %d variants", maxVariants))
 		}
 		v, err = tx.AddVariant(ctx, coffeeID, params)
 		return err

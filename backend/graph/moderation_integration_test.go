@@ -101,6 +101,16 @@ func TestModeration(t *testing.T) {
 	admin.expectCode(graph.CodeBadInput, `mutation($id: ID!) { suspendUser(id: $id, reason: "x") { id } }`,
 		map[string]any{"id": adminAuth.User.ID})
 
+	// Another admin account is refused with field "role": the screen says the target is an admin, not "log in again" (#804).
+	_, otherAdmin := register(t, url, "otheradmin+"+run+"@example.com")
+	if _, err := pool.Exec(ctx, `UPDATE users SET role = 'ADMIN' WHERE id = $1`, otherAdmin.User.ID); err != nil {
+		t.Fatal(err)
+	}
+	if r := admin.do(`mutation($id: ID!) { suspendUser(id: $id, reason: "x") { id } }`, map[string]any{"id": otherAdmin.User.ID}, nil); len(r.Errors) == 0 ||
+		r.Errors[0].Extensions["code"] != graph.CodeForbidden || r.Errors[0].Extensions["field"] != "role" {
+		t.Fatalf("suspending an admin: want FORBIDDEN field role, got %+v", r.Errors)
+	}
+
 	// ── Suspend the shop ──────────────────────────────────────────────────────
 	var susp struct{ SuspendShop struct{ Suspended bool } }
 	admin.mustDo(`mutation($id: ID!) { suspendShop(id: $id, reason: "counterfeit") { suspended } }`,

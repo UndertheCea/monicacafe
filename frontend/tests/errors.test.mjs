@@ -174,3 +174,15 @@ test("toggleErrorMessage: gone, rate limited, anything else retries (#779)", () 
   assert.deepEqual(toggleErrorMessage("follow", "INTERNAL"), { key: "follow.error" });
   assert.deepEqual(toggleErrorMessage("save", undefined), { key: "save.error" });
 });
+
+test("authErrorField puts an already-registered email under the email box (#802)", async () => {
+  const { authErrorField, authErrorMessage } = await import("../lib/errors.ts");
+  assert.equal(authErrorField(authErrorMessage("register", "CONFLICT", "email").key), "email");
+  assert.equal(authErrorField("auth.error.email"), "email");
+  assert.equal(authErrorField("auth.error.password"), "password");
+  assert.equal(authErrorField("auth.error.displayName"), "displayName");
+  assert.equal(authErrorField("form.error.badChars"), "displayName");
+  for (const key of ["auth.error.invalid", "auth.error.suspended", "auth.error.generic", "auth.error.unavailable", "error.rateLimitedIn"]) {
+    assert.equal(authErrorField(key), null, key);
+  }
+});

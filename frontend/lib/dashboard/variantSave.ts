@@ -68,11 +68,40 @@ export function variantRowDirty(
     row.onSale !== stored.onSale;
 }
 
-/** Message for a failed option save or add, by API error code. */
+/**
+ * Message for a failed option save or add, by API error code. NOT_FOUND means
+ * the option was deleted in another tab and FORBIDDEN that the coffee is no
+ * longer the seller's: "try again" can't help either (#801).
+ */
 export function variantSaveErrorKey(code: string): MessageKey {
   if (code === "STOCK_CHANGED") return "cf.error.stockChanged";
   if (code === "CONFLICT") return "cf.error.duplicate";
+  if (code === "NOT_FOUND") return "cf.error.variantGone";
+  if (code === "FORBIDDEN") return "cf.notYours";
   return "cf.error.generic";
+}
+
+/** Whether a refused option write should reload the coffee: what is stored changed under the editor (#801). */
+export function variantErrorReloads(code: string): boolean {
+  return code === "STOCK_CHANGED" || code === "NOT_FOUND" || code === "FORBIDDEN";
+}
+
+export type VariantBox = "price" | "stock" | "weight";
+
+const VARIANT_BOX: Record<string, { box: VariantBox; key: MessageKey }> = {
+  priceTwd: { box: "price", key: "cf.error.price" },
+  stock: { box: "stock", key: "cf.error.stock" },
+  weightG: { box: "weight", key: "cf.error.weight" },
+};
+
+/**
+ * The box (and its range message) a BAD_USER_INPUT from addVariant /
+ * updateVariant belongs under, from the API's `field` (#801). null for any
+ * other refusal, which stays a form-level message.
+ */
+export function variantFieldError(code: string, field: string | undefined): { box: VariantBox; key: MessageKey } | null {
+  if (code !== "BAD_USER_INPUT" || field === undefined) return null;
+  return Object.hasOwn(VARIANT_BOX, field) ? VARIANT_BOX[field] : null;
 }
 
 /**
@@ -88,8 +117,12 @@ export function followStored(text: string, prevStored: number, nextStored: numbe
   return sameAsStored(parseWhole(text, 0, Number.MAX_SAFE_INTEGER), text, prevStored) ? String(nextStored) : text;
 }
 
-/** Message for a failed "add option": the 11th option (another tab added one) says so. */
-export function addVariantErrorKey(code: string, field: string | undefined): MessageKey {
-  if (code === "BAD_USER_INPUT" && field === "variants") return "cf.error.tooManyVariants";
+/**
+ * Message for a failed "add option": the 11th option (another tab added one) is
+ * LIMIT_REACHED and says so (#801); NOT_FOUND here means the coffee itself is gone.
+ */
+export function addVariantErrorKey(code: string): MessageKey {
+  if (code === "LIMIT_REACHED") return "cf.error.tooManyVariants";
+  if (code === "NOT_FOUND") return "cf.notYours";
   return variantSaveErrorKey(code);
 }

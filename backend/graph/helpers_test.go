@@ -565,25 +565,64 @@ func TestValidateVariantUpdate(t *testing.T) {
 
 func TestValidateVariant(t *testing.T) {
 	cases := []struct {
-		name    string
-		in      *model.VariantInput
-		wantErr bool
+		name      string
+		in        *model.VariantInput
+		wantField string // own field name; "" = no error
 	}{
-		{"nil", nil, true},
-		{"ok", &model.VariantInput{Grind: model.GrindOptionFine, WeightG: 250, PriceTwd: 600, Stock: 5}, false},
-		{"max weight", &model.VariantInput{Grind: model.GrindOptionFine, WeightG: maxWeightG, PriceTwd: 1, Stock: 0}, false},
-		{"weight over max", &model.VariantInput{Grind: model.GrindOptionFine, WeightG: maxWeightG + 1, PriceTwd: 1, Stock: 0}, true},
-		{"bad grind", &model.VariantInput{Grind: "POWDER", WeightG: 100, PriceTwd: 1, Stock: 0}, true},
-		{"bad price", &model.VariantInput{Grind: model.GrindOptionFine, WeightG: 100, PriceTwd: -5, Stock: 0}, true},
+		{"nil", nil, "grind"},
+		{"ok", &model.VariantInput{Grind: model.GrindOptionFine, WeightG: 250, PriceTwd: 600, Stock: 5}, ""},
+		{"max weight", &model.VariantInput{Grind: model.GrindOptionFine, WeightG: maxWeightG, PriceTwd: 1, Stock: 0}, ""},
+		{"weight over max", &model.VariantInput{Grind: model.GrindOptionFine, WeightG: maxWeightG + 1, PriceTwd: 1, Stock: 0}, "weightG"},
+		{"bad grind", &model.VariantInput{Grind: "POWDER", WeightG: 100, PriceTwd: 1, Stock: 0}, "grind"},
+		{"bad price", &model.VariantInput{Grind: model.GrindOptionFine, WeightG: 100, PriceTwd: -5, Stock: 0}, "priceTwd"},
+		{"price over max", &model.VariantInput{Grind: model.GrindOptionFine, WeightG: 100, PriceTwd: maxPriceTWD + 1, Stock: 0}, "priceTwd"},
+		{"negative stock", &model.VariantInput{Grind: model.GrindOptionFine, WeightG: 100, PriceTwd: 1, Stock: -1}, "stock"},
+		{"stock over max", &model.VariantInput{Grind: model.GrindOptionFine, WeightG: 100, PriceTwd: 1, Stock: maxStock + 1}, "stock"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			p, err := validateVariant(tc.in)
-			if (err != nil) != tc.wantErr {
-				t.Fatalf("err = %v, wantErr %v", err, tc.wantErr)
+			// addVariant names the field itself (#801); createCoffee's list calls every one "variants".
+			for _, f := range []struct {
+				name  string
+				field func(string) string
+				want  string
+			}{{"own", ownField, tc.wantField}, {"list", variantsField, "variants"}} {
+				p, err := validateVariant(tc.in, f.field)
+				if tc.wantField == "" {
+					if err != nil {
+						t.Fatalf("%s: unexpected err %v", f.name, err)
+					}
+					if p.Grind != string(tc.in.Grind) || p.PriceTWD != int64(tc.in.PriceTwd) {
+						t.Errorf("params not copied: %+v", p)
+					}
+					continue
+				}
+				var ae *apiError
+				if !errors.As(err, &ae) || ae.code != CodeBadInput || ae.field != f.want {
+					t.Fatalf("%s: err = %#v, want BAD_USER_INPUT field %q", f.name, err, f.want)
+				}
 			}
-			if !tc.wantErr && (p.Grind != string(tc.in.Grind) || p.PriceTWD != int64(tc.in.PriceTwd)) {
-				t.Errorf("params not copied: %+v", p)
+		})
+	}
+}
+
+func TestValidateVariantUpdateFields(t *testing.T) {
+	bad, ok := -1, 5
+	cases := []struct {
+		name string
+		in   model.UpdateVariantInput
+		want string
+	}{
+		{"price", model.UpdateVariantInput{PriceTwd: &bad}, "priceTwd"},
+		{"stock", model.UpdateVariantInput{Stock: &bad}, "stock"},
+		{"expected stock", model.UpdateVariantInput{Stock: &ok, ExpectedStock: &bad}, "expectedStock"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := validateVariantUpdate(tc.in)
+			var ae *apiError
+			if !errors.As(err, &ae) || ae.field != tc.want {
+				t.Fatalf("err = %#v, want field %q", err, tc.want)
 			}
 		})
 	}

@@ -98,7 +98,31 @@ test("followStored follows the stored value only for untouched boxes", async () 
 
 test("addVariantErrorKey names the option cap", async () => {
   const { addVariantErrorKey } = await import("../lib/dashboard/variantSave.ts");
-  assert.equal(addVariantErrorKey("BAD_USER_INPUT", "variants"), "cf.error.tooManyVariants");
-  assert.equal(addVariantErrorKey("BAD_USER_INPUT", "priceTwd"), "cf.error.generic");
-  assert.equal(addVariantErrorKey("STOCK_CHANGED", undefined), "cf.error.stockChanged");
+  // The 11th option is LIMIT_REACHED (#801), not a BAD_USER_INPUT that a bad price also sends.
+  assert.equal(addVariantErrorKey("LIMIT_REACHED"), "cf.error.tooManyVariants");
+  assert.equal(addVariantErrorKey("BAD_USER_INPUT"), "cf.error.generic");
+  // The coffee itself is gone or no longer the seller's (#801).
+  assert.equal(addVariantErrorKey("NOT_FOUND"), "cf.notYours");
+  assert.equal(addVariantErrorKey("FORBIDDEN"), "cf.notYours");
+  assert.equal(addVariantErrorKey("STOCK_CHANGED"), "cf.error.stockChanged");
+});
+
+test("option saves refused because the option or coffee went away reload, not 'try again' (#801)", async () => {
+  const { variantErrorReloads } = await import("../lib/dashboard/variantSave.ts");
+  assert.equal(variantSaveErrorKey("NOT_FOUND"), "cf.error.variantGone");
+  assert.equal(variantSaveErrorKey("FORBIDDEN"), "cf.notYours");
+  for (const code of ["STOCK_CHANGED", "NOT_FOUND", "FORBIDDEN"]) assert.equal(variantErrorReloads(code), true, code);
+  for (const code of ["CONFLICT", "BAD_USER_INPUT", "RATE_LIMITED", "INTERNAL_SERVER_ERROR"]) assert.equal(variantErrorReloads(code), false, code);
+});
+
+test("variantFieldError puts an out-of-range value under its box (#801)", async () => {
+  const { variantFieldError } = await import("../lib/dashboard/variantSave.ts");
+  assert.deepEqual(variantFieldError("BAD_USER_INPUT", "priceTwd"), { box: "price", key: "cf.error.price" });
+  assert.deepEqual(variantFieldError("BAD_USER_INPUT", "stock"), { box: "stock", key: "cf.error.stock" });
+  assert.deepEqual(variantFieldError("BAD_USER_INPUT", "weightG"), { box: "weight", key: "cf.error.weight" });
+  assert.equal(variantFieldError("BAD_USER_INPUT", "expectedStock"), null);
+  assert.equal(variantFieldError("BAD_USER_INPUT", "variants"), null);
+  assert.equal(variantFieldError("BAD_USER_INPUT", "toString"), null);
+  assert.equal(variantFieldError("BAD_USER_INPUT", undefined), null);
+  assert.equal(variantFieldError("CONFLICT", "priceTwd"), null);
 });

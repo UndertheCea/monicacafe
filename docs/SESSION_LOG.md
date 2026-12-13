@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 125 — 2026-12-13 — price sorts on a trigger-kept `from_price` without locking coffees on sales (one slice)
-PR: #PRNUM
+PR: #817
 
 No session PR was open (dependabot's #252, TypeScript 7, still waits on typescript-eslint); no question has a new owner answer; #219,
 #223, #226 stay blocked. #815 was the only pickable slice. No further gap was worth a slice: the in-stock / sold-out filters could read

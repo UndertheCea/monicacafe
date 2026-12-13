@@ -15,6 +15,40 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 124 — 2026-12-13 — the session-123 audit's two slow queries: popularity counters, capped similar coffees (two slices)
+PR: #PRNUM
+
+No session PR was open (dependabot's #252, TypeScript 7, still waits on typescript-eslint); no question has a new owner answer (#552's
+one comment is an agent's note under the owner's account, not a choice); #219, #223, #226 stay blocked. Only #811 and #812 were pickable;
+no further real gap was worth a slice except #815 (filed, not taken: it reopens #290's lock trade-off and deserves its own session).
+
+### Shipped (one line per slice: area — what — key files)
+- #811 backend — migration 036: `coffees.comment_count` / `save_count`, `shops.follower_count`, backfilled, kept by AFTER INSERT / DELETE
+  triggers on comments / saved_coffees / shop_follows, AFTER UPDATE OF suspended_at and BEFORE DELETE on users (a suspended account's rows
+  are added back before the cascade, which counts them as unsuspended); counter changes don't move `updated_at`; partial indexes in each
+  sort's order. `PopularCoffees`, `SortMostDiscussed` / `SortMostSaved`, `ShopSortMostFollowed` read them; grouped count joins (#690)
+  removed (`store/coffees.go`, `store/shops.go`, `popularity_counters_test.go`, sort unit test).
+- #812 backend — migration 037: `SimilarCoffees` scores only the newest 200 public coffees (other shops) per group — same origin, same
+  process, a shared note — via a LATERAL CTE so each group is a parameterised index scan in recency order (new partial indexes
+  (origin, created_at DESC), (process, created_at DESC)); `similar_cap_test.go` pins the cap's effect; migrate baseline markers 036, 037.
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, build, vet, `go test ./...` and `go test -race ./...` with `TEST_DATABASE_URL` on a local **PostgreSQL 16** (the first `-race`
+  run hit the 10-min default timeout in `graph` while `npm run build` ran alongside; rerun alone with `-timeout 40m`); `migrate_selftest.sh` (37 markers);
+  tsc, lint, `npm test` (620), `npm run build`, `docker compose config`, check_brief.
+- **Synthetic catalogue** (60k coffees / 3k shops / 200k comments / 300k saves / 34k follows, 2 suspended accounts, inserted through the
+  triggers): every counter equals the live aggregate (0 mismatches); EXPLAIN ANALYZE: popular coffees 0.09 ms (index scan on
+  `idx_coffees_popular_comments`), most followed 0.27 ms; similar coffees 12–20 ms over 7 sources (was 123–279 ms). A first draft
+  that also narrowed note-only candidates with an array INTERSECT cost 60 ms by itself and was dropped; the score test does that work.
+- Not run: Docker stack / smoke / e2e (no Docker daemon); no frontend change.
+
+### Decisions / deferred (anything the next session or the owner should know)
+- Counters live on the coffee / shop row (not a side table) so one partial index covers the whole sort order; their UPDATE takes
+  FOR NO KEY UPDATE, which doesn't conflict with FK KEY SHARE, so comments / saves don't queue behind checkouts. The loaders
+  (`CommentCountsByCoffeeIDs` etc.) still count live; the integration test checks the two agree after each step.
+- Similar coffees: an older coffee in a group larger than 200 can be passed over for newer ones unless it shares a smaller group.
+- #815: a `from_price` column must only write the coffee when the cheapest buyable price changes (sell-out / restock), or stay a join.
+
 ## Session 123 — 2026-12-13 — audits: query plans at scale, ECPay vs spec, i18n; indexes, ECPay parsing, zh-TW axe (six slices)
 PR: #814
 

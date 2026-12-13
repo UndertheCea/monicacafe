@@ -193,3 +193,33 @@ func TestQueryTradeTransportError(t *testing.T) {
 		t.Fatalf("err = %v, want ErrQuery", err)
 	}
 }
+
+// A 3xx is a failed query, never followed (#807), whatever the caller's client
+// would do on its own; the caller's client is left as it was.
+func TestQueryTradeRefusesRedirects(t *testing.T) {
+	for _, code := range []int{http.StatusFound, http.StatusTemporaryRedirect, http.StatusPermanentRedirect} {
+		t.Run(strconv.Itoa(code), func(t *testing.T) {
+			hits := 0
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				hits++
+				if r.URL.Path == "/elsewhere" {
+					_, _ = w.Write([]byte(queryReply(nil)))
+					return
+				}
+				http.Redirect(w, r, "/elsewhere", code)
+			}))
+			defer srv.Close()
+			hc := &http.Client{Transport: toServer{srv}}
+			_, err := stage.QueryTrade(context.Background(), hc, queryNo)
+			if !errors.Is(err, ErrQuery) || !strings.Contains(err.Error(), "HTTP "+strconv.Itoa(code)) {
+				t.Fatalf("err = %v, want ErrQuery with HTTP %d", err, code)
+			}
+			if hits != 1 {
+				t.Fatalf("server hit %d times, want 1 (redirect not followed)", hits)
+			}
+			if hc.CheckRedirect != nil {
+				t.Fatal("the caller's client was changed")
+			}
+		})
+	}
+}

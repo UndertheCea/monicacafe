@@ -362,38 +362,26 @@ const (
 const fromPriceJoin = ` LEFT JOIN LATERAL (SELECT min(v.price_twd) AS p FROM variants v
 		WHERE v.coffee_id = c.id AND ` + buyableVariant + `) fp ON true`
 
-const commentCountJoin = ` LEFT JOIN LATERAL (SELECT count(*) AS n FROM comments cm WHERE cm.coffee_id = c.id
-		AND cm.user_id NOT IN (` + suspendedUserIDs + `)) cc ON true`
-
-// saveCountJoin counts saves like SaveCountsByCoffeeIDs: suspended accounts'
-// saves don't count (#327).
-const saveCountJoin = ` LEFT JOIN LATERAL (SELECT count(*) AS n FROM saved_coffees sv
-		WHERE sv.coffee_id = c.id AND sv.user_id NOT IN (` + suspendedUserIDs + `)) sc ON true`
-
-// The same three as grouped joins (#690). A LATERAL join runs one index
+// The grouped form of fromPriceJoin (#690). A LATERAL join runs one index
 // lookup per matching coffee: ~1 ms for a shop, ~500 ms for 76k coffees. A
-// grouped join reads the whole table once whatever the filter: ~40 ms for the
-// counts and ~80 ms for the price at 100k comments / 270k options, rising to
-// only ~100 / ~170 ms for the whole catalogue. ListCoffees picks by the match count
-// it has already taken (groupedSortFrom). A coffee without rows gets no
-// match, so the counts are COALESCEd; the price stays NULL (sold out, last).
+// grouped join reads the whole table once whatever the filter: ~80 ms at 270k
+// options, ~170 ms for the whole catalogue. ListCoffees picks by the match
+// count it has already taken. A coffee without a buyable option gets no
+// match, so its price stays NULL (sold out, last).
 const fromPriceGroupedJoin = ` LEFT JOIN (SELECT v.coffee_id, min(v.price_twd) AS p FROM variants v
 		WHERE ` + buyableVariant + ` GROUP BY v.coffee_id) fp ON fp.coffee_id = c.id`
 
-const commentCountGroupedJoin = ` LEFT JOIN (SELECT cm.coffee_id, count(*) AS n FROM comments cm
-		WHERE cm.user_id NOT IN (` + suspendedUserIDs + `) GROUP BY cm.coffee_id) cc ON cc.coffee_id = c.id`
+// Match count from which the grouped join is cheaper than one LATERAL lookup
+// per coffee (~6.5 µs each, measured at 80k coffees): 80 ms / 6.5 µs, rounded
+// down. A variable only so a test can run the grouped SQL on a handful of
+// coffees.
+var groupedPriceSortFrom = 10000
 
-const saveCountGroupedJoin = ` LEFT JOIN (SELECT sv.coffee_id, count(*) AS n FROM saved_coffees sv
-		WHERE sv.user_id NOT IN (` + suspendedUserIDs + `) GROUP BY sv.coffee_id) sc ON sc.coffee_id = c.id`
-
-// Match counts from which a grouped join is cheaper than one LATERAL lookup
-// per coffee (~6.5 µs each, measured at 80k coffees): about 40 ms / 6.5 µs for
-// the counts and 80 ms / 6.5 µs for the price, rounded down. Variables only so
-// a test can run the grouped SQL on a handful of coffees.
-var (
-	groupedCountSortFrom = 5000
-	groupedPriceSortFrom = 10000
-)
+// The popular sorts read counters kept by triggers (migration 036, #811):
+// coffees.comment_count / save_count count comments and saves by accounts
+// that aren't suspended, as CommentCountsByCoffeeIDs / SaveCountsByCoffeeIDs
+// do (#327). On public coffees their order is a partial index, so the first
+// page is an index scan instead of an aggregate over the whole table.
 
 // orderBy returns the extra join a sort needs and its ORDER BY list for a
 // listing of `matches` coffees. Every order ends on newest-then-id so offset
@@ -401,12 +389,9 @@ var (
 // Unknown values sort newest first.
 func (s CoffeeSort) orderBy(matches int) (join, order string) {
 	const tail = "c.created_at DESC, c.id"
-	price, comments, saves := fromPriceJoin, commentCountJoin, saveCountJoin
+	price := fromPriceJoin
 	if matches >= groupedPriceSortFrom {
 		price = fromPriceGroupedJoin
-	}
-	if matches >= groupedCountSortFrom {
-		comments, saves = commentCountGroupedJoin, saveCountGroupedJoin
 	}
 	switch s {
 	case SortPriceAsc:
@@ -414,9 +399,9 @@ func (s CoffeeSort) orderBy(matches int) (join, order string) {
 	case SortPriceDesc:
 		return price, "fp.p DESC NULLS LAST, " + tail
 	case SortMostDiscussed:
-		return comments, "COALESCE(cc.n, 0) DESC, " + tail
+		return "", "c.comment_count DESC, " + tail
 	case SortMostSaved:
-		return saves, "COALESCE(sc.n, 0) DESC, " + tail
+		return "", "c.save_count DESC, " + tail
 	case SortShopOrder:
 		return "", "c.shop_position, " + tail
 	default:
@@ -457,14 +442,13 @@ func (s *Store) ListCoffees(ctx context.Context, f CoffeeFilter, sort CoffeeSort
 	return out, total, nil
 }
 
-// PopularCoffees returns published coffees ranked by comment count, then recency.
+// PopularCoffees returns published coffees ranked by comment count (the
+// counter of migration 036), then recency.
 func (s *Store) PopularCoffees(ctx context.Context, limit int) ([]*Coffee, error) {
 	rows, err := s.db.Query(ctx, `
 		SELECT `+coffeeColumns+` FROM coffees c
-		LEFT JOIN (SELECT coffee_id, count(*) AS n FROM comments
-			WHERE user_id NOT IN (`+suspendedUserIDs+`) GROUP BY coffee_id) cc ON cc.coffee_id = c.id
 		WHERE `+publicCoffee+`
-		ORDER BY COALESCE(cc.n, 0) DESC, c.created_at DESC, c.id
+		ORDER BY c.comment_count DESC, c.created_at DESC, c.id
 		LIMIT $1`, limit)
 	if err != nil {
 		return nil, mapErr(err)

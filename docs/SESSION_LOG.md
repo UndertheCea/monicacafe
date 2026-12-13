@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 124 — 2026-12-13 — the session-123 audit's two slow queries: popularity counters, capped similar coffees (two slices)
-PR: #PRNUM
+PR: #816
 
 No session PR was open (dependabot's #252, TypeScript 7, still waits on typescript-eslint); no question has a new owner answer (#552's
 one comment is an agent's note under the owner's account, not a choice); #219, #223, #226 stay blocked. Only #811 and #812 were pickable;

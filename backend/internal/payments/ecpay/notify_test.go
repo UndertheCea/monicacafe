@@ -114,6 +114,15 @@ func TestParseNotificationCases(t *testing.T) {
 		{"negative amount", func() url.Values {
 			return notifyForm(func(p map[string]string) { p["TradeAmt"] = "-1" })
 		}, "TradeAmt", false, false, false, 0},
+		{"zero amount", func() url.Values {
+			return notifyForm(func(p map[string]string) { p["TradeAmt"] = "0" })
+		}, "TradeAmt", false, false, false, 0},
+		{"signed amount", func() url.Values {
+			return notifyForm(func(p map[string]string) { p["TradeAmt"] = "+1280" })
+		}, "TradeAmt", false, false, false, 0},
+		{"no amount", func() url.Values {
+			return notifyForm(func(p map[string]string) { p["TradeAmt"] = "" })
+		}, "TradeAmt", false, false, false, 0},
 		{"bad payment date", func() url.Values {
 			return notifyForm(func(p map[string]string) { p["PaymentDate"] = "2026-12-02T00:31:40" })
 		}, "PaymentDate", false, false, false, 0},
@@ -149,5 +158,25 @@ func TestParseNotificationCases(t *testing.T) {
 func TestAckOK(t *testing.T) {
 	if AckOK != "1|OK" {
 		t.Fatal(AckOK)
+	}
+}
+
+func TestParseAmount(t *testing.T) {
+	tests := []struct {
+		raw    string
+		want   int64
+		wantOK bool
+	}{
+		{"1", 1, true}, {"1280", 1280, true}, {"0001280", 1280, true}, {"10000000", 10000000, true},
+		{"0", 0, false}, {"", 0, false}, {"+1280", 0, false}, {"-1", 0, false}, {" 1280", 0, false},
+		{"12.5", 0, false}, {"１２８０", 0, false}, {"10000001", 0, false}, {"99999999999999999999", 0, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.raw, func(t *testing.T) {
+			got, err := parseAmount(tt.raw)
+			if (err == nil) != tt.wantOK || int64(got) != tt.want {
+				t.Fatalf("parseAmount(%q) = %d, %v; want %d, ok %v", tt.raw, got, err, tt.want, tt.wantOK)
+			}
+		})
 	}
 }

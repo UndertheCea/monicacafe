@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/underthecea/monicacafe/backend/internal/platform/money"
@@ -106,10 +107,15 @@ func singleValues(form url.Values) (map[string]string, error) {
 	return p, nil
 }
 
-// parseAmount reads a whole NT$ amount (TradeAmt).
+// parseAmount reads a whole NT$ amount (TradeAmt): plain digits, at least
+// NT$1 like every trade CheckoutForm creates (#808), so "+5", "0" or "" never
+// reach a caller comparing it with an order total.
 func parseAmount(raw string) (money.TWD, error) {
+	if raw == "" || strings.Trim(raw, "0123456789") != "" {
+		return 0, fmt.Errorf("TradeAmt %q is not a whole NT$ amount", raw)
+	}
 	amt, err := strconv.ParseInt(raw, 10, 64)
-	if err != nil || amt < 0 || amt > int64(money.Max) {
+	if err != nil || amt < 1 || amt > int64(money.Max) {
 		return 0, fmt.Errorf("TradeAmt %q is not a whole NT$ amount", raw)
 	}
 	return money.TWD(amt), nil

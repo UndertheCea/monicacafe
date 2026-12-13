@@ -357,25 +357,12 @@ const (
 	SortShopOrder CoffeeSort = "SHOP_ORDER"
 )
 
-// Lowest price among a coffee's available, in-stock variants (what the card
-// shows as "from NT$…"); NULL when it's sold out.
-const fromPriceJoin = ` LEFT JOIN LATERAL (SELECT min(v.price_twd) AS p FROM variants v
-		WHERE v.coffee_id = c.id AND ` + buyableVariant + `) fp ON true`
-
-// The grouped form of fromPriceJoin (#690). A LATERAL join runs one index
-// lookup per matching coffee: ~1 ms for a shop, ~500 ms for 76k coffees. A
-// grouped join reads the whole table once whatever the filter: ~80 ms at 270k
-// options, ~170 ms for the whole catalogue. ListCoffees picks by the match
-// count it has already taken. A coffee without a buyable option gets no
-// match, so its price stays NULL (sold out, last).
-const fromPriceGroupedJoin = ` LEFT JOIN (SELECT v.coffee_id, min(v.price_twd) AS p FROM variants v
-		WHERE ` + buyableVariant + ` GROUP BY v.coffee_id) fp ON fp.coffee_id = c.id`
-
-// Match count from which the grouped join is cheaper than one LATERAL lookup
-// per coffee (~6.5 µs each, measured at 80k coffees): 80 ms / 6.5 µs, rounded
-// down. A variable only so a test can run the grouped SQL on a handful of
-// coffees.
-var groupedPriceSortFrom = 10000
+// The price sorts read coffees.from_price (migration 038, #815): the lowest
+// price among a coffee's buyable options (buyableVariant, what the card shows
+// as "from NT$…"), NULL when it's sold out. A deferred trigger on variants
+// keeps it, writing the coffee only when a sale, restock or edit changes that
+// minimum; on public coffees each direction is a partial index, so the first
+// page is an index scan instead of a join over every option.
 
 // The popular sorts read counters kept by triggers (migration 036, #811):
 // coffees.comment_count / save_count count comments and saves by accounts
@@ -383,29 +370,24 @@ var groupedPriceSortFrom = 10000
 // do (#327). On public coffees their order is a partial index, so the first
 // page is an index scan instead of an aggregate over the whole table.
 
-// orderBy returns the extra join a sort needs and its ORDER BY list for a
-// listing of `matches` coffees. Every order ends on newest-then-id so offset
-// paging is stable; sold-out coffees go last in both price directions.
-// Unknown values sort newest first.
-func (s CoffeeSort) orderBy(matches int) (join, order string) {
+// orderBy returns a sort's ORDER BY list. Every order ends on
+// newest-then-id so offset paging is stable; sold-out coffees go last in both
+// price directions. Unknown values sort newest first.
+func (s CoffeeSort) orderBy() string {
 	const tail = "c.created_at DESC, c.id"
-	price := fromPriceJoin
-	if matches >= groupedPriceSortFrom {
-		price = fromPriceGroupedJoin
-	}
 	switch s {
 	case SortPriceAsc:
-		return price, "fp.p ASC NULLS LAST, " + tail
+		return "c.from_price ASC NULLS LAST, " + tail
 	case SortPriceDesc:
-		return price, "fp.p DESC NULLS LAST, " + tail
+		return "c.from_price DESC NULLS LAST, " + tail
 	case SortMostDiscussed:
-		return "", "c.comment_count DESC, " + tail
+		return "c.comment_count DESC, " + tail
 	case SortMostSaved:
-		return "", "c.save_count DESC, " + tail
+		return "c.save_count DESC, " + tail
 	case SortShopOrder:
-		return "", "c.shop_position, " + tail
+		return "c.shop_position, " + tail
 	default:
-		return "", tail
+		return tail
 	}
 }
 
@@ -427,9 +409,8 @@ func (s *Store) ListCoffees(ctx context.Context, f CoffeeFilter, sort CoffeeSort
 		if err := db.QueryRow(ctx, `SELECT count(*) FROM coffees c`+where, args...).Scan(&total); err != nil {
 			return mapErr(err)
 		}
-		join, order := sort.orderBy(total)
-		rows, err := db.Query(ctx, fmt.Sprintf(`SELECT %s FROM coffees c%s%s
-		ORDER BY %s LIMIT $%d OFFSET $%d`, coffeeColumns, join, where, order, n+1, n+2), append(args, limit, offset)...)
+		rows, err := db.Query(ctx, fmt.Sprintf(`SELECT %s FROM coffees c%s
+		ORDER BY %s LIMIT $%d OFFSET $%d`, coffeeColumns, where, sort.orderBy(), n+1, n+2), append(args, limit, offset)...)
 		if err != nil {
 			return mapErr(err)
 		}
@@ -826,6 +807,16 @@ func deleteOrArchive(ctx context.Context, db DB, q, id string) (bool, error) {
 func (s *Store) LockCoffee(ctx context.Context, id string) (published bool, err error) {
 	err = s.db.QueryRow(ctx, `SELECT is_published FROM coffees WHERE id = $1 AND archived_at IS NULL FOR UPDATE`, id).Scan(&published)
 	return published, mapErr(err)
+}
+
+// LockVariant takes a row lock on an option for the rest of the transaction.
+// A write that changes an option after LockCoffee takes this first (#815): a
+// checkout holds its options until commit and then locks their coffees for
+// from_price (migration 038), so coffee-then-option would wait on it while it
+// waits on the coffee. ErrNotFound if there is no such option.
+func (s *Store) LockVariant(ctx context.Context, id string) error {
+	var one int
+	return mapErr(s.db.QueryRow(ctx, `SELECT 1 FROM variants WHERE id = $1 FOR UPDATE`, id).Scan(&one))
 }
 
 // AddVariant inserts one variant. A duplicate grind+weight for the same

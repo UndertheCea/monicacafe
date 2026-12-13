@@ -3,46 +3,28 @@ package store
 import (
 	"fmt"
 	"reflect"
-	"strings"
 	"testing"
 )
 
+// TestCoffeeSortOrderBy: every sort reads a column of coffees (the counters of
+// migration 036, #811, and from_price of 038, #815), so none needs a join.
 func TestCoffeeSortOrderBy(t *testing.T) {
-	few, many, most := 26, groupedPriceSortFrom-1, groupedPriceSortFrom
 	cases := []struct {
-		sort      CoffeeSort
-		matches   int
-		joinHas   string
-		orderWant string
+		sort CoffeeSort
+		want string
 	}{
-		{SortNewest, most, "", "c.created_at DESC, c.id"},
-		{CoffeeSort("bogus"), few, "", "c.created_at DESC, c.id"},
-		{SortPriceAsc, few, "LATERAL (SELECT min(v.price_twd)", "fp.p ASC NULLS LAST, c.created_at DESC, c.id"},
-		{SortPriceAsc, many, "LATERAL (SELECT min(v.price_twd)", "fp.p ASC NULLS LAST, c.created_at DESC, c.id"},
-		{SortPriceAsc, most, "GROUP BY v.coffee_id", "fp.p ASC NULLS LAST, c.created_at DESC, c.id"},
-		{SortPriceDesc, few, "LATERAL (SELECT min(v.price_twd)", "fp.p DESC NULLS LAST, c.created_at DESC, c.id"},
-		{SortPriceDesc, most, "GROUP BY v.coffee_id", "fp.p DESC NULLS LAST, c.created_at DESC, c.id"},
-		// The counters of migration 036 (#811): no join at any size.
-		{SortMostDiscussed, few, "", "c.comment_count DESC, c.created_at DESC, c.id"},
-		{SortMostDiscussed, most, "", "c.comment_count DESC, c.created_at DESC, c.id"},
-		{SortMostSaved, few, "", "c.save_count DESC, c.created_at DESC, c.id"},
-		{SortMostSaved, most, "", "c.save_count DESC, c.created_at DESC, c.id"},
-		{SortShopOrder, most, "", "c.shop_position, c.created_at DESC, c.id"},
+		{SortNewest, "c.created_at DESC, c.id"},
+		{CoffeeSort("bogus"), "c.created_at DESC, c.id"},
+		{SortPriceAsc, "c.from_price ASC NULLS LAST, c.created_at DESC, c.id"},
+		{SortPriceDesc, "c.from_price DESC NULLS LAST, c.created_at DESC, c.id"},
+		{SortMostDiscussed, "c.comment_count DESC, c.created_at DESC, c.id"},
+		{SortMostSaved, "c.save_count DESC, c.created_at DESC, c.id"},
+		{SortShopOrder, "c.shop_position, c.created_at DESC, c.id"},
 	}
 	for _, tc := range cases {
-		t.Run(fmt.Sprintf("%s/%d", tc.sort, tc.matches), func(t *testing.T) {
-			join, order := tc.sort.orderBy(tc.matches)
-			if order != tc.orderWant {
-				t.Errorf("order = %q, want %q", order, tc.orderWant)
-			}
-			if tc.joinHas == "" && join != "" {
-				t.Errorf("join = %q, want none", join)
-			}
-			if !strings.Contains(join, tc.joinHas) {
-				t.Errorf("join %q lacks %q", join, tc.joinHas)
-			}
-			if strings.Contains(order, "fp.") && !strings.Contains(join, buyableVariant) {
-				t.Errorf("price sort must only count available, in-stock variants: %q", join)
+		t.Run(string(tc.sort), func(t *testing.T) {
+			if got := tc.sort.orderBy(); got != tc.want {
+				t.Errorf("order = %q, want %q", got, tc.want)
 			}
 		})
 	}

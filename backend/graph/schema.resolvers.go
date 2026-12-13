@@ -1306,6 +1306,10 @@ func (r *mutationResolver) DeleteVariant(ctx context.Context, id string) (bool, 
 		return false, err
 	}
 	err = r.shopWrite(ctx, c, shopID, func(tx *store.Store) error {
+		// The option before its coffee, the order checkouts lock in (#815).
+		if err := tx.LockVariant(ctx, id); err != nil {
+			return err
+		}
 		published, err := tx.LockCoffee(ctx, v.CoffeeID)
 		if err != nil {
 			return err

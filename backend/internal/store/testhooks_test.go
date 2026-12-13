@@ -1,16 +1,18 @@
 package store
 
+import "context"
+
 // RawDB exposes the store's connection (or transaction) to the external
 // store_test package, for tests that need SQL the store doesn't offer, such
 // as a stand-in table for Stage 2 order lines (#278).
 func (s *Store) RawDB() DB { return s.db }
 
-// GroupedSortsForTest makes ListCoffees use the grouped price join (#690) for
-// any number of matches until the returned function is called.
-func GroupedSortsForTest() (restore func()) {
-	price := groupedPriceSortFrom
-	groupedPriceSortFrom = 0
-	return func() { groupedPriceSortFrom = price }
+// FromPriceNowForTest makes coffees.from_price (migration 038, #815) follow
+// option writes at once inside the store's transaction, instead of at commit,
+// so a test that rolls back can still read its own prices.
+func (s *Store) FromPriceNowForTest(ctx context.Context) error {
+	_, err := s.db.Exec(ctx, `SET CONSTRAINTS trg_variants_from_price_write, trg_variants_from_price_change IMMEDIATE`)
+	return err
 }
 
 // FilteredSearchForTest makes ListCoffees search every word with searchCond

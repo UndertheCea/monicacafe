@@ -120,6 +120,7 @@ baseline_marker() {
     035) echo "to_regclass('public.idx_coffees_published_shop_id') IS NOT NULL" ;;
     036) echo "to_regclass('public.idx_shops_popular_followers') IS NOT NULL" ;;
     037) echo "to_regclass('public.idx_coffees_public_process_created') IS NOT NULL" ;;
+    038) echo "to_regclass('public.idx_coffees_from_price_desc') IS NOT NULL" ;;
     *) return 1 ;;
   esac
 }

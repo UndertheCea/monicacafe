@@ -15,6 +15,39 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 123 — 2026-12-13 — audits: query plans at scale, ECPay vs spec, i18n; indexes, ECPay parsing, zh-TW axe (six slices)
+PR: #814
+
+No session PR was open (dependabot's #252, TypeScript 7, still blocked: typescript-eslint 8.75 peers `typescript <6.1.0`); no question
+has a new owner answer; #219, #223, #226 stay blocked. Go / npm direct dependencies current. Three Sonnet audits on angles not taken before:
+- Query plans at scale (PostgreSQL 16, 60k coffees / 3k shops / 200k comments / 300k saves): flavour-note filter un-sargable → #809;
+  `hasPublishedCoffee` without a partial index → #810; popular / most-saved / most-discussed / price / most-followed sorts aggregate whole
+  tables (165–245 ms) → #811 (denormalised counters, filed); similar coffees 220 ms → #812 (filed). Not filed: listing counts ~28 ms
+  (seq scan of public coffees), in-stock counts ~40 ms, sitemap deep offsets 77 ms / page (60 s cached).
+- ECPay module vs AioCheckOut V5 (from memory; ECPay's site not reachable): CheckMacValue, fields, notification, query all correct; QueryTrade
+  followed redirects → #807; `TradeAmt` 0 / signed accepted → #808. Not filed: no ExpireDate / StoreExpireDate (ECPay defaults ATM 3 days,
+  CVS 7 days: the stock hold must outlast them, decide with #205); ItemName counted in runes (byte vs character unverified; test on stage).
+- Untranslated text / wrong language: clean (no literals, no raw `error.message`), except the language switch's aria-label → #806.
+
+### Shipped (one line per slice: area — what — key files)
+- #806 frontend — language switch: no aria-label; name = visible `<span lang>` + visually hidden `lang.toggleHint` (`LanguageToggle.tsx`, i18n test).
+- #807 backend — `ecpay.QueryTrade` never follows a redirect (copy of the caller's client, `ErrUseLastResponse`) (`payments/ecpay/query.go`).
+- #808 backend — ECPay `TradeAmt`: digits only, NT$1–money.Max, in notification / payment info / query (`payments/ecpay/notify.go`).
+- #809 backend — `flavorNote` filter as `coffee_notes_lower(flavor_notes) @> ARRAY[lower($n)]` (GIN index from 032) + store test (`store/coffees.go`).
+- #810 cross-cutting — migration 035 `idx_coffees_published_shop_id` (coffees (shop_id) WHERE is_published), baseline marker, ExpectedMigration.
+- #813 cross-cutting — e2e axe in zh-TW (8 public pages, `<html lang>`), plus /menu and a 404 in English (`e2e/a11y.test.mjs`, `lib.mjs`).
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, build, vet, `go test -race ./...` with `TEST_DATABASE_URL` on a local **PostgreSQL 16**; migrate self-test (35 markers); ECPay fuzz
+  30 s; tsc, lint, `npm test` (620), `npm run build`, `docker compose config`, check_brief.
+- **`e2e/a11y.test.mjs` ran locally** (24 / 24) against the Go API + `next start` behind a small Node proxy standing in for nginx (no Docker
+  daemon); the switch's computed name read back with Playwright ("English （切換語言）", "中文 (switch language)"). EXPLAIN on synthetic
+  data shows 035 picked (index-only scan).
+- NOT tested locally: smoke and the other e2e files (CI's `stack` job runs them); Postgres 17 only in CI.
+
+### Decisions / deferred
+- No new questions. #811 / #812 are p3 performance slices for a future session (no owner input needed).
+
 ## Session 122 — 2026-12-12 — dependency bumps; audit: option-editor, register and admin error messages, env docs (seven slices)
 PR: #805
 

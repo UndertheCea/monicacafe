@@ -79,10 +79,15 @@ test("every dictionary key is referenced in app/, components/ or lib/", () => {
   assert.deepEqual(unused, []);
 });
 
-test("the language switch's accessible name starts with its visible text (WCAG 2.5.3, #373)", () => {
+test("the language switch's accessible name starts with its visible text (WCAG 2.5.3, #373, #806)", () => {
+  // The name is the visible <span lang> followed by a hidden hint; an aria-label would replace both and read
+  // the other language's word in the page's voice (WCAG 3.1.2).
+  const src = readFileSync(new URL("../components/LanguageToggle.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(src, /aria-label/, "no aria-label on the language switch");
+  const order = [src.indexOf('"lang.toggle"'), src.indexOf('"lang.toggleHint"')];
+  assert.ok(order[0] > 0 && order[1] > order[0], "visible word first, hint after");
   for (const locale of LOCALES) {
-    const visible = t(locale, "lang.toggle");
-    assert.ok(t(locale, "lang.toggleAria").startsWith(visible), `${locale}: label starts with "${visible}"`);
+    assert.match(t(locale, "lang.toggleHint"), /^[\s（(]/, `${locale}: the hint is set off from the word`);
   }
 });
 

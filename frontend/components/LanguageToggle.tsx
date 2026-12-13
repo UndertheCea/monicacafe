@@ -47,8 +47,11 @@ function LanguageForm({ locale, nextUrl }: { locale: Locale; nextUrl: string }) 
     >
       <input type="hidden" name="locale" value={next} />
       <input type="hidden" name="next" value={nextUrl} />
-      <Button type="submit" aria-label={t(locale, "lang.toggleAria")} pending={pending} variant="secondary">
+      {/* No ARIA label (#806): one would replace the content, so "English" would be read in the page's voice.
+          The name is the visible word in its own language plus a hidden hint in the page's. */}
+      <Button type="submit" pending={pending} variant="secondary">
         <span lang={next === "en" ? "en" : "zh-Hant"}>{t(locale, "lang.toggle")}</span>
+        <span className="sr-only">{t(locale, "lang.toggleHint")}</span>
       </Button>
     </form>
   );

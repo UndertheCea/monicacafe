@@ -155,7 +155,7 @@ export const en: Messages = {
   "account.delete.blockedAdmin": "Admin accounts can't be deleted here",
   "account.error.deletePassword": "The password is wrong",
   "lang.toggle": "中文",
-  "lang.toggleAria": "中文 (switch language)",
+  "lang.toggleHint": " (switch language)",
   "coffees.title": "Explore coffees",
   "coffees.subtitle": "Specialty coffee from roasters across Taiwan",
   "coffees.count.one": "{n} coffee",

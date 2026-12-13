@@ -153,7 +153,7 @@ export const zhTW = {
   "account.delete.blockedAdmin": "管理員帳號無法在這裡刪除",
   "account.error.deletePassword": "密碼不正確",
   "lang.toggle": "English",
-  "lang.toggleAria": "English（切換語言）",
+  "lang.toggleHint": "（切換語言）",
   "coffees.title": "探索咖啡豆",
   "coffees.subtitle": "來自台灣各地烘豆師的精品咖啡",
   "coffees.count.one": "共 {n} 款咖啡",

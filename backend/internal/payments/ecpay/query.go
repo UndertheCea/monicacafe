@@ -82,21 +82,25 @@ func (m Merchant) queryRequest(merchantTradeNo string, now time.Time) (url.Value
 
 // QueryTrade asks ECPay for the status of merchantTradeNo and returns it only
 // when ECPay's CheckMacValue matches and the answer is about that trade of
-// ours. hc nil = a client with a 15 s timeout.
+// ours. hc nil = a client with a 15 s timeout. Redirects are never followed
+// (#807): the signed form goes to ECPay's query URL and nowhere else, and a
+// 3xx is a failed query like any other non-200.
 func (m Merchant) QueryTrade(ctx context.Context, hc *http.Client, merchantTradeNo string) (Trade, error) {
 	form, err := m.queryRequest(merchantTradeNo, time.Now())
 	if err != nil {
 		return Trade{}, err
 	}
-	if hc == nil {
-		hc = &http.Client{Timeout: queryTimeout}
+	c := http.Client{Timeout: queryTimeout}
+	if hc != nil {
+		c = *hc // a copy, so the caller's client keeps its own redirect policy
 	}
+	c.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, m.QueryURL(), strings.NewReader(form.Encode()))
 	if err != nil {
 		return Trade{}, queryErr("%v", err)
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	res, err := hc.Do(req)
+	res, err := c.Do(req)
 	if err != nil {
 		return Trade{}, queryErr("%v", err)
 	}

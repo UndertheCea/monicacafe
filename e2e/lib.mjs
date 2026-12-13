@@ -15,11 +15,11 @@ export async function launch() {
   return chromium.launch();
 }
 
-/** A fresh browser context in English (the `locale` cookie), like a new visitor. */
+/** A fresh browser context in English (the `locale` cookie) unless `locale` says otherwise, like a new visitor. */
 // bypassCSP lets the accessibility check inject axe-core next to the nonce'd scripts.
-export async function newVisitor(browser, { javaScript = true, bypassCSP = false } = {}) {
+export async function newVisitor(browser, { javaScript = true, bypassCSP = false, locale = "en" } = {}) {
   const ctx = await browser.newContext({ baseURL: BASE_URL, javaScriptEnabled: javaScript, bypassCSP });
-  await ctx.addCookies([{ name: "locale", value: "en", url: BASE_URL }]);
+  await ctx.addCookies([{ name: "locale", value: locale, url: BASE_URL }]);
   const page = await ctx.newPage();
   page.errors = [];
   page.on("pageerror", (e) => page.errors.push(e.message));

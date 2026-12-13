@@ -141,10 +141,6 @@ const (
 const shopCoffeeCountJoin = ` LEFT JOIN LATERAL (SELECT count(*) AS n FROM coffees c
 		WHERE c.shop_id = s.id AND c.is_published) cn ON true`
 
-// Followers per shop, the same number Shop.followerCount shows.
-const shopFollowerCountJoin = ` LEFT JOIN LATERAL (SELECT count(*) AS n FROM shop_follows f
-		WHERE f.shop_id = s.id AND f.user_id NOT IN (` + suspendedUserIDs + `)) fc ON true`
-
 // orderBy returns the extra join a sort needs and its ORDER BY list. Every
 // order ends on newest-then-id so offset paging is stable. Unknown values sort
 // newest first.
@@ -157,7 +153,9 @@ func (o ShopSort) orderBy() (join, order string) {
 	case ShopSortMostCoffees:
 		return shopCoffeeCountJoin, "cn.n DESC, " + tail
 	case ShopSortMostFollowed:
-		return shopFollowerCountJoin, "fc.n DESC, " + tail
+		// shops.follower_count (migration 036, #811) counts follows by accounts
+		// that aren't suspended, the number Shop.followerCount shows.
+		return "", "s.follower_count DESC, " + tail
 	default:
 		return "", tail
 	}

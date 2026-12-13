@@ -362,38 +362,26 @@ const (
 const fromPriceJoin = ` LEFT JOIN LATERAL (SELECT min(v.price_twd) AS p FROM variants v
 		WHERE v.coffee_id = c.id AND ` + buyableVariant + `) fp ON true`
 
-const commentCountJoin = ` LEFT JOIN LATERAL (SELECT count(*) AS n FROM comments cm WHERE cm.coffee_id = c.id
-		AND cm.user_id NOT IN (` + suspendedUserIDs + `)) cc ON true`
-
-// saveCountJoin counts saves like SaveCountsByCoffeeIDs: suspended accounts'
-// saves don't count (#327).
-const saveCountJoin = ` LEFT JOIN LATERAL (SELECT count(*) AS n FROM saved_coffees sv
-		WHERE sv.coffee_id = c.id AND sv.user_id NOT IN (` + suspendedUserIDs + `)) sc ON true`
-
-// The same three as grouped joins (#690). A LATERAL join runs one index
+// The grouped form of fromPriceJoin (#690). A LATERAL join runs one index
 // lookup per matching coffee: ~1 ms for a shop, ~500 ms for 76k coffees. A
-// grouped join reads the whole table once whatever the filter: ~40 ms for the
-// counts and ~80 ms for the price at 100k comments / 270k options, rising to
-// only ~100 / ~170 ms for the whole catalogue. ListCoffees picks by the match count
-// it has already taken (groupedSortFrom). A coffee without rows gets no
-// match, so the counts are COALESCEd; the price stays NULL (sold out, last).
+// grouped join reads the whole table once whatever the filter: ~80 ms at 270k
+// options, ~170 ms for the whole catalogue. ListCoffees picks by the match
+// count it has already taken. A coffee without a buyable option gets no
+// match, so its price stays NULL (sold out, last).
 const fromPriceGroupedJoin = ` LEFT JOIN (SELECT v.coffee_id, min(v.price_twd) AS p FROM variants v
 		WHERE ` + buyableVariant + ` GROUP BY v.coffee_id) fp ON fp.coffee_id = c.id`
 
-const commentCountGroupedJoin = ` LEFT JOIN (SELECT cm.coffee_id, count(*) AS n FROM comments cm
-		WHERE cm.user_id NOT IN (` + suspendedUserIDs + `) GROUP BY cm.coffee_id) cc ON cc.coffee_id = c.id`
+// Match count from which the grouped join is cheaper than one LATERAL lookup
+// per coffee (~6.5 µs each, measured at 80k coffees): 80 ms / 6.5 µs, rounded
+// down. A variable only so a test can run the grouped SQL on a handful of
+// coffees.
+var groupedPriceSortFrom = 10000
 
-const saveCountGroupedJoin = ` LEFT JOIN (SELECT sv.coffee_id, count(*) AS n FROM saved_coffees sv
-		WHERE sv.user_id NOT IN (` + suspendedUserIDs + `) GROUP BY sv.coffee_id) sc ON sc.coffee_id = c.id`
-
-// Match counts from which a grouped join is cheaper than one LATERAL lookup
-// per coffee (~6.5 µs each, measured at 80k coffees): about 40 ms / 6.5 µs for
-// the counts and 80 ms / 6.5 µs for the price, rounded down. Variables only so
-// a test can run the grouped SQL on a handful of coffees.
-var (
-	groupedCountSortFrom = 5000
-	groupedPriceSortFrom = 10000
-)
+// The popular sorts read counters kept by triggers (migration 036, #811):
+// coffees.comment_count / save_count count comments and saves by accounts
+// that aren't suspended, as CommentCountsByCoffeeIDs / SaveCountsByCoffeeIDs
+// do (#327). On public coffees their order is a partial index, so the first
+// page is an index scan instead of an aggregate over the whole table.
 
 // orderBy returns the extra join a sort needs and its ORDER BY list for a
 // listing of `matches` coffees. Every order ends on newest-then-id so offset
@@ -401,12 +389,9 @@ var (
 // Unknown values sort newest first.
 func (s CoffeeSort) orderBy(matches int) (join, order string) {
 	const tail = "c.created_at DESC, c.id"
-	price, comments, saves := fromPriceJoin, commentCountJoin, saveCountJoin
+	price := fromPriceJoin
 	if matches >= groupedPriceSortFrom {
 		price = fromPriceGroupedJoin
-	}
-	if matches >= groupedCountSortFrom {
-		comments, saves = commentCountGroupedJoin, saveCountGroupedJoin
 	}
 	switch s {
 	case SortPriceAsc:
@@ -414,9 +399,9 @@ func (s CoffeeSort) orderBy(matches int) (join, order string) {
 	case SortPriceDesc:
 		return price, "fp.p DESC NULLS LAST, " + tail
 	case SortMostDiscussed:
-		return comments, "COALESCE(cc.n, 0) DESC, " + tail
+		return "", "c.comment_count DESC, " + tail
 	case SortMostSaved:
-		return saves, "COALESCE(sc.n, 0) DESC, " + tail
+		return "", "c.save_count DESC, " + tail
 	case SortShopOrder:
 		return "", "c.shop_position, " + tail
 	default:
@@ -457,14 +442,13 @@ func (s *Store) ListCoffees(ctx context.Context, f CoffeeFilter, sort CoffeeSort
 	return out, total, nil
 }
 
-// PopularCoffees returns published coffees ranked by comment count, then recency.
+// PopularCoffees returns published coffees ranked by comment count (the
+// counter of migration 036), then recency.
 func (s *Store) PopularCoffees(ctx context.Context, limit int) ([]*Coffee, error) {
 	rows, err := s.db.Query(ctx, `
 		SELECT `+coffeeColumns+` FROM coffees c
-		LEFT JOIN (SELECT coffee_id, count(*) AS n FROM comments
-			WHERE user_id NOT IN (`+suspendedUserIDs+`) GROUP BY coffee_id) cc ON cc.coffee_id = c.id
 		WHERE `+publicCoffee+`
-		ORDER BY COALESCE(cc.n, 0) DESC, c.created_at DESC, c.id
+		ORDER BY c.comment_count DESC, c.created_at DESC, c.id
 		LIMIT $1`, limit)
 	if err != nil {
 		return nil, mapErr(err)
@@ -485,29 +469,49 @@ const (
 	similarBrew     = 1
 )
 
+// Candidates per group (same origin / process / note) that SimilarCoffees
+// scores. A variable only so a test can cap it at a few coffees.
+var similarCandidates = 200
+
 // SimilarCoffees returns published coffees from other shops that resemble
 // coffeeID: origin (3) + process (2) + roast (1) + shared flavour notes
 // (case-insensitive, 1 each, at most 3). Coffees scoring below 2 are left
 // out. In-stock coffees come first, then by score plus 1 for the same brew
 // method, then newest.
 //
-// The WHERE clause restricts scoring to the union of three index lookups
-// instead of every public coffee (#692). The union is written out as a
-// subquery because a plain OR over the columns and src.notes is not indexable
-// (measured: it seq-scanned and was slower than no prefilter). From the
-// constants: origin (3) and process (2) each reach similarMinScore (2) alone; roast (1)
-// alone doesn't; notes add at most similarMaxNotes, and a single shared note
-// (1) only qualifies together with a roast match (1+1). So every qualifying
-// coffee has the same origin, the same process or at least one shared
-// lower-cased note, and the candidate set drops only coffees that score < 2
-// anyway. (It is a superset: one shared note on its own is a candidate and is
-// then removed by the score test.) Keep it in step with the constants.
+// Only a capped candidate set is scored (#692, #812): the newest
+// similarCandidates public coffees from other shops that share the origin,
+// the newest that share the process, and the newest that share a lower-cased
+// flavour note, each read in recency order from an index (migrations 032,
+// 037). From the constants, origin (3) and process (2) each reach
+// similarMinScore (2) alone, roast (1) alone doesn't, and a single shared note
+// (1) only qualifies with a roast match or a second note, so every coffee
+// that can qualify is in one of the three groups. The cap is what keeps a
+// broad group (Ethiopia, washed, "jasmine") from being scored whole: at 60k
+// coffees, 220 ms on every coffee page before, ~15 ms after. The cost is that
+// an older coffee in a group of more than similarCandidates can be passed
+// over for newer ones; it is still found from a group it shares that is
+// smaller. Keep the groups in step with the constants.
 func (s *Store) SimilarCoffees(ctx context.Context, coffeeID string, limit int) ([]*Coffee, error) {
 	rows, err := s.db.Query(ctx, `
 		WITH src AS (
 			SELECT shop_id, origin_country_id, processing_method_id, roast_level, brew_method,
 				coffee_notes_lower(flavor_notes) AS notes
 			FROM coffees WHERE id = $1
+		), cand AS (
+			-- LATERAL, so each group is an index scan for the source's own
+			-- values in recency order that stops at the cap.
+			SELECT g.id FROM src CROSS JOIN LATERAL (
+				(SELECT c.id FROM coffees c WHERE c.origin_country_id = src.origin_country_id
+					AND c.is_published AND c.archived_at IS NULL AND c.shop_id <> src.shop_id
+					ORDER BY c.created_at DESC LIMIT $9)
+				UNION ALL (SELECT c.id FROM coffees c WHERE c.processing_method_id = src.processing_method_id
+					AND c.is_published AND c.archived_at IS NULL AND c.shop_id <> src.shop_id
+					ORDER BY c.created_at DESC LIMIT $9)
+				UNION ALL (SELECT c.id FROM coffees c WHERE coffee_notes_lower(c.flavor_notes) && src.notes
+					AND c.is_published AND c.archived_at IS NULL AND c.shop_id <> src.shop_id
+					ORDER BY c.created_at DESC LIMIT $9)
+			) g
 		)
 		SELECT `+coffeeColumns+`
 		FROM coffees c
@@ -521,16 +525,13 @@ func (s *Store) SimilarCoffees(ctx context.Context, coffeeID string, limit int) 
 		CROSS JOIN LATERAL (SELECT EXISTS (SELECT 1 FROM variants v
 			WHERE v.coffee_id = c.id AND `+buyableVariant+`) AS ok) st
 		WHERE `+publicCoffee+` AND c.shop_id <> src.shop_id
-			AND c.id IN (
-				SELECT id FROM coffees WHERE origin_country_id = (SELECT origin_country_id FROM src)
-				UNION SELECT id FROM coffees WHERE processing_method_id = (SELECT processing_method_id FROM src)
-				UNION SELECT id FROM coffees WHERE coffee_notes_lower(flavor_notes) && (SELECT notes FROM src))
+			AND c.id IN (SELECT id FROM cand)
 			AND sc.score >= $7
 		ORDER BY st.ok DESC,
 			sc.score + CASE WHEN c.brew_method = src.brew_method THEN $8::int ELSE 0 END DESC,
 			c.created_at DESC, c.id
 		LIMIT $2`, coffeeID, limit, similarOrigin, similarProcess, similarRoast, similarMaxNotes, similarMinScore,
-		similarBrew)
+		similarBrew, similarCandidates)
 	if err != nil {
 		return nil, mapErr(err)
 	}

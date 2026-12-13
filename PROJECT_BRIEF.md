@@ -8,7 +8,7 @@ The order of the work ahead, and why, is in [`docs/ROADMAP.md`](docs/ROADMAP.md)
 Rewrite "Status", "Last session" and "Current focus" every session; keep this file under 250 lines
 (`scripts/check_brief.sh` enforces it in CI).
 
-Last updated: 2026-12-13 (after Session 123)
+Last updated: 2026-12-13 (after Session 124)
 
 ---
 
@@ -37,7 +37,7 @@ in the seller's case (#111, #294); on the coffee page it is plain. Rules for any
 
 | Area | State |
 |---|---|
-| DB schema + migrations 001–035, tracked in `schema_migrations` and applied on every `docker compose up` (`scripts/migrate.sh`) | Done (#209) |
+| DB schema + migrations 001–037, tracked in `schema_migrations` and applied on every `docker compose up` (`scripts/migrate.sh`) | Done (#209) |
 | Go store (pgx) + GraphQL API for Stage 1 | Done — incl. variant CRUD, delete draft / duplicate coffee |
 | Auth (JWT + refresh rotation with 20 s replay grace; BFF cookie flow in Next) | Done — per-device logout + "sign out everywhere" (#73, #74); expired tokens pruned hourly; only a 401 (or the BFF's Origin 403, #646) signs out, hiccups retry (#228); no refresh call without the `mc_s` hint (#234); a refresh racing "sign out everywhere" is refused (#581) |
 | Coffee listing details: provenance (#116–#120), brew method (#122–#127), harvest year (#129–#134) on the API, forms, coffee page + JSON-LD; cup profile removed (#189); `minAltitudeM` / brew / harvest filters in the API only (#167) | Done |
@@ -49,7 +49,7 @@ in the seller's case (#111, #294); on the coffee page it is plain. Rules for any
 | Comments: add, delete, edit own (with "edited" marker), "店家 / Roaster" badge on the shop owner's replies | Done (#81, #82, #95, #96) |
 | Accessibility: skip link, one `main`; text ≥ 4.5:1 (tested from the tokens), 44 px tap targets, `lang` spans, count-only live region; axe clean on 13 pages (e2e) | Done (#85, #231, #264) |
 | Design system: tokens, flat cards, one `<Page>` width (#229); `components/ui` Button / Field / Card / headings / Badge / Picture, one box radius (#230); errors under each field + focus, `ConfirmButton` (#232) | Done |
-| Saved coffees + followed shops: toggles + counts, lists on /account, "Most saved" / "Most followed" sorts, home "From roasters you follow", follower count on cards + dashboard | Done (#87–#89, #97, #98, #102–#107) |
+| Saved coffees + followed shops: toggles + counts, lists on /account, "Most saved" / "Most followed" sorts (trigger-kept counters, #811), home "From roasters you follow", follower count on cards + dashboard | Done (#87–#89, #97, #98, #102–#107) |
 | Account deletion for buyers (password re-check; comments, saves, sessions removed) | Done (#90, #91); sellers: #93 |
 | Seller dashboard: open shop, coffees (new / edit / options / publish / duplicate / delete draft, paged, stock badges, comments + saves per coffee), shop profile + location, recent comments; draft preview (owner, #8 (b)) | Done (#99) |
 | Seller-curated shop pages: no buyer filters (#160), seller's order via `reorderShopCoffees` + dashboard ↑ / ↓ (#161, #162), sold-out archive section (#163) | Done |
@@ -78,8 +78,8 @@ in the seller's case (#111, #294); on the coffee page it is plain. Rules for any
 
 ## Last session
 
-**Session 123**: no owner answers; audits (query plans at 60k coffees, ECPay vs spec, i18n): flavour-note filter uses its index (#809),
-migration 035 for /shops (#810), ECPay query refuses redirects (#807) and TradeAmt < 1 (#808), language switch name (#806), zh-TW axe (#813).
+**Session 124**: no owner answers. Popular / most discussed / saved / followed sorts read trigger-kept counters (migration 036, #811:
+~0.1 ms, was 81–245 ms at 60k coffees); similar coffees score a capped candidate set (037, #812: ~15 ms, was ~250 ms). Filed #815.
 
 ## Current focus
 
@@ -90,7 +90,7 @@ migration 035 for /shops (#810), ECPay query refuses redirects (#807) and TradeA
    `ParsePaymentInfo`, reconcile with `QueryTrade`. **#12** (commission) and **#201** (legal) gate
    payouts and launch.
 2. **Hosting waits on #199** (HTTPS compose #219, blocked; checklist in `docs/DEPLOY.md`). Then a `worker` service.
-3. Pickable: #811 (counters for the popular sorts), #812 (similar coffees). Sessions 43, 45–123 audited the code; stage 1 waits on
+3. Pickable: #815 (cheapest-price column for the price sorts; must not lock the coffee on every sale, #290). Sessions 43, 45–124 audited the code; stage 1 waits on
    #219, #223, #226. Orders wait on #205; they take stock with `ReserveLines` (refuses non-public coffees, #326) and give it back with `ReleaseHold` (River job).
 4. Production: `TRUSTED_PROXIES` to the real proxies only; never publish :3000 / :4000 / :9100 (the BFF trusts X-Real-IP);
    `DB_MAX_CONNS` × API instances below `max_connections`; map tile provider (#10); owner: secret scanning + a branch

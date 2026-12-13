@@ -58,6 +58,8 @@ const pages = [
   ["shops", "/shops"],
   ["shop page", () => `/shops/${slug}`],
   ["map", "/map"],
+  ["menu", "/menu"],
+  ["not found", "/coffees/00000000-0000-4000-8000-00000000dead"],
   ["login", "/login", { signedOut: true }],
   ["register", "/register", { signedOut: true }],
   ["account", "/account", { client: true, ready: READY.account }],
@@ -84,6 +86,39 @@ describe("axe: no serious or critical violations", () => {
       } finally {
         if (visitor !== v) await visitor.ctx.close();
       }
+    });
+  }
+});
+
+// #813: zh-TW is the site's first language, but every scan above runs in English. The public pages again
+// as a signed-out zh-TW visitor: lang spans, the language switch's name (#806) and the zh-TW copy.
+const zhPages = [
+  ["home", "/"],
+  ["coffees", "/coffees"],
+  ["coffee page", () => editPath.replace("/dashboard", "")],
+  ["shop page", () => `/shops/${slug}`],
+  ["menu", "/menu"],
+  ["login", "/login"],
+  ["cart", "/cart"],
+  ["not found", "/nope"],
+];
+
+describe("axe (zh-TW): no serious or critical violations", () => {
+  let zh;
+  before(async () => {
+    zh = await newVisitor(browser, { bypassCSP: true, locale: "zh-TW" });
+  });
+  after(() => zh?.ctx.close());
+  for (const [label, path] of zhPages) {
+    it(label, async () => {
+      const { page } = zh;
+      const bad = await step(page, `a11y-zh-${label}`, async () => {
+        await page.goto(typeof path === "function" ? path() : path);
+        await page.waitForLoadState("networkidle");
+        assert.equal(await page.getAttribute("html", "lang"), "zh-TW", "the page is in zh-TW");
+        return audit(page, `zh-TW ${label}`);
+      });
+      assert.equal(bad.length, 0, report(`zh-TW ${label}`, bad));
     });
   }
 });

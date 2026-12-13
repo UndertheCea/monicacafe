@@ -8,7 +8,7 @@ The order of the work ahead, and why, is in [`docs/ROADMAP.md`](docs/ROADMAP.md)
 Rewrite "Status", "Last session" and "Current focus" every session; keep this file under 250 lines
 (`scripts/check_brief.sh` enforces it in CI).
 
-Last updated: 2026-12-13 (after Session 124)
+Last updated: 2026-12-13 (after Session 125)
 
 ---
 
@@ -37,7 +37,7 @@ in the seller's case (#111, #294); on the coffee page it is plain. Rules for any
 
 | Area | State |
 |---|---|
-| DB schema + migrations 001–037, tracked in `schema_migrations` and applied on every `docker compose up` (`scripts/migrate.sh`) | Done (#209) |
+| DB schema + migrations 001–038, tracked in `schema_migrations` and applied on every `docker compose up` (`scripts/migrate.sh`) | Done (#209) |
 | Go store (pgx) + GraphQL API for Stage 1 | Done — incl. variant CRUD, delete draft / duplicate coffee |
 | Auth (JWT + refresh rotation with 20 s replay grace; BFF cookie flow in Next) | Done — per-device logout + "sign out everywhere" (#73, #74); expired tokens pruned hourly; only a 401 (or the BFF's Origin 403, #646) signs out, hiccups retry (#228); no refresh call without the `mc_s` hint (#234); a refresh racing "sign out everywhere" is refused (#581) |
 | Coffee listing details: provenance (#116–#120), brew method (#122–#127), harvest year (#129–#134) on the API, forms, coffee page + JSON-LD; cup profile removed (#189); `minAltitudeM` / brew / harvest filters in the API only (#167) | Done |
@@ -78,8 +78,8 @@ in the seller's case (#111, #294); on the coffee page it is plain. Rules for any
 
 ## Last session
 
-**Session 124**: no owner answers. Popular / most discussed / saved / followed sorts read trigger-kept counters (migration 036, #811:
-~0.1 ms, was 81–245 ms at 60k coffees); similar coffees score a capped candidate set (037, #812: ~15 ms, was ~250 ms). Filed #815.
+**Session 125**: no owner answers; one pickable slice. Price sorts read `coffees.from_price` (038, #815: 0.3 ms, was 80–170 ms), kept by a
+deferred trigger that a sale only fires on sell-out / restock; checkouts lock options by coffee so commit-time coffee locks can't deadlock.
 
 ## Current focus
 
@@ -90,7 +90,7 @@ in the seller's case (#111, #294); on the coffee page it is plain. Rules for any
    `ParsePaymentInfo`, reconcile with `QueryTrade`. **#12** (commission) and **#201** (legal) gate
    payouts and launch.
 2. **Hosting waits on #199** (HTTPS compose #219, blocked; checklist in `docs/DEPLOY.md`). Then a `worker` service.
-3. Pickable: #815 (cheapest-price column for the price sorts; must not lock the coffee on every sale, #290). Sessions 43, 45–124 audited the code; stage 1 waits on
+3. Nothing pickable. Sessions 43, 45–125 audited the code; option writes after `LockCoffee` take `LockVariant` first (#815). Stage 1 waits on
    #219, #223, #226. Orders wait on #205; they take stock with `ReserveLines` (refuses non-public coffees, #326) and give it back with `ReleaseHold` (River job).
 4. Production: `TRUSTED_PROXIES` to the real proxies only; never publish :3000 / :4000 / :9100 (the BFF trusts X-Real-IP);
    `DB_MAX_CONNS` × API instances below `max_connections`; map tile provider (#10); owner: secret scanning + a branch

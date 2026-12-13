@@ -15,6 +15,42 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 125 — 2026-12-13 — price sorts on a trigger-kept `from_price` without locking coffees on sales (one slice)
+PR: #PRNUM
+
+No session PR was open (dependabot's #252, TypeScript 7, still waits on typescript-eslint); no question has a new owner answer; #219,
+#223, #226 stay blocked. #815 was the only pickable slice. No further gap was worth a slice: the in-stock / sold-out filters could read
+`from_price IS NOT NULL` instead of an EXISTS, but at 60k coffees that is 57 → 34 ms on the count (the seq scan dominates), not filed.
+
+### Shipped (one line per slice: area — what — key files)
+- #815 backend — migration 038: `coffees.from_price` (cheapest buyable option, NULL = sold out), backfilled; two constraint triggers on
+  variants, DEFERRABLE INITIALLY DEFERRED, queued only when a write can change the minimum (insert / delete; buyability flips: sell-out,
+  restock, availability, archive; a buyable option's price), so a sale that leaves stock queues nothing. At commit the trigger locks the
+  coffee FOR NO KEY UPDATE, then reads the minimum in a statement of its own (READ COMMITTED sees a concurrent sell-out committed while it
+  waited) and writes only on a change; `updated_at` skips `from_price`. Partial indexes `(from_price ASC/DESC NULLS LAST, created_at DESC,
+  id)` on published, unarchived coffees. `orderBy` reads the column; the LATERAL / grouped joins (#690) and their test hook are gone.
+  `ReserveLines` takes lines in (coffee id, variant id) order (`coffeeOrder`), so commit-time coffee locks come in one order;
+  `deleteVariant` takes `LockVariant` before `LockCoffee`. `health.ExpectedMigration`, migrate baseline marker 038
+  (`store/coffees.go`, `store/holds.go`, `graph/schema.resolvers.go`, `from_price_test.go`, `holds_internal_test.go`).
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, build, vet, `go test ./...` with `TEST_DATABASE_URL` on a local **PostgreSQL 16** (store, graph, cmd: all pass);
+  `migrate_selftest.sh` (38 markers); check_brief. `TestFromPriceCheckoutsDontDeadlock` was checked against the bug: with `coffeeOrder`
+  commented out it failed with 40P01 in round 2; with it, 8 rounds × 3 runs pass.
+- **Synthetic catalogue** (3k shops, 60k published coffees, 240k options, 30 % sold out): `from_price` equals the live minimum on every
+  row (0 mismatches); EXPLAIN ANALYZE of the first price page: 0.35 ms ascending / 0.27 ms descending (index scan), was ~80–170 ms.
+- Not run: `go test -race` (time), Docker stack / smoke / e2e (no Docker daemon); no frontend change.
+
+### Decisions / deferred (anything the next session or the owner should know)
+- Deferred, not immediate: an immediate trigger would lock a coffee in the middle of a checkout's option locks, and two checkouts
+  could wait on each other (option → coffee → option). At commit every option lock is already held. The order transaction (#205) must
+  take its options through `ReserveLines` (or in coffee order) to keep that.
+- Inside an uncommitted transaction `from_price` doesn't reflect its own option writes; a test that reads its prices before rolling back
+  calls `FromPriceNowForTest` (`SET CONSTRAINTS … IMMEDIATE`).
+- A seller write that locks a coffee and then changes one of its options must lock the option first (`LockVariant`), or it can
+  deadlock with a committing checkout. Draft deletes / archives still go coffee → options, but drafts can't be in a checkout.
+- Bulk option inserts pay the trigger per row (~0.5 ms; 240k rows in ~2 min); the seeds are a few hundred rows.
+
 ## Session 124 — 2026-12-13 — the session-123 audit's two slow queries: popularity counters, capped similar coffees (two slices)
 PR: #816
 

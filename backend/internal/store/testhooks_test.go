@@ -21,3 +21,11 @@ func FilteredSearchForTest() (restore func()) {
 	searchIndexCap = 0
 	return func() { searchIndexCap = prev }
 }
+
+// SimilarCandidatesForTest caps SimilarCoffees' candidate groups (#812) at n
+// until the returned function is called.
+func SimilarCandidatesForTest(n int) (restore func()) {
+	prev := similarCandidates
+	similarCandidates = n
+	return func() { similarCandidates = prev }
+}

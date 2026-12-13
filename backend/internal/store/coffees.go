@@ -469,29 +469,49 @@ const (
 	similarBrew     = 1
 )
 
+// Candidates per group (same origin / process / note) that SimilarCoffees
+// scores. A variable only so a test can cap it at a few coffees.
+var similarCandidates = 200
+
 // SimilarCoffees returns published coffees from other shops that resemble
 // coffeeID: origin (3) + process (2) + roast (1) + shared flavour notes
 // (case-insensitive, 1 each, at most 3). Coffees scoring below 2 are left
 // out. In-stock coffees come first, then by score plus 1 for the same brew
 // method, then newest.
 //
-// The WHERE clause restricts scoring to the union of three index lookups
-// instead of every public coffee (#692). The union is written out as a
-// subquery because a plain OR over the columns and src.notes is not indexable
-// (measured: it seq-scanned and was slower than no prefilter). From the
-// constants: origin (3) and process (2) each reach similarMinScore (2) alone; roast (1)
-// alone doesn't; notes add at most similarMaxNotes, and a single shared note
-// (1) only qualifies together with a roast match (1+1). So every qualifying
-// coffee has the same origin, the same process or at least one shared
-// lower-cased note, and the candidate set drops only coffees that score < 2
-// anyway. (It is a superset: one shared note on its own is a candidate and is
-// then removed by the score test.) Keep it in step with the constants.
+// Only a capped candidate set is scored (#692, #812): the newest
+// similarCandidates public coffees from other shops that share the origin,
+// the newest that share the process, and the newest that share a lower-cased
+// flavour note, each read in recency order from an index (migrations 032,
+// 037). From the constants, origin (3) and process (2) each reach
+// similarMinScore (2) alone, roast (1) alone doesn't, and a single shared note
+// (1) only qualifies with a roast match or a second note, so every coffee
+// that can qualify is in one of the three groups. The cap is what keeps a
+// broad group (Ethiopia, washed, "jasmine") from being scored whole: at 60k
+// coffees, 220 ms on every coffee page before, ~15 ms after. The cost is that
+// an older coffee in a group of more than similarCandidates can be passed
+// over for newer ones; it is still found from a group it shares that is
+// smaller. Keep the groups in step with the constants.
 func (s *Store) SimilarCoffees(ctx context.Context, coffeeID string, limit int) ([]*Coffee, error) {
 	rows, err := s.db.Query(ctx, `
 		WITH src AS (
 			SELECT shop_id, origin_country_id, processing_method_id, roast_level, brew_method,
 				coffee_notes_lower(flavor_notes) AS notes
 			FROM coffees WHERE id = $1
+		), cand AS (
+			-- LATERAL, so each group is an index scan for the source's own
+			-- values in recency order that stops at the cap.
+			SELECT g.id FROM src CROSS JOIN LATERAL (
+				(SELECT c.id FROM coffees c WHERE c.origin_country_id = src.origin_country_id
+					AND c.is_published AND c.archived_at IS NULL AND c.shop_id <> src.shop_id
+					ORDER BY c.created_at DESC LIMIT $9)
+				UNION ALL (SELECT c.id FROM coffees c WHERE c.processing_method_id = src.processing_method_id
+					AND c.is_published AND c.archived_at IS NULL AND c.shop_id <> src.shop_id
+					ORDER BY c.created_at DESC LIMIT $9)
+				UNION ALL (SELECT c.id FROM coffees c WHERE coffee_notes_lower(c.flavor_notes) && src.notes
+					AND c.is_published AND c.archived_at IS NULL AND c.shop_id <> src.shop_id
+					ORDER BY c.created_at DESC LIMIT $9)
+			) g
 		)
 		SELECT `+coffeeColumns+`
 		FROM coffees c
@@ -505,16 +525,13 @@ func (s *Store) SimilarCoffees(ctx context.Context, coffeeID string, limit int) 
 		CROSS JOIN LATERAL (SELECT EXISTS (SELECT 1 FROM variants v
 			WHERE v.coffee_id = c.id AND `+buyableVariant+`) AS ok) st
 		WHERE `+publicCoffee+` AND c.shop_id <> src.shop_id
-			AND c.id IN (
-				SELECT id FROM coffees WHERE origin_country_id = (SELECT origin_country_id FROM src)
-				UNION SELECT id FROM coffees WHERE processing_method_id = (SELECT processing_method_id FROM src)
-				UNION SELECT id FROM coffees WHERE coffee_notes_lower(flavor_notes) && (SELECT notes FROM src))
+			AND c.id IN (SELECT id FROM cand)
 			AND sc.score >= $7
 		ORDER BY st.ok DESC,
 			sc.score + CASE WHEN c.brew_method = src.brew_method THEN $8::int ELSE 0 END DESC,
 			c.created_at DESC, c.id
 		LIMIT $2`, coffeeID, limit, similarOrigin, similarProcess, similarRoast, similarMaxNotes, similarMinScore,
-		similarBrew)
+		similarBrew, similarCandidates)
 	if err != nil {
 		return nil, mapErr(err)
 	}

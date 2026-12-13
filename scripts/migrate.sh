@@ -118,6 +118,8 @@ baseline_marker() {
     033) echo "to_regclass('public.idx_coffees_search_text') IS NOT NULL" ;;
     034) echo "EXISTS (SELECT 1 FROM pg_collation WHERE collname = 'zh_tw' AND collnamespace = 'public'::regnamespace)" ;;
     035) echo "to_regclass('public.idx_coffees_published_shop_id') IS NOT NULL" ;;
+    036) echo "to_regclass('public.idx_shops_popular_followers') IS NOT NULL" ;;
+    037) echo "to_regclass('public.idx_coffees_public_process_created') IS NOT NULL" ;;
     *) return 1 ;;
   esac
 }

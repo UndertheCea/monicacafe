@@ -149,8 +149,10 @@ func (f CoffeeFilter) where() (string, []any) {
 		add("c.roast_level = $%d::roast_level", *f.RoastLevel)
 	}
 	if f.FlavorNote != nil {
-		// Case-insensitive exact match on any flavor note.
-		add("EXISTS (SELECT 1 FROM unnest(c.flavor_notes) n WHERE lower(n) = lower($%d))", *f.FlavorNote)
+		// Case-insensitive exact match on any flavor note, written so the GIN index
+		// idx_coffees_flavor_notes_lower (032) answers it (#809): an EXISTS over
+		// unnest() walked every public coffee for a rare note.
+		add("coffee_notes_lower(c.flavor_notes) @> ARRAY[lower($%d::text)]", *f.FlavorNote)
 	}
 	for i, term := range f.SearchTerms {
 		switch {

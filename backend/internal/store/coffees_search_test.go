@@ -243,3 +243,70 @@ func TestListCoffeesSearchPaths(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// TestListCoffeesFlavorNoteFilter (#809): the API's flavorNote filter matches a
+// whole note case-insensitively, never part of one.
+func TestListCoffeesFlavorNoteFilter(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+	suffix := fmt.Sprintf("%d", time.Now().UnixNano())
+	errRollback := errors.New("rollback")
+
+	err := s.InTx(ctx, func(tx *store.Store) error {
+		origins, err := tx.OriginCountries(ctx)
+		if err != nil {
+			return err
+		}
+		methods, err := tx.ProcessingMethods(ctx)
+		if err != nil {
+			return err
+		}
+		u, err := tx.CreateUser(ctx, "notef-"+suffix+"@example.test", "x", "s")
+		if err != nil {
+			return err
+		}
+		sh, err := tx.CreateShop(ctx, store.CreateShopParams{OwnerID: u.ID, Slug: "notef-" + suffix, Name: "s", City: "台北市"})
+		if err != nil {
+			return err
+		}
+		for name, notes := range map[string][]string{"stone": {"Peach", "Black Tea"}, "cocoa": {"巧克力", "peach tea"}} {
+			if _, err := tx.CreateCoffee(ctx, store.CreateCoffeeParams{
+				ShopID: sh.ID, Name: name, Slug: name + "-" + suffix, OriginCountryID: origins[0].ID,
+				ProcessingMethodID: methods[0].ID, RoastLevel: lightRoast, FlavorNotes: notes,
+			}); err != nil {
+				return err
+			}
+		}
+		tests := []struct {
+			note string
+			want []string
+		}{
+			{"peach", []string{"stone"}},
+			{"PEACH", []string{"stone"}},
+			{"black tea", []string{"stone"}},
+			{"Peach Tea", []string{"cocoa"}},
+			{"巧克力", []string{"cocoa"}},
+			{"tea", nil},
+			{"", nil},
+		}
+		for _, tt := range tests {
+			f := store.CoffeeFilter{ShopID: &sh.ID, IncludeUnpublished: true, FlavorNote: &tt.note}
+			cs, total, err := tx.ListCoffees(ctx, f, store.SortNewest, 10, 0)
+			if err != nil {
+				return err
+			}
+			var got []string
+			for _, c := range cs {
+				got = append(got, c.Name)
+			}
+			slices.Sort(got)
+			if total != len(tt.want) || !slices.Equal(got, tt.want) {
+				t.Errorf("flavorNote %q: total %d, got %v, want %v", tt.note, total, got, tt.want)
+			}
+		}
+		return errRollback
+	})
+	if !errors.Is(err, errRollback) {
+		t.Fatal(err)
+	}
+}

@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 126 — 2026-12-14 — cart remove of a gone line, coffee reports racing deletes (two slices)
-PR: #PRNUM
+PR: #820
 
 No session PR was open (dependabot's #252, TypeScript 7, still open); no question has a new owner answer; #219, #223, #226 stay
 blocked. Nothing was pickable, so two audit agents (frontend and backend) read the less-trodden paths. Each found one real defect,

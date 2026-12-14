@@ -51,10 +51,26 @@ func scanReport(row interface{ Scan(...any) error }) (*Report, error) {
 // takes FOR UPDATE on the row, so either the report commits before their
 // check-and-write statement starts (and it sees the report) or the comment is
 // gone and this returns ErrNotFound.
+//
+// The coffee (the target, or the comment's coffee) is key-share-locked first
+// (#819): deleteCoffee holds LockCoffee's FOR UPDATE across its open-report
+// check and the delete, so a report either commits before that lock is taken
+// (and the check sees it) or finds the coffee gone. KEY SHARE conflicts with
+// nothing else: ordinary coffee updates and counter triggers don't wait.
+// Coffee before comment, the order deleteCoffee's cascade takes them in.
 func (s *Store) CreateReport(ctx context.Context, reporterID, targetType, targetID, reason, note string) error {
 	return s.InTx(ctx, func(tx *Store) error {
-		if targetType == "COMMENT" {
-			var one int
+		var one int
+		switch targetType {
+		case "COFFEE":
+			if err := mapErr(tx.db.QueryRow(ctx, `SELECT 1 FROM coffees WHERE id = $1 FOR KEY SHARE`, targetID).Scan(&one)); err != nil {
+				return err
+			}
+		case "COMMENT":
+			if err := mapErr(tx.db.QueryRow(ctx, `
+				SELECT 1 FROM coffees WHERE id = (SELECT coffee_id FROM comments WHERE id = $1) FOR KEY SHARE`, targetID).Scan(&one)); err != nil {
+				return err
+			}
 			if err := mapErr(tx.db.QueryRow(ctx, `SELECT 1 FROM comments WHERE id = $1 FOR SHARE`, targetID).Scan(&one)); err != nil {
 				return err
 			}

@@ -15,6 +15,31 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 126 — 2026-12-14 — cart remove of a gone line, coffee reports racing deletes (two slices)
+PR: #820
+
+No session PR was open (dependabot's #252, TypeScript 7, still open); no question has a new owner answer; #219, #223, #226 stay
+blocked. Nothing was pickable, so two audit agents (frontend and backend) read the less-trodden paths. Each found one real defect,
+filed as #818 and #819. Everything else they checked was clean (i18n parity and placeholders, pagination helpers, cart guards, dashboard
+forms, admin, text-limit CHECKs, counters, `from_price`, dataloaders, rate limiter).
+
+### Shipped (one line per slice: area — what — key files)
+- #818 frontend — a `NOT_FOUND` on remove (the line was removed in another tab or by the expiry sweep) is done, not "can't be bought
+  right now": the page reloads, focus moves as after a remove, the saved total is announced (`cartRemoveDone` in `lib/cart.ts`,
+  `CartView.write`). Update and accept-price keep their message.
+- #819 backend — `CreateReport` takes `FOR KEY SHARE` on the target coffee (for a comment, its coffee first, then the comment FOR
+  SHARE), so deleteCoffee's LockCoffee → open-report check → delete can't miss a report committed in between
+  (`store/reports.go`, `coffee_report_race_test.go`).
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, build, vet, `go test ./...` with `TEST_DATABASE_URL` on a local **PostgreSQL 16**; tsc, lint, `npm test` (621), `npm run build`,
+  `docker compose config`, check_brief. `TestReportBlocksCoffeeDelete` fails on both targets without the lock and passes with it.
+- Not run: `go test -race` (time), Docker stack / smoke / e2e (no Docker daemon), no browser check of the cart change (no stack).
+
+### Decisions / deferred (anything the next session or the owner should know)
+- KEY SHARE, not SHARE, on the coffee: it conflicts only with FOR UPDATE / delete, so reports never wait on ordinary coffee updates or
+  the counter / `from_price` triggers. Coffee before comment, the order deleteCoffee's cascade takes them, so the two can't deadlock.
+
 ## Session 125 — 2026-12-13 — price sorts on a trigger-kept `from_price` without locking coffees on sales (one slice)
 PR: #817
 

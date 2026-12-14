@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
-import { bagCountKey, cartLineName, cartProblem, groupByShop, lineQuantityChoices, orphanProblem, shouldReloadCart, type CartData, type CartLine, type CartProblem } from "@/lib/cart";
+import { bagCountKey, cartLineName, cartProblem, cartRemoveDone, groupByShop, lineQuantityChoices, orphanProblem, shouldReloadCart, type CartData, type CartLine, type CartProblem } from "@/lib/cart";
 import { cartStatus, chosenQuantity, focusAfterReload, focusTargetAfterRemove, quantityChanged } from "@/lib/cartUi";
 import { ACCEPT_CART_PRICE, CART, REMOVE_FROM_CART, UPDATE_CART_ITEM } from "@/lib/cartQueries";
 import { setCartSnapshot } from "@/lib/cartStore";
@@ -110,7 +110,8 @@ export function CartView({ locale }: { locale: Locale }) {
       {liveText && t(locale, liveText.key, liveText.key === "cart.saved" ? { total: formatTWD(liveText.total) } : undefined)}
     </p>
   );
-  async function write(line: string, run: () => Promise<CartData>, focusLineOnSuccess = false) {
+  // `removing` holds the line ids in the order shown when the write is a remove (#818).
+  async function write(line: string, run: () => Promise<CartData>, focusLineOnSuccess = false, removing?: string[]) {
     if (busy !== null) return; // aria-disabled controls stay focusable, so guard here (#374)
     setBusy(line);
     setProblem(null);
@@ -123,6 +124,19 @@ export function CartView({ locale }: { locale: Locale }) {
       if (focusLineOnSuccess) focusAfter.current = { kind: "line", id: line }; // the pressed button is gone (#635)
     } catch (err) {
       const e = toApiError(err);
+      if (removing && cartRemoveDone(e.code)) {
+        // Already gone: what the buyer asked for. Show the cart as it is now, with no error (#818).
+        try {
+          const fresh = (await request(CART, {})).cart;
+          focusAfter.current = focusAfterReload(removing, line, fresh.items.map((x) => x.id));
+          setLoad({ state: "ready", cart: fresh });
+          setCartSnapshot(fresh);
+          setSavedTotal(fresh.subtotalTwd);
+          return;
+        } catch {
+          // Couldn't reload: fall through to the usual message.
+        }
+      }
       setProblem({ line, p: e.code === "RATE_LIMITED" ? rateLimitMessage(e.retryAfter) : cartProblem(e.code, e.field, e.available, "set") });
       if (shouldReloadCart(e.code)) {
         // The line changed or went away on the server: show what it holds now, keeping the message.
@@ -155,7 +169,7 @@ export function CartView({ locale }: { locale: Locale }) {
       const next = (await request(REMOVE_FROM_CART, { id: l.id })).removeFromCart;
       focusAfter.current = focusTargetAfterRemove(shown, l.id); // only once the line is really gone
       return next;
-    });
+    }, false, shown);
   };
 
   if (cart.items.length === 0) {

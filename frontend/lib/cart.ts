@@ -114,6 +114,16 @@ export function shouldReloadCart(code: string): boolean {
   return code === "BAD_USER_INPUT" || code === "NOT_FOUND";
 }
 
+/**
+ * Whether a refused remove still did what the buyer asked (#818): NOT_FOUND
+ * means the line was already gone (removed in another tab, or by the expiry
+ * sweep), so the page reloads and treats it as removed, like saved coffees
+ * (#669). Update and accept-price keep their error: those wanted the line.
+ */
+export function cartRemoveDone(code: string): boolean {
+  return code === "NOT_FOUND";
+}
+
 export type CartProblem = { key: MessageKey; vars?: Record<string, number> };
 
 /**

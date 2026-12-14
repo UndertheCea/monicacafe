@@ -22,6 +22,7 @@ import {
   parseCartChoice,
   quantityChoices,
   shouldReloadCart,
+  cartRemoveDone,
 } from "../lib/cart.ts";
 
 const shopA = { slug: "a", name: "A 烘焙" };
@@ -260,4 +261,15 @@ test("cartLinkLabel never says 0 bags before the count is known", async () => {
 test("noneLeftKey says sold out unless the cart holds the option (#633)", () => {
   assert.equal(noneLeftKey(0), "cart.error.soldOut");
   assert.equal(noneLeftKey(2), "cart.allInCart");
+});
+
+test("cartRemoveDone: a line already gone is removed, nothing else is (#818)", () => {
+  const cases = [
+    ["NOT_FOUND", true], // removed in another tab or by the expiry sweep
+    ["BAD_USER_INPUT", false],
+    ["RATE_LIMITED", false],
+    ["UNAUTHENTICATED", false],
+    ["INTERNAL_SERVER_ERROR", false],
+  ];
+  for (const [code, want] of cases) assert.equal(cartRemoveDone(code), want, code);
 });

@@ -8,7 +8,7 @@ The order of the work ahead, and why, is in [`docs/ROADMAP.md`](docs/ROADMAP.md)
 Rewrite "Status", "Last session" and "Current focus" every session; keep this file under 250 lines
 (`scripts/check_brief.sh` enforces it in CI).
 
-Last updated: 2026-12-13 (after Session 125)
+Last updated: 2026-12-14 (after Session 126)
 
 ---
 
@@ -78,8 +78,8 @@ in the seller's case (#111, #294); on the coffee page it is plain. Rules for any
 
 ## Last session
 
-**Session 125**: no owner answers; one pickable slice. Price sorts read `coffees.from_price` (038, #815: 0.3 ms, was 80–170 ms), kept by a
-deferred trigger that a sale only fires on sell-out / restock; checkouts lock options by coffee so commit-time coffee locks can't deadlock.
+**Session 126**: no owner answers, nothing pickable; an audit found two gaps. Removing a cart line that is already gone counts as done (#818);
+a report racing a draft coffee's delete key-share-locks the coffee, so it is never left open on a deleted coffee (#819).
 
 ## Current focus
 
@@ -90,7 +90,7 @@ deferred trigger that a sale only fires on sell-out / restock; checkouts lock op
    `ParsePaymentInfo`, reconcile with `QueryTrade`. **#12** (commission) and **#201** (legal) gate
    payouts and launch.
 2. **Hosting waits on #199** (HTTPS compose #219, blocked; checklist in `docs/DEPLOY.md`). Then a `worker` service.
-3. Nothing pickable. Sessions 43, 45–125 audited the code; option writes after `LockCoffee` take `LockVariant` first (#815). Stage 1 waits on
+3. Nothing pickable. Sessions 43, 45–126 audited the code; option writes after `LockCoffee` take `LockVariant` first (#815). Stage 1 waits on
    #219, #223, #226. Orders wait on #205; they take stock with `ReserveLines` (refuses non-public coffees, #326) and give it back with `ReleaseHold` (River job).
 4. Production: `TRUSTED_PROXIES` to the real proxies only; never publish :3000 / :4000 / :9100 (the BFF trusts X-Real-IP);
    `DB_MAX_CONNS` × API instances below `max_connections`; map tile provider (#10); owner: secret scanning + a branch

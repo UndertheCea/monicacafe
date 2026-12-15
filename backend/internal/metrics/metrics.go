@@ -1,14 +1,12 @@
 // Package metrics exposes Prometheus metrics on a separate, internal listener
 // (#221). Label cardinality is bounded everywhere: GraphQL operation names are
-// client-supplied, so they pass through OpNamer; routes and statuses come from
+// client-supplied, so only the site's own (KnownOperations) get a label; routes and statuses come from
 // fixed sets.
 package metrics
 
 import (
 	"net/http"
-	"regexp"
 	"strconv"
-	"sync"
 	"time"
 
 	chimiddleware "github.com/go-chi/chi/v5/middleware"
@@ -32,45 +30,31 @@ const Other = "other"
 // Anonymous is the label for operations without a name.
 const Anonymous = "anonymous"
 
-// MaxOperationNameLen and MaxOperationNames bound the operation label: a name
-// must be a short GraphQL identifier, and only the first MaxOperationNames
-// distinct names are tracked (the frontend has about 60 operations).
-const (
-	MaxOperationNameLen = 64
-	MaxOperationNames   = 100
-)
-
-var nameRe = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
-
-// OpNamer maps client-supplied operation names to a bounded label set.
+// OpNamer maps client-supplied operation names to a bounded label set: the
+// names it was built with, "anonymous" for none and "other" for the rest.
 type OpNamer struct {
-	mu   sync.Mutex
-	seen map[string]struct{}
-	max  int
+	known map[string]struct{}
 }
 
-// NewOpNamer tracks at most max distinct names.
-func NewOpNamer(max int) *OpNamer { return &OpNamer{seen: map[string]struct{}{}, max: max} }
-
-// Label returns the label for name: "anonymous" when empty, "other" when it is
-// not a short identifier or when max distinct names are already tracked.
-func (o *OpNamer) Label(name string) string {
-	switch {
-	case name == "":
-		return Anonymous
-	case len(name) > MaxOperationNameLen || !nameRe.MatchString(name):
-		return Other
+// NewOpNamer labels exactly the given names.
+func NewOpNamer(names []string) *OpNamer {
+	known := make(map[string]struct{}, len(names))
+	for _, n := range names {
+		known[n] = struct{}{}
 	}
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	if _, ok := o.seen[name]; ok {
+	return &OpNamer{known: known}
+}
+
+// Label returns the label for name: "anonymous" when empty, the name itself
+// when it is a known operation, and "other" otherwise.
+func (o *OpNamer) Label(name string) string {
+	if name == "" {
+		return Anonymous
+	}
+	if _, ok := o.known[name]; ok {
 		return name
 	}
-	if len(o.seen) >= o.max {
-		return Other
-	}
-	o.seen[name] = struct{}{}
-	return name
+	return Other
 }
 
 // Route is the bounded route label for a request path.
@@ -109,7 +93,7 @@ func New() *Metrics {
 	reg.MustRegister(collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
 	m := &Metrics{
 		Registry: reg,
-		ops:      NewOpNamer(MaxOperationNames),
+		ops:      NewOpNamer(KnownOperations),
 		httpRequests: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "moni_http_requests_total", Help: "HTTP requests by route and status code.",
 		}, []string{"route", "status"}),

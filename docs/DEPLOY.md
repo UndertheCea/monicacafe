@@ -103,7 +103,7 @@ stays ready against a database that is already one migration ahead.
 
 | Metric | Labels | Use |
 |---|---|---|
-| `moni_graphql_operation_duration_seconds` (`_count`, `_bucket`) | `operation`, `status` = `ok` / `client_error` / `server_error` | Request count and latency per GraphQL operation. `server_error` = an `INTERNAL_SERVER_ERROR` in the response (GraphQL answers HTTP 200 even then). Operation names are limited to short identifiers; the first 100 distinct names are kept, anything else is `other`, no name is `anonymous`. |
+| `moni_graphql_operation_duration_seconds` (`_count`, `_bucket`) | `operation`, `status` = `ok` / `client_error` / `server_error` | Request count and latency per GraphQL operation. `server_error` = an `INTERNAL_SERVER_ERROR` in the response (GraphQL answers HTTP 200 even then). Only the site's own operation names get a label (`internal/metrics/operations.go`, kept equal to the frontend by a test); any other name is `other`, no name is `anonymous` (#821). |
 | `moni_http_requests_total` | `route` (`graphql`, `health`, `playground`, `other`), `status` | HTTP status mix, including 429 and 5xx. |
 | `moni_http_request_duration_seconds` | `route` | Latency per route. |
 | `moni_db_pool_*` | | Connections max / total / idle / in use, acquires, **empty acquires** (waited for a connection), cancelled acquires. |

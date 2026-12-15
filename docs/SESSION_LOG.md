@@ -15,6 +15,27 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 129 — 2026-12-15 — dependency bumps and dev-tool advisories (one slice)
+PR: #829
+
+No session PR was open (dependabot's #252, TypeScript 7, still blocked: typescript-eslint's peer is still `typescript <6.1.0`); no
+question has a new owner answer; #219, #223, #226 stay blocked. Nothing was pickable. `go list -m -u` / `npm outdated` showed two
+direct updates and `npm audit` (dev deps included) showed 8 advisories on master, so they became #828. No new audit: sessions 112–128
+covered every angle with near-empty returns.
+
+### Shipped (one line per slice: area — what — key files)
+- #828 cross-cutting — `golang.org/x/crypto` v0.61.0 → v0.62.0 (bcrypt); `next` + `eslint-config-next` 16.5.1 → 16.5.2; `npm audit fix`
+  moves cross-spawn (critical, Windows-only) and minimatch (moderate) in typescript-eslint's dev tree to fixed versions
+  (`backend/go.{mod,sum}`, `frontend/package{,-lock}.json`). `npm audit` 0 in frontend and e2e.
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, build, vet, `go test ./...` with `TEST_DATABASE_URL` on a local **PostgreSQL 16**; tsc, lint, `npm test` (623), `npm run build`,
+  `docker compose config`, check_brief.
+- Not run: `go test -race` (CI runs it), Docker stack / smoke / e2e (no Docker daemon; CI's `stack` job runs them).
+
+### Decisions / deferred (anything the next session or the owner should know)
+- None. Progress still needs owner answers (#199, #200, #201, #205).
+
 ## Session 128 — 2026-12-15 — CI: backend `go test -race` timeout headroom (one slice)
 PR: #827
 

@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
-import { validateCredentials } from "@/lib/auth/token";
+import { loginProblem } from "@/lib/auth/token";
 import { authErrorMessage, type AuthErrorMessage } from "@/lib/errors";
 import { toApiError } from "@/lib/graphql";
 import { t, type Locale } from "@/lib/i18n/core";
@@ -28,8 +28,8 @@ export function SignInAgain({ locale, email: knownEmail }: { locale: Locale; ema
 
   async function submit() {
     if (inFlight.current) return;
-    const problem = validateCredentials(email, password);
-    if (problem) return setError({ key: problem === "email" ? "auth.error.email" : "auth.error.password" });
+    const problem = loginProblem(email, password);
+    if (problem) return setError({ key: problem });
     inFlight.current = true;
     setBusy(true);
     setError(null);

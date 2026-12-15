@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 128 — 2026-12-15 — CI: backend `go test -race` timeout headroom (one slice)
-PR: #PRNUM
+PR: #827
 
 No session PR was open (dependabot's #252, TypeScript 7, still open); no question has a new owner answer; #219, #223, #226 stay
 blocked. One slice was pickable (#826). Two audit agents then read store SQL / validation vs DB CHECKs / `twfmt`, and the frontend's

@@ -15,6 +15,39 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 127 — 2026-12-15 — audit: metrics labels, inline sign-in rules, SITE_URL vs HTTP_PORT, same-host proxy (four slices)
+PR: #825
+
+No session PR was open (dependabot's #252, TypeScript 7, still open); no question has a new owner answer; #219, #223, #226 stay
+blocked. Nothing was pickable, so three audit agents read the less-trodden paths: backend jobs / sweeps / admin / export / health /
+metrics; frontend map / account / dashboard profile / uploader / shops / BFF; and scripts / nginx / compose / CI. They found one,
+one and two real defects, filed as #821–#824. Direct Go and npm dependencies are current (indirect bumps only; govulncheck's
+database was unreachable here, CI's `security` job runs it).
+
+### Shipped (one line per slice: area — what — key files)
+- #821 backend — the `operation` metric label was first-come for 100 names, so a client sending 100 made-up names after a restart
+  pushed every real operation into `other`. Now only `metrics.KnownOperations` (the frontend's 72 operations) get a label;
+  `TestKnownOperationsMatchTheFrontend` keeps the list equal to the source (`internal/metrics/operations.go`, `graph/query_limits_test.go`).
+- #822 frontend — `SignInAgain` checked the password against the registration rules, refusing passwords from before a rule (and
+  showing the wrong message for typos); `loginProblem()` checks a valid email and a non-empty password, like /login (`lib/auth/token.ts`).
+- #823 cross-cutting — compose's `SITE_URL` defaulted to `http://localhost` whatever `HTTP_PORT` was, so on another port the BFF's
+  Origin check answered 403 to every sign-in. Empty now means `http://localhost:$HTTP_PORT` (both services); `.env.example` leaves it empty.
+- #824 cross-cutting — DEPLOY.md / `.env.example` / compose comment: a TLS proxy on the same host reaches nginx from the compose
+  gateway (`172.30.89.1`), so `REAL_IP_FROM` must be that, not `127.0.0.1` (else one rate-limit bucket for the site); the trusted
+  subnet includes the gateway.
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, build, vet, `go test ./...` with `TEST_DATABASE_URL` on a local **PostgreSQL 16**; tsc, lint, `npm test` (623), `npm run build`,
+  `docker compose config` (rendered `SITE_URL` checked with HTTP_PORT unset / 8080 / explicit), check_brief. The operations test was
+  checked against a wrong list (fails naming both sides).
+- Not run: `go test -race` (time), Docker stack / smoke / e2e (no Docker daemon); no browser check of the inline sign-in; the
+  gateway source address in #824 is from session 42's observation, not re-measured.
+
+### Decisions / deferred (anything the next session or the owner should know)
+- A new frontend operation must be added to `internal/metrics/operations.go` (the Go test says so); smoke / e2e names count as `other`.
+- Trusting the gateway still lets host processes claim any client address on `/graphql`; #219's production compose should trust
+  nginx's and Next's fixed addresses only.
+
 ## Session 126 — 2026-12-14 — cart remove of a gone line, coffee reports racing deletes (two slices)
 PR: #820
 

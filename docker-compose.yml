@@ -34,7 +34,8 @@ x-backend-env: &backend-env
     DB_STATEMENT_TIMEOUT: ${DB_STATEMENT_TIMEOUT:-10s}
     # nginx and the Next.js BFF sit on the compose network (COMPOSE_SUBNET,
     # defined below); only their X-Forwarded-For is believed when limiting
-    # requests per client IP. Not every private range: anything trusted can
+    # requests per client IP. The subnet also holds its gateway, through which
+    # processes on the host arrive (docs/DEPLOY.md, #824). Not every private range: anything trusted can
     # claim any client address (#211).
     TRUSTED_PROXIES: ${TRUSTED_PROXIES:-127.0.0.0/8,::1/128,${COMPOSE_SUBNET:-172.30.89.0/24}}
     RATE_LIMIT_LOGIN_IP: ${RATE_LIMIT_LOGIN_IP:-20/1m}

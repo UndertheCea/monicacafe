@@ -91,8 +91,16 @@ jobs:
         run: test -z "$(gofmt -l . | tee /dev/stderr)"
       - run: go build ./...
       - run: go vet ./...
+      # backend/graph's integration tests share one database and run serially:
+      # ~7 min under -race on a normal runner, and a slow runner once crossed
+      # go test's default 10-minute per-package limit (#826). Running them in
+      # parallel would need per-test fixtures (rate limiters, sweeps and counts
+      # are global), so the limit gets headroom instead: -timeout 20m per
+      # package, and the step stops at 25 minutes so a real hang still fails
+      # (go test prints every goroutine's stack when -timeout fires first).
       - name: go test (unit + integration)
-        run: go test -race -count=1 ./...
+        timeout-minutes: 25
+        run: go test -race -count=1 -timeout 20m ./...
       - name: SeaweedFS logs (on failure)
         if: failure()
         run: docker logs seaweedfs 2>&1 | tail -100

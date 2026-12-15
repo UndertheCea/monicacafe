@@ -15,6 +15,27 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 128 — 2026-12-15 — CI: backend `go test -race` timeout headroom (one slice)
+PR: #827
+
+No session PR was open (dependabot's #252, TypeScript 7, still open); no question has a new owner answer; #219, #223, #226 stay
+blocked. One slice was pickable (#826). Two audit agents then read store SQL / validation vs DB CHECKs / `twfmt`, and the frontend's
+/coffees param parsing, coffee page JSON-LD, `lib/api.ts`, proxy / CSP; neither found a real defect, so no new slices were invented.
+
+### Shipped (one line per slice: area — what — key files)
+- #826 cross-cutting — the backend job's `go test -race` ran on go test's default 10-minute per-package limit and `backend/graph`
+  (~7 min under -race, serial, one shared DB) once crossed it on a slow runner. Now `-timeout 20m` and the step stops at
+  `timeout-minutes: 25`; the workflow comment says why parallel tests weren't chosen (global rate limiters / sweeps / counts).
+  CLAUDE.md's local race hint uses the same flag (`.github/workflows/ci.yml`, `CLAUDE.md`).
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, build, vet, `go test ./...` with `TEST_DATABASE_URL` on a local **PostgreSQL 16** (graph 46 s); workflow YAML parsed;
+  tsc, lint, `npm test`, `npm run build`; check_brief. The new limits are proven only by the PR's own CI run.
+- Not run: `go test -race` locally (time), Docker stack / smoke / e2e (no Docker daemon).
+
+### Decisions / deferred (anything the next session or the owner should know)
+- If `backend/graph` keeps growing past ~15 min under -race, split it (e.g. run integration files in parallel with per-test fixtures) rather than raising the limit again.
+
 ## Session 127 — 2026-12-15 — audit: metrics labels, inline sign-in rules, SITE_URL vs HTTP_PORT, same-host proxy (four slices)
 PR: #825
 

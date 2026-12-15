@@ -13,6 +13,7 @@ import {
   refreshDelayMs,
   safeNext,
   validateCredentials,
+  loginProblem,
   foldEmail,
 } from "../lib/auth/token.ts";
 
@@ -114,6 +115,19 @@ test("validateCredentials", () => {
     { args: ["a@b.tw", "password1", "名".repeat(51)], want: "displayName" },
   ];
   for (const c of cases) assert.equal(validateCredentials(...c.args), c.want, JSON.stringify(c.args));
+});
+
+test("loginProblem: no new-password rules on a login (#822)", () => {
+  const cases = [
+    { args: ["a@b.tw", "password1"], want: null },
+    { args: ["a@b.tw", "abc"], want: null }, // short: the API decides
+    { args: ["a@b.tw", "  abc123 "], want: null }, // under 8 once trimmed, from before #535
+    { args: ["a@b.tw", "x".repeat(200)], want: null },
+    { args: ["a@b.tw", ""], want: "auth.error.invalid" },
+    { args: ["not-an-email", "password1"], want: "auth.error.email" },
+    { args: ["", ""], want: "auth.error.email" },
+  ];
+  for (const c of cases) assert.equal(loginProblem(...c.args), c.want, JSON.stringify(c.args));
 });
 
 test("clientAddress", () => {

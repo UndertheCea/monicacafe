@@ -8,7 +8,7 @@ The order of the work ahead, and why, is in [`docs/ROADMAP.md`](docs/ROADMAP.md)
 Rewrite "Status", "Last session" and "Current focus" every session; keep this file under 250 lines
 (`scripts/check_brief.sh` enforces it in CI).
 
-Last updated: 2026-12-14 (after Session 126)
+Last updated: 2026-12-15 (after Session 127)
 
 ---
 
@@ -78,8 +78,8 @@ in the seller's case (#111, #294); on the coffee page it is plain. Rules for any
 
 ## Last session
 
-**Session 126**: no owner answers, nothing pickable; an audit found two gaps. Removing a cart line that is already gone counts as done (#818);
-a report racing a draft coffee's delete key-share-locks the coffee, so it is never left open on a deleted coffee (#819).
+**Session 127**: no owner answers, nothing pickable; three audits found four gaps. Metrics label only the site's own operation names (#821);
+the dashboard's inline sign-in no longer applies new-password rules (#822); `SITE_URL` follows `HTTP_PORT` (#823); DEPLOY.md: a same-host TLS proxy is the compose gateway for `REAL_IP_FROM` (#824).
 
 ## Current focus
 
@@ -90,7 +90,7 @@ a report racing a draft coffee's delete key-share-locks the coffee, so it is nev
    `ParsePaymentInfo`, reconcile with `QueryTrade`. **#12** (commission) and **#201** (legal) gate
    payouts and launch.
 2. **Hosting waits on #199** (HTTPS compose #219, blocked; checklist in `docs/DEPLOY.md`). Then a `worker` service.
-3. Nothing pickable. Sessions 43, 45–126 audited the code; option writes after `LockCoffee` take `LockVariant` first (#815). Stage 1 waits on
+3. Nothing pickable. Sessions 43, 45–127 audited the code; option writes after `LockCoffee` take `LockVariant` first (#815). Stage 1 waits on
    #219, #223, #226. Orders wait on #205; they take stock with `ReserveLines` (refuses non-public coffees, #326) and give it back with `ReleaseHold` (River job).
 4. Production: `TRUSTED_PROXIES` to the real proxies only; never publish :3000 / :4000 / :9100 (the BFF trusts X-Real-IP);
    `DB_MAX_CONNS` × API instances below `max_connections`; map tile provider (#10); owner: secret scanning + a branch

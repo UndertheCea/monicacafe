@@ -20,6 +20,7 @@ import (
 	"github.com/vektah/gqlparser/v2/gqlerror"
 
 	"github.com/underthecea/monicacafe/backend/graph/generated"
+	"github.com/underthecea/monicacafe/backend/internal/metrics"
 )
 
 func limitedSchema() (*queryLimits, *ast.Schema) {
@@ -242,6 +243,28 @@ func TestFrontendOperationsFitTheLimits(t *testing.T) {
 		}
 	}
 	t.Logf("most expensive: %s at %d of %d", worstName, worst, MaxQueryComplexity)
+}
+
+// The metrics label only the operations the site sends (#821), so the list in
+// internal/metrics must name exactly the frontend's operations: a new query
+// would otherwise be counted as "other", a removed one stays listed for nothing.
+func TestKnownOperationsMatchTheFrontend(t *testing.T) {
+	found := map[string]bool{}
+	for key := range frontendOperations(t) {
+		found[key[:strings.Index(key, " (")]] = true
+	}
+	known := map[string]bool{}
+	for _, name := range metrics.KnownOperations {
+		known[name] = true
+		if !found[name] {
+			t.Errorf("metrics.KnownOperations lists %q, which the frontend no longer sends", name)
+		}
+	}
+	for name := range found {
+		if !known[name] {
+			t.Errorf("the frontend sends %q, missing from metrics.KnownOperations (backend/internal/metrics/operations.go)", name)
+		}
+	}
 }
 
 // Newer gqlgen reports the parser's token cut-off as GRAPHQL_PARSE_FAILED; the

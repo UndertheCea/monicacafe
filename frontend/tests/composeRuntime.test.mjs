@@ -33,3 +33,15 @@ test("the API gets longer than its shutdown budget to stop", () => {
 test("CI cancels superseded runs only for pull requests", () => {
   assert.match(read(".github/workflows/ci.yml"), /cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}/);
 });
+
+// The BFF accepts only SITE_URL's origin, so a SITE_URL that doesn't follow
+// HTTP_PORT makes every sign-in a 403 on another port (#823).
+test("compose's SITE_URL defaults follow HTTP_PORT, and .env.example leaves it empty", () => {
+  const compose = read("docker-compose.yml");
+  const defaults = [...compose.matchAll(/\n\s+SITE_URL: (.+)\n/g)].map((m) => m[1]);
+  assert.ok(defaults.length >= 2, "compose sets SITE_URL for the API and the frontend");
+  for (const d of defaults) assert.equal(d, "${SITE_URL:-http://localhost:${HTTP_PORT:-80}}");
+  assert.match(read(".env.example"), /\nSITE_URL=\n/);
+  // Port 80 still means the plain localhost origin the BFF compares with.
+  assert.equal(new URL("http://localhost:80").origin, "http://localhost");
+});

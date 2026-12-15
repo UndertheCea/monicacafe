@@ -18,6 +18,11 @@ then, work through this list before anything listens on a public address.
    `X-Real-IP` and logs are per visitor instead of one bucket for the proxy. The proxy must set `X-Forwarded-For`
    itself and drop any value the client sent. Several proxies: edit `nginx/real-ip.conf.template` and add one
    `set_real_ip_from` line each.
+   **A proxy on the same host** (Caddy pointed at `127.0.0.1:80`) does not reach nginx from `127.0.0.1`: Docker forwards
+   host connections to a published port from the compose network's gateway, the first address of `COMPOSE_SUBNET`
+   (`172.30.89.1` by default). Set `REAL_IP_FROM` to that address; with `127.0.0.1` every visitor is the gateway, and
+   nginx's `limit_req` zones and the API's per-IP register / login limits become one bucket for the whole site (#824).
+   Check it: `docker compose logs nginx` shows each visitor's own address as `remote_addr`, not `172.30.89.1`.
 3. **Set `APP_ENV=production`.** This turns GraphQL introspection and `/playground` off and enables the checks below. The
    API (and worker) refuse to start with a message naming the first setting that is wrong:
    - `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`: at least 32 characters, different from each other, not published.
@@ -32,8 +37,9 @@ then, work through this list before anything listens on a public address.
      the server side (the orphaned-image sweep, media backups); empty, they use `S3_ENDPOINT`. Set it when the store is
      not the compose SeaweedFS, and it may stay private `http://`.
    - `TRUSTED_PROXIES`: set explicitly. Empty, the API's built-in default (every private range) and `0.0.0.0/0` are
-     refused. The compose default (loopback plus `COMPOSE_SUBNET`, i.e. nginx and the Next server) is right for the
-     compose stack; do not add the TLS proxy there, nginx has already resolved the client address (step 2).
+     refused. The compose default (loopback plus `COMPOSE_SUBNET`: nginx, the Next server and the network's gateway,
+     through which host processes arrive) is right for the compose stack; anything on the host can therefore claim a
+     client address on `/graphql`, so the production compose file (#219) should trust nginx's and Next's fixed addresses only; do not add the TLS proxy there, nginx has already resolved the client address (step 2).
    - `SEED_DEMO_DATA=false` and `BACKUP_ALLOW_PLAINTEXT=false` (set `BACKUP_AGE_RECIPIENT`, see `docs/BACKUP.md`).
 4. **Change `POSTGRES_PASSWORD` before the first start**, with letters and digits only (`openssl rand -hex 32`): compose
    puts it into `DATABASE_URL` unescaped, so a base64 `/`, `?`, `#` or `%` breaks the URL (the API says so and stops).
@@ -103,7 +109,7 @@ stays ready against a database that is already one migration ahead.
 
 | Metric | Labels | Use |
 |---|---|---|
-| `moni_graphql_operation_duration_seconds` (`_count`, `_bucket`) | `operation`, `status` = `ok` / `client_error` / `server_error` | Request count and latency per GraphQL operation. `server_error` = an `INTERNAL_SERVER_ERROR` in the response (GraphQL answers HTTP 200 even then). Operation names are limited to short identifiers; the first 100 distinct names are kept, anything else is `other`, no name is `anonymous`. |
+| `moni_graphql_operation_duration_seconds` (`_count`, `_bucket`) | `operation`, `status` = `ok` / `client_error` / `server_error` | Request count and latency per GraphQL operation. `server_error` = an `INTERNAL_SERVER_ERROR` in the response (GraphQL answers HTTP 200 even then). Only the site's own operation names get a label (`internal/metrics/operations.go`, kept equal to the frontend by a test); any other name is `other`, no name is `anonymous` (#821). |
 | `moni_http_requests_total` | `route` (`graphql`, `health`, `playground`, `other`), `status` | HTTP status mix, including 429 and 5xx. |
 | `moni_http_request_duration_seconds` | `route` | Latency per route. |
 | `moni_db_pool_*` | | Connections max / total / idle / in use, acquires, **empty acquires** (waited for a connection), cancelled acquires. |

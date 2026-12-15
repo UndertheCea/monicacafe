@@ -3,35 +3,49 @@ package metrics
 import (
 	"net/http"
 	"net/http/httptest"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 )
 
 func TestOpNamerLabel(t *testing.T) {
-	o := NewOpNamer(2)
+	o := NewOpNamer([]string{"Coffees", "Login"})
 	tests := []struct{ in, want string }{
 		{"", Anonymous},
 		{"Coffees", "Coffees"},
-		{"Coffees", "Coffees"}, // already tracked
 		{"Login", "Login"},
-		{"Third", Other}, // cap of 2 distinct names reached
-		{"Coffees", "Coffees"},
+		{"coffees", Other}, // names are case-sensitive
+		{"a0", Other},      // a client's own name never gets a label (#821)
 		{"has space", Other},
 		{"drop;table", Other},
-		{"1starts_with_digit", Other},
 		{"日本語", Other},
-		{strings.Repeat("a", MaxOperationNameLen+1), Other},
+		{strings.Repeat("a", 10000), Other},
 	}
 	for _, tc := range tests {
 		if got := o.Label(tc.in); got != tc.want {
 			t.Errorf("Label(%q) = %q, want %q", tc.in, got, tc.want)
 		}
 	}
-	// The longest allowed name is still accepted by a fresh namer.
-	long := strings.Repeat("a", MaxOperationNameLen)
-	if got := NewOpNamer(5).Label(long); got != long {
-		t.Errorf("a %d-character name should be kept", MaxOperationNameLen)
+}
+
+// Many made-up names in a row don't push a known one into "other" (#821).
+func TestOpNamerCantBeFilled(t *testing.T) {
+	m := New()
+	for i := range 1000 {
+		m.ops.Label("a" + strconv.Itoa(i))
+	}
+	for _, name := range KnownOperations {
+		if got := m.ops.Label(name); got != name {
+			t.Fatalf("Label(%q) = %q after 1000 unknown names", name, got)
+		}
+	}
+}
+
+func TestKnownOperationsSortedAndUnique(t *testing.T) {
+	if !slices.IsSorted(KnownOperations) || len(slices.Compact(slices.Clone(KnownOperations))) != len(KnownOperations) {
+		t.Fatal("KnownOperations must be sorted and without duplicates")
 	}
 }
 

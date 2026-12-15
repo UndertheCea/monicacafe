@@ -159,6 +159,17 @@ export function validateCredentials(
 }
 
 /**
+ * The client-side check before a login: a valid email and a non-empty
+ * password. No length rule, because a password chosen before a rule existed
+ * still has to work (the API's login checks none, #822).
+ */
+export function loginProblem(email: string, password: string): "auth.error.email" | "auth.error.invalid" | null {
+  if (validateCredentials(email, null)) return "auth.error.email";
+  if (!password) return "auth.error.invalid";
+  return null;
+}
+
+/**
  * The visitor's address to pass on to the API (as X-Forwarded-For), from the
  * X-Real-IP header nginx sets to the TCP peer it saw. nginx overwrites any
  * X-Real-IP a client sends, so through nginx the visitor can't choose it.

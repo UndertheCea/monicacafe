@@ -298,6 +298,10 @@ else
   echo "FAIL logout: refresh $out (want 401), old cookie $revoked (want 401), other session $kept (want 200)"; fail=1
 fi
 
+# register → logout above send ~12 auth POSTs in well under a second; nginx's /api/ zone allows a burst of 10 at
+# 5 r/s, so on a warm stack the login below could get nginx's 429 instead of a token. Let the zone drain first.
+sleep 2
+
 # Change password through the BFF (#33): log in again, change it with the
 # access token; the response sets a new cookie that refreshes, and the
 # pre-change cookie is refused.

@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 129 — 2026-12-15 — dependency bumps and dev-tool advisories (one slice)
-PR: #TBD
+PR: #829
 
 No session PR was open (dependabot's #252, TypeScript 7, still blocked: typescript-eslint's peer is still `typescript <6.1.0`); no
 question has a new owner answer; #219, #223, #226 stay blocked. Nothing was pickable. `go list -m -u` / `npm outdated` showed two

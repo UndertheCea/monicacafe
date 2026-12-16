@@ -166,7 +166,7 @@ services:
     <<: *hardening
     mem_limit: 1g
     profiles: ["search"]
-    image: getmeili/meilisearch:v1.59
+    image: getmeili/meilisearch:v1.60
     environment:
       MEILI_ENV: ${MEILI_ENV:-development}
       MEILI_MASTER_KEY: ${MEILI_KEY:-monica_meili_key}
@@ -188,7 +188,7 @@ services:
   seaweedfs:
     <<: *hardening
     mem_limit: 512m
-    image: chrislusf/seaweedfs:4.56
+    image: chrislusf/seaweedfs:4.57
     entrypoint: ["/bin/sh", "/seaweedfs.sh", "start"]
     environment:
       S3_BUCKET: ${S3_BUCKET:-media}
@@ -208,7 +208,7 @@ services:
   seaweedfs-init:
     <<: *hardening
     mem_limit: 256m
-    image: chrislusf/seaweedfs:4.56
+    image: chrislusf/seaweedfs:4.57
     entrypoint: ["/bin/sh", "/seaweedfs.sh", "init"]
     environment:
       S3_BUCKET: ${S3_BUCKET:-media}

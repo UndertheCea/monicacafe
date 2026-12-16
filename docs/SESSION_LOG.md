@@ -15,6 +15,25 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 130 — 2026-12-16 — image and dev-type bumps (one slice)
+PR: (pending)
+
+No session PR was open (dependabot's #252, TypeScript 7, still waits on typescript-eslint; #830 is superseded by #831); no question
+has a new owner answer; #219, #223, #226 stay blocked. Nothing was pickable; `npm outdated` / dependabot #830 gave one real slice.
+No new audit: sessions 112–129 covered every angle with near-empty returns.
+
+### Shipped (one line per slice: area — what — key files)
+- #831 cross-cutting — `chrislusf/seaweedfs` 4.56 → 4.57 in compose **and** the CI backend service (dependabot #830 missed `ci.yml`),
+  `getmeili/meilisearch` v1.59 → v1.60, `@types/react` 19.3.3 → 19.3.4 (`docker-compose.yml`, `.github/workflows/ci.yml`,
+  `frontend/package{,-lock}.json`).
+
+### Verification (what ran and passed; what was NOT tested and why)
+- tsc, lint, `npm test` (623), `npm run build`, `npm audit` 0, `docker compose config`, check_brief. Backend unchanged.
+- Not run locally: Docker stack / smoke / e2e with the new SeaweedFS image (no Docker daemon); CI's `stack` job runs them.
+
+### Decisions / deferred (anything the next session or the owner should know)
+- Close dependabot #830 once this merges. Progress still needs owner answers (#199, #200, #201, #205).
+
 ## Session 129 — 2026-12-15 — dependency bumps and dev-tool advisories (one slice)
 PR: #829
 

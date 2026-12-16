@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 130 — 2026-12-16 — image and dev-type bumps (one slice)
-PR: (pending)
+PR: #832
 
 No session PR was open (dependabot's #252, TypeScript 7, still waits on typescript-eslint; #830 is superseded by #831); no question
 has a new owner answer; #219, #223, #226 stay blocked. Nothing was pickable; `npm outdated` / dependabot #830 gave one real slice.

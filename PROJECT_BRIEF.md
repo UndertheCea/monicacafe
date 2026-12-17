@@ -8,7 +8,7 @@ The order of the work ahead, and why, is in [`docs/ROADMAP.md`](docs/ROADMAP.md)
 Rewrite "Status", "Last session" and "Current focus" every session; keep this file under 250 lines
 (`scripts/check_brief.sh` enforces it in CI).
 
-Last updated: 2026-12-16 (after Session 130)
+Last updated: 2026-12-17 (after Session 131)
 
 ---
 
@@ -78,8 +78,8 @@ in the seller's case (#111, #294); on the coffee page it is plain. Rules for any
 
 ## Last session
 
-**Session 130**: no owner answers; nothing pickable, so one filed slice: SeaweedFS 4.57 (compose + CI pin), Meilisearch 1.60,
-`@types/react` 19.3.4 (#831, supersedes dependabot #830). TypeScript 7 (#252) still waits on typescript-eslint.
+**Session 131**: no owner answers; nothing pickable, so one filed slice: nginx 1.31.11 and SeaweedFS 4.58 (compose + CI pin,
+#833). Dependencies current, `npm audit` 0. TypeScript 7 (#252) still waits on typescript-eslint.
 
 ## Current focus
 
@@ -90,7 +90,7 @@ in the seller's case (#111, #294); on the coffee page it is plain. Rules for any
    `ParsePaymentInfo`, reconcile with `QueryTrade`. **#12** (commission) and **#201** (legal) gate
    payouts and launch.
 2. **Hosting waits on #199** (HTTPS compose #219, blocked; checklist in `docs/DEPLOY.md`). Then a `worker` service.
-3. Nothing pickable. Sessions 43, 45–130 audited the code; option writes after `LockCoffee` take `LockVariant` first (#815). Stage 1 waits on
+3. Nothing pickable. Sessions 43, 45–131 audited the code; option writes after `LockCoffee` take `LockVariant` first (#815). Stage 1 waits on
    #219, #223, #226. Orders wait on #205; they take stock with `ReserveLines` (refuses non-public coffees, #326) and give it back with `ReleaseHold` (River job).
 4. Production: `TRUSTED_PROXIES` to the real proxies only; never publish :3000 / :4000 / :9100 (the BFF trusts X-Real-IP);
    `DB_MAX_CONNS` × API instances below `max_connections`; map tile provider (#10); owner: secret scanning + a branch

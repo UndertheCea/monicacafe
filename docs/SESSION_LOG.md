@@ -15,6 +15,25 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 131 — 2026-12-17 — image pin bumps (one slice)
+PR: #834
+
+No session PR was open (dependabot's #252, TypeScript 7, still waits on typescript-eslint, whose peer is still `typescript <6.1.0`);
+no question has a new owner answer; #219, #223, #226 stay blocked. Nothing was pickable. Go direct deps, frontend and e2e npm deps are
+current and `npm audit` is 0; Docker Hub had newer nginx and SeaweedFS patches, so they became #833. No new audit: sessions 112–130
+covered every angle with near-empty returns.
+
+### Shipped (one line per slice: area — what — key files)
+- #833 cross-cutting — nginx 1.31.10 → 1.31.11, SeaweedFS 4.57 → 4.58 (compose + CI backend job) (`docker-compose.yml`,
+  `.github/workflows/ci.yml`). Meilisearch's `v1.60` tag already resolves to 1.60.1; Postgres 17.12 and Redis 7.4.12 are current.
+
+### Verification (what ran and passed; what was NOT tested and why)
+- `docker compose config --quiet`, check_brief. No Go / frontend code changed.
+- Not run: Docker stack / smoke / e2e (no Docker daemon here; CI's `stack` job runs them with the new images).
+
+### Decisions / deferred (anything the next session or the owner should know)
+- None. Progress still needs owner answers (#199, #200, #201, #205).
+
 ## Session 130 — 2026-12-16 — image and dev-type bumps (one slice)
 PR: #832
 

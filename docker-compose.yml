@@ -188,7 +188,7 @@ services:
   seaweedfs:
     <<: *hardening
     mem_limit: 512m
-    image: chrislusf/seaweedfs:4.57
+    image: chrislusf/seaweedfs:4.58
     entrypoint: ["/bin/sh", "/seaweedfs.sh", "start"]
     environment:
       S3_BUCKET: ${S3_BUCKET:-media}
@@ -208,7 +208,7 @@ services:
   seaweedfs-init:
     <<: *hardening
     mem_limit: 256m
-    image: chrislusf/seaweedfs:4.57
+    image: chrislusf/seaweedfs:4.58
     entrypoint: ["/bin/sh", "/seaweedfs.sh", "init"]
     environment:
       S3_BUCKET: ${S3_BUCKET:-media}
@@ -381,7 +381,7 @@ services:
   nginx:
     <<: *hardening
     mem_limit: 128m
-    image: nginx:1.31.10-alpine
+    image: nginx:1.31.11-alpine
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./nginx/security-headers.conf:/etc/nginx/security-headers.conf:ro

@@ -15,6 +15,24 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 132 — 2026-12-17 — Next.js patch (one slice)
+PR: #836
+
+No session PR was open (dependabot's #252, TypeScript 7, still waits on typescript-eslint 8.76.0, whose peer is still
+`typescript <6.1.0`); no question has a new owner answer; #219, #223, #226 stay blocked. Nothing was pickable. Go direct deps and
+e2e npm deps are current, `npm audit` is 0; Next.js 16.5.3 came out the same morning, so it became #835.
+
+### Shipped (one line per slice: area — what — key files)
+- #835 cross-cutting — `next` + `eslint-config-next` 16.5.2 → 16.5.3 (`frontend/package.json`, lockfile).
+
+### Verification (what ran and passed; what was NOT tested and why)
+- Backend gofmt / build / vet / unit tests; frontend tsc, lint, `npm test` (623 pass), `npm run build`; `docker compose config --quiet`,
+  check_brief.
+- Not run: integration tests, Docker stack / smoke / e2e (no Postgres or Docker daemon here; CI's `stack` job runs them).
+
+### Decisions / deferred (anything the next session or the owner should know)
+- None. Progress still needs owner answers (#199, #200, #201, #205).
+
 ## Session 131 — 2026-12-17 — image pin bumps (one slice)
 PR: #834
 

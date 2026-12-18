@@ -15,6 +15,25 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 133 — 2026-12-18 — Node image patch (one slice)
+PR: #TBD
+
+No session PR was open (dependabot's #252, TypeScript 7, still waits on typescript-eslint 8.76.0, whose peer is still
+`typescript <6.1.0`); no question has a new owner answer; #219, #223, #226 stay blocked. Nothing was pickable. Go direct deps,
+frontend and e2e npm deps are current, `npm audit` is 0, and the nginx / SeaweedFS / Postgres / Redis / golang pins are current.
+Docker Hub has `node:26.15.1-alpine` while the frontend image pinned 26.14.0, so that became #837.
+
+### Shipped (one line per slice: area — what — key files)
+- #837 cross-cutting — frontend image `node:26.14.0-alpine` → `node:26.15.1-alpine` in all three stages (`frontend/Dockerfile`).
+
+### Verification (what ran and passed; what was NOT tested and why)
+- Backend gofmt / build / vet / unit tests; frontend tsc, lint, `npm test` (623 pass), `npm run build`; `docker compose config --quiet`,
+  check_brief.
+- Not run: integration tests, Docker image build / smoke / e2e (no Postgres or Docker daemon here; CI's `stack` job builds the image).
+
+### Decisions / deferred (anything the next session or the owner should know)
+- None. Progress still needs owner answers (#199, #200, #201, #205).
+
 ## Session 132 — 2026-12-17 — Next.js patch (one slice)
 PR: #836
 

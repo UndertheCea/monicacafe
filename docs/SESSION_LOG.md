@@ -15,6 +15,25 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 134 — 2026-12-18 — Dependency patches (one slice)
+PR: #TBD
+
+No session PR was open (dependabot's #252, TypeScript 7, still waits on typescript-eslint 8.76.0, whose peer is still
+`typescript <6.1.0`); no question has a new owner answer; #219, #223, #226 stay blocked. Nothing was pickable. `go list -m -u`
+showed three direct updates and `npm outdated` in `e2e/` one, so they became #839. `npm audit` is 0 in frontend and e2e.
+
+### Shipped (one line per slice: area — what — key files)
+- #839 cross-cutting — River + riverpgxv5 v0.51.2 → v0.51.3, gqlparser v2.5.66 → v2.5.67 (`gqlgen generate` leaves no diff),
+  Playwright 1.66.0 → 1.66.1 (`backend/go.{mod,sum}`, `e2e/package{,-lock}.json`).
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, build, vet, `go test ./...` with `TEST_DATABASE_URL` on a local **PostgreSQL 16** (graph 45 s, jobs, store pass); tsc, lint,
+  `npm test` (623), `npm run build`, `docker compose config`, check_brief.
+- Not run: `go test -race` (CI runs it), Docker stack / smoke / e2e with Playwright 1.66.1 (no Docker daemon; CI's `stack` job runs them).
+
+### Decisions / deferred (anything the next session or the owner should know)
+- None. Progress still needs owner answers (#199, #200, #201, #205).
+
 ## Session 133 — 2026-12-18 — Node image patch (one slice)
 PR: #838
 

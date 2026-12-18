@@ -8,7 +8,7 @@ The order of the work ahead, and why, is in [`docs/ROADMAP.md`](docs/ROADMAP.md)
 Rewrite "Status", "Last session" and "Current focus" every session; keep this file under 250 lines
 (`scripts/check_brief.sh` enforces it in CI).
 
-Last updated: 2026-12-18 (after Session 134)
+Last updated: 2026-12-18 (after Session 135)
 
 ---
 
@@ -78,8 +78,8 @@ in the seller's case (#111, #294); on the coffee page it is plain. Rules for any
 
 ## Last session
 
-**Session 134**: no owner answers; nothing pickable, so one filed slice: River 0.51.3, gqlparser 2.5.67, Playwright 1.66.1 (#839).
-Integration tests pass on a local PostgreSQL 16. TypeScript 7 (#252) still waits on typescript-eslint (peer `<6.1.0`).
+**Session 135**: no owner answers; nothing pickable, so one filed slice: backend runtime image on Alpine 3.25.1 (#841).
+Everything else is current; `npm audit` is 0. TypeScript 7 (#252) still waits on typescript-eslint (peer `<6.1.0`).
 
 ## Current focus
 
@@ -90,7 +90,7 @@ Integration tests pass on a local PostgreSQL 16. TypeScript 7 (#252) still waits
    `ParsePaymentInfo`, reconcile with `QueryTrade`. **#12** (commission) and **#201** (legal) gate
    payouts and launch.
 2. **Hosting waits on #199** (HTTPS compose #219, blocked; checklist in `docs/DEPLOY.md`). Then a `worker` service.
-3. Nothing pickable. Sessions 43, 45–134 audited the code; option writes after `LockCoffee` take `LockVariant` first (#815). Stage 1 waits on
+3. Nothing pickable. Sessions 43, 45–135 audited the code; option writes after `LockCoffee` take `LockVariant` first (#815). Stage 1 waits on
    #219, #223, #226. Orders wait on #205; they take stock with `ReserveLines` (refuses non-public coffees, #326) and give it back with `ReleaseHold` (River job).
 4. Production: `TRUSTED_PROXIES` to the real proxies only; never publish :3000 / :4000 / :9100 (the BFF trusts X-Real-IP);
    `DB_MAX_CONNS` × API instances below `max_connections`; map tile provider (#10); owner: secret scanning + a branch

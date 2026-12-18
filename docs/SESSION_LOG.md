@@ -15,6 +15,25 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 135 — 2026-12-18 — Alpine patch (one slice)
+PR: #TBD
+
+No session PR was open (dependabot's #252, TypeScript 7, still waits on typescript-eslint, whose peer is still `typescript <6.1.0`);
+no question has a new owner answer; #219, #223, #226 stay blocked. Nothing was pickable. `go list -m -u` showed no direct updates,
+`npm outdated` only TypeScript 7 in frontend and nothing in e2e, `npm audit` 0 in both; of the image tags only `alpine:3.25.1`
+(2026-12-16) was new, so it became #841.
+
+### Shipped (one line per slice: area — what — key files)
+- #841 cross-cutting — backend runtime image `alpine:3.25.0` → `alpine:3.25.1` (`backend/Dockerfile`).
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, build, vet, `go test ./...`; `docker compose config`, check_brief.
+- Not run: Docker build / smoke / e2e / restore drill on the new base (no Docker daemon; CI's `stack` job runs them), integration
+  tests (no code change).
+
+### Decisions / deferred (anything the next session or the owner should know)
+- None. Progress still needs owner answers (#199, #200, #201, #205).
+
 ## Session 134 — 2026-12-18 — Dependency patches (one slice)
 PR: #840
 

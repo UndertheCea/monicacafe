@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 134 — 2026-12-18 — Dependency patches (one slice)
-PR: #TBD
+PR: #840
 
 No session PR was open (dependabot's #252, TypeScript 7, still waits on typescript-eslint 8.76.0, whose peer is still
 `typescript <6.1.0`); no question has a new owner answer; #219, #223, #226 stay blocked. Nothing was pickable. `go list -m -u`

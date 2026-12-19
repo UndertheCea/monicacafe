@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 136 — 2026-12-19 — Indirect Go module patches (one slice)
-PR: #TBD
+PR: #844
 
 No session PR was open (dependabot's #252, TypeScript 7, still waits on typescript-eslint, whose peer is still `typescript <6.1.0`);
 no question has a new owner answer; #219, #223, #226 stay blocked. Nothing was pickable. Direct Go and npm dependencies, every

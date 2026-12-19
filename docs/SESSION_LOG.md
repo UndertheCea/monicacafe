@@ -15,6 +15,29 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 136 — 2026-12-19 — Indirect Go module patches (one slice)
+PR: #TBD
+
+No session PR was open (dependabot's #252, TypeScript 7, still waits on typescript-eslint, whose peer is still `typescript <6.1.0`);
+no question has a new owner answer; #219, #223, #226 stay blocked. Nothing was pickable. Direct Go and npm dependencies, every
+compose / Dockerfile image tag and `npm audit` (0 in frontend and e2e) are current. `go list -m -u all` filtered to modules the
+`./cmd/...` binaries link showed indirect updates, filed as #843.
+
+### Shipped (one line per slice: area — what — key files)
+- #843 cross-cutting — `jackc/puddle/v2` v2.2.3 → v2.2.4 (pgxpool), `coder/websocket` v1.8.15 → v1.8.17 (gqlgen transport),
+  `tidwall/gjson` v1.21.3, `sjson` v1.2.12, `pretty` v1.3.1 (River) (`backend/go.{mod,sum}`).
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, build, vet, `go test ./...`; integration tests (graph, store, jobs, sweep) with `TEST_DATABASE_URL` on a local
+  **PostgreSQL 16**; `docker compose config`, check_brief.
+- Not run: `go test -race` (CI runs it), Docker stack / smoke / e2e (no Docker daemon; CI's `stack` job runs them), frontend checks
+  (no frontend change).
+
+### Decisions / deferred (anything the next session or the owner should know)
+- `prometheus/common` / `procfs` stay at `client_golang` v1.25.0's versions: common v0.74 adds a new module (`pandatix/go-abnf`)
+  that client_golang hasn't adopted; take them when client_golang raises them. `go.opentelemetry.io/otel` stays at River's v1.11.1.
+- Progress still needs owner answers (#199, #200, #201, #205).
+
 ## Session 135 — 2026-12-18 — Alpine patch (one slice)
 PR: #842
 

@@ -15,6 +15,27 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 137 — 2026-12-20 — mapstructure patch (one slice)
+PR: #847
+
+No session PR was open (dependabot's #252, TypeScript 7, still waits on typescript-eslint, whose peer is still `typescript <6.1.0`;
+TypeScript itself is now at 7.1.2); no question has a new owner answer; #219, #223, #226 stay blocked. Nothing was pickable. Direct Go
+and npm dependencies, every compose / Dockerfile image tag and `npm audit` (0 in frontend and e2e) are current. Of the indirect
+modules the `./cmd/...` binaries link, only `go-viper/mapstructure/v2` v2.6.0 (released today) was new, filed as #846.
+
+### Shipped (one line per slice: area — what — key files)
+- #846 cross-cutting — `go-viper/mapstructure/v2` v2.5.0 → v2.6.0 (gqlgen's handler extensions) (`backend/go.{mod,sum}`).
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, build, vet, `go test ./...`; integration tests with `TEST_DATABASE_URL` on a local **PostgreSQL 16**; `docker compose
+  config`, check_brief.
+- Not run: `go test -race` (CI runs it), Docker stack / smoke / e2e (no Docker daemon; CI's `stack` job runs them), frontend checks
+  (no frontend change).
+
+### Decisions / deferred (anything the next session or the owner should know)
+- `prometheus/common` / `procfs` / `otel` stay held as in Session 136 (#845 closed by the owner as not planned).
+- Progress still needs owner answers (#199, #200, #201, #205).
+
 ## Session 136 — 2026-12-19 — Indirect Go module patches (one slice)
 PR: #844
 

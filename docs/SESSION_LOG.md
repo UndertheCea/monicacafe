@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 137 — 2026-12-20 — mapstructure patch (one slice)
-PR: #TBD
+PR: #847
 
 No session PR was open (dependabot's #252, TypeScript 7, still waits on typescript-eslint, whose peer is still `typescript <6.1.0`;
 TypeScript itself is now at 7.1.2); no question has a new owner answer; #219, #223, #226 stay blocked. Nothing was pickable. Direct Go

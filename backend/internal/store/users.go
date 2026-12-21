@@ -116,6 +116,13 @@ func (s *Store) DeleteUser(ctx context.Context, userID string) error {
 		// Their reported comments go with them, so the reports are settled
 		// rather than left open on nothing in /admin (#630). An account
 		// deletion can't be held up by a report: anyone could file one.
+		// The comments are locked first: a report being filed holds its
+		// comment FOR SHARE, so this waits for it and the UPDATE below (a
+		// new statement) sees and settles it (#849); a later one finds the
+		// comment gone.
+		if _, err := tx.db.Exec(ctx, `SELECT 1 FROM comments WHERE user_id = $1 ORDER BY id FOR UPDATE`, userID); err != nil {
+			return mapErr(err)
+		}
 		if _, err := tx.db.Exec(ctx, `
 			UPDATE reports SET status = $2, handled_by = $1, handled_at = now()
 			WHERE status = 'OPEN' AND target_type = $3

@@ -121,6 +121,7 @@ baseline_marker() {
     036) echo "to_regclass('public.idx_shops_popular_followers') IS NOT NULL" ;;
     037) echo "to_regclass('public.idx_coffees_public_process_created') IS NOT NULL" ;;
     038) echo "to_regclass('public.idx_coffees_from_price_desc') IS NOT NULL" ;;
+    039) echo "EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'counter_user_counts' AND prosrc LIKE '%FOR SHARE%')" ;;
     *) return 1 ;;
   esac
 }

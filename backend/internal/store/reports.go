@@ -55,15 +55,29 @@ func scanReport(row interface{ Scan(...any) error }) (*Report, error) {
 // The coffee (the target, or the comment's coffee) is key-share-locked first
 // (#819): deleteCoffee holds LockCoffee's FOR UPDATE across its open-report
 // check and the delete, so a report either commits before that lock is taken
-// (and the check sees it) or finds the coffee gone. KEY SHARE conflicts with
-// nothing else: ordinary coffee updates and counter triggers don't wait.
+// (and the check sees it) or finds the coffee gone. For a comment, KEY SHARE
+// conflicts with nothing else: ordinary coffee updates and counter triggers
+// don't wait. A coffee that is itself the target is held FOR SHARE instead,
+// and a shop target likewise (#849; see below), so a report on it waits only
+// for the few writes to that row in flight.
 // Coffee before comment, the order deleteCoffee's cascade takes them in.
 func (s *Store) CreateReport(ctx context.Context, reporterID, targetType, targetID, reason, note string) error {
 	return s.InTx(ctx, func(tx *Store) error {
 		var one int
+		// A coffee or shop is held FOR SHARE, so a takedown / suspension (whose
+		// UPDATE settles the target's reports in the same transaction, #610)
+		// waits for an uncommitted report and then settles it too, or — when it
+		// committed first — this sees the settled row and answers ErrNotFound
+		// instead of leaving an OPEN report behind (#849).
 		switch targetType {
 		case "COFFEE":
-			if err := mapErr(tx.db.QueryRow(ctx, `SELECT 1 FROM coffees WHERE id = $1 FOR KEY SHARE`, targetID).Scan(&one)); err != nil {
+			if err := mapErr(tx.db.QueryRow(ctx, `
+				SELECT 1 FROM coffees WHERE id = $1 AND removed_at IS NULL FOR SHARE`, targetID).Scan(&one)); err != nil {
+				return err
+			}
+		case "SHOP":
+			if err := mapErr(tx.db.QueryRow(ctx, `
+				SELECT 1 FROM shops WHERE id = $1 AND suspended_at IS NULL FOR SHARE`, targetID).Scan(&one)); err != nil {
 				return err
 			}
 		case "COMMENT":

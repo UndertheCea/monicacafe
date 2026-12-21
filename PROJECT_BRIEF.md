@@ -8,7 +8,7 @@ The order of the work ahead, and why, is in [`docs/ROADMAP.md`](docs/ROADMAP.md)
 Rewrite "Status", "Last session" and "Current focus" every session; keep this file under 250 lines
 (`scripts/check_brief.sh` enforces it in CI).
 
-Last updated: 2026-12-21 (after Session 138)
+Last updated: 2026-12-21 (after Session 139)
 
 ---
 
@@ -78,8 +78,8 @@ in the seller's case (#111, #294); on the coffee page it is plain. Rules for any
 
 ## Last session
 
-**Session 138**: nothing pickable, deps current. A lock audit fixed two races (failing tests first): counters vs the author's
-suspension (migration 039, #848); a report vs account deletion / takedown / suspension left OPEN (#849). #252 still waits.
+**Session 139**: nothing pickable; SeaweedFS 4.58 → 4.59 (#851). A Sonnet audit of the cart (store, resolvers, /cart, add-to-cart)
+found no bugs, only API doc drift: `addedPriceTwd`'s description and the brief's "hourly" expiry sweep (#852). #252 still waits.
 
 ## Current focus
 
@@ -90,7 +90,7 @@ suspension (migration 039, #848); a report vs account deletion / takedown / susp
    `ParsePaymentInfo`, reconcile with `QueryTrade`. **#12** (commission) and **#201** (legal) gate
    payouts and launch.
 2. **Hosting waits on #199** (HTTPS compose #219, blocked; checklist in `docs/DEPLOY.md`). Then a `worker` service.
-3. Nothing pickable. Sessions 43, 45–138 audited the code; option writes after `LockCoffee` take `LockVariant` first (#815). Stage 1 waits on
+3. Nothing pickable. Sessions 43, 45–139 audited the code; option writes after `LockCoffee` take `LockVariant` first (#815). Stage 1 waits on
    #219, #223, #226. Orders wait on #205; they take stock with `ReserveLines` (refuses non-public coffees, #326) and give it back with `ReleaseHold` (River job).
 4. Production: `TRUSTED_PROXIES` to the real proxies only; never publish :3000 / :4000 / :9100 (the BFF trusts X-Real-IP);
    `DB_MAX_CONNS` × API instances below `max_connections`; map tile provider (#10); owner: secret scanning + a branch

@@ -37,6 +37,9 @@ var (
 	// ErrIsAdmin is returned when suspending an account that holds the ADMIN
 	// role: the role has to be revoked first (#485).
 	ErrIsAdmin = errors.New("store: account is an admin")
+	// ErrSuspended is returned when granting ADMIN to a suspended account:
+	// it has to be reinstated first, so admins are never suspended (#854).
+	ErrSuspended = errors.New("store: account is suspended")
 	// ErrStaleSession is returned when a session is started for a token
 	// version that sign-out-everywhere, a password change or a suspension has
 	// since retired (#525).

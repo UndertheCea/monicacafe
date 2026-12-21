@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { toApiError } from "@/lib/graphql";
+import { toggleErrorMessage } from "@/lib/errors";
 import { useLoadMore } from "@/components/useLoadMore";
 import { focusAfterRemoval, focusLoadedRow } from "@/components/focusAfterRemoval";
 import { emptiedWithMore, firstNewRow } from "@/lib/loadMore";
@@ -29,7 +30,8 @@ export function SavedCoffees({ locale }: { locale: Locale }) {
   const [s, setS] = useState<State>({ state: "loading" });
   const [attempt, setAttempt] = useState(0); // bumped by "Try again" (#437)
   const [removing, setRemoving] = useState<string | null>(null);
-  const [removeError, setRemoveError] = useState(false);
+  // Why the last removal failed: a rate limit names its wait, like the toggle (#855).
+  const [removeError, setRemoveError] = useState<ReturnType<typeof toggleErrorMessage> | null>(null);
 
   const fetchPage = useCallback(
     async (offset: number): Promise<List> => {
@@ -75,7 +77,7 @@ export function SavedCoffees({ locale }: { locale: Locale }) {
 
   async function remove(id: string, row: Element | null) {
     setRemoving(id);
-    setRemoveError(false);
+    setRemoveError(null);
     try {
       try {
         await request(UNSAVE_COFFEE, { id });
@@ -89,8 +91,9 @@ export function SavedCoffees({ locale }: { locale: Locale }) {
         const left = withoutSaved(s.list, id);
         if (emptiedWithMore(left.nodes.length, left.total, s.lastPage, SAVED_PAGE)) void loadMore(0);
       }
-    } catch {
-      setRemoveError(true);
+    } catch (err) {
+      const e = toApiError(err);
+      setRemoveError(toggleErrorMessage("save", e.code, e.retryAfter));
     } finally {
       setRemoving(null);
     }
@@ -138,7 +141,7 @@ export function SavedCoffees({ locale }: { locale: Locale }) {
       )}
       {removeError && (
         <p role="alert" className="mt-4 text-sm text-danger">
-          {t(locale, "save.error")}
+          {t(locale, removeError.key, "vars" in removeError ? removeError.vars : undefined)}
         </p>
       )}
       {s.state === "ready" && s.list.nodes.length > 0 && (

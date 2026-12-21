@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
+import { flushSync } from "react-dom";
 import { focusAfterRemoval, focusLoadedRow } from "@/components/focusAfterRemoval";
+import { reloadChunks } from "@/lib/adminReload";
 import { parseSearchParam } from "@/lib/coffeeQuery";
 import { firstNewRow } from "@/lib/loadMore";
 import { ReasonPrompt, ReloadOnStale } from "@/components/admin/ReasonPrompt";
@@ -12,6 +14,7 @@ import { FormError, Notice } from "@/components/dashboard/ui";
 import { Badge, Button, Card, Input, Label, SectionTitle } from "@/components/ui";
 import { t, type Locale, type MessageKey } from "@/lib/i18n/core";
 import {
+  appendRows,
   mergeAdminPage,
   nextReloadVersion,
   adminListKey,
@@ -94,8 +97,11 @@ function AdminSections({ locale }: { locale: Locale }) {
 type Page<T> = { total: number; nodes: T[] };
 type ListState<T> = { state: "loading" } | { state: "error" } | ({ state: "ready" } & Page<T>);
 
-/** A paged admin list: loads the first page whenever fetchPage changes, then "load more". */
-function useAdminList<T extends { id: string }>(fetchPage: (offset: number) => Promise<Page<T>>, version: number | string = 0) {
+/**
+ * A paged admin list: loads the first page whenever fetchPage changes, then "load more". A reload after a
+ * moderation action refetches every row shown, so none drops out from under the admin (#856).
+ */
+function useAdminList<T extends { id: string }>(fetchPage: (offset: number, limit: number) => Promise<Page<T>>, version: number | string = 0) {
   const [list, setList] = useState<ListState<T>>({ state: "loading" });
   const [attempt, setAttempt] = useState(0); // bumped by "Try again" (#437)
   const [loadingMore, setLoadingMore] = useState(false);
@@ -103,10 +109,21 @@ function useAdminList<T extends { id: string }>(fetchPage: (offset: number) => P
   // Bumped whenever the first page reloads (search, tab); a load-more from an older one is dropped (#366).
   const generation = useRef(0);
 
+  // Rows on screen; 0 while loading (a new search or "Try again"), which reloads one page.
+  const shown = useRef(0);
+  useEffect(() => {
+    shown.current = list.state === "ready" ? list.nodes.length : 0;
+  }, [list]);
+
   useEffect(() => {
     let live = true;
     generation.current += 1;
-    fetchPage(0).then(
+    const chunks = reloadChunks(shown.current, ADMIN_PAGE).map((c) => fetchPage(c.offset, c.limit));
+    const all = Promise.all(chunks).then((pages) => ({
+      total: pages[pages.length - 1].total,
+      nodes: pages.reduce<T[]>((rows, p) => appendRows(rows, p.nodes), []),
+    }));
+    all.then(
       (p) => live && (setMoreFailed(false), setList({ state: "ready", ...p })),
       () => live && setList({ state: "error" }),
     );
@@ -121,7 +138,7 @@ function useAdminList<T extends { id: string }>(fetchPage: (offset: number) => P
     setLoadingMore(true);
     setMoreFailed(false);
     try {
-      const p = await fetchPage(list.nodes.length);
+      const p = await fetchPage(list.nodes.length, ADMIN_PAGE);
       setList((cur) => mergeAdminPage(cur, p, gen, generation.current));
       // The last page removes the button: focus goes to the first row it added (#510).
       if (gen === generation.current) focusLoadedRow(firstNewRow(list.nodes, p.nodes));
@@ -218,6 +235,24 @@ function useReturnFocus(open: boolean, trigger: RefObject<HTMLElement | null>) {
   };
 }
 
+/**
+ * Whether one of a list's row actions is in flight: its other row buttons are disabled meanwhile, so no second
+ * prompt replaces the first and loses its result (#856). The buttons are enabled again before `run` returns,
+ * so focus can move to one (#405).
+ */
+function useListBusy() {
+  const [busy, setBusy] = useState(false);
+  async function run<R>(send: () => Promise<R>): Promise<R> {
+    setBusy(true);
+    try {
+      return await send();
+    } finally {
+      flushSync(() => setBusy(false));
+    }
+  }
+  return { busy, run };
+}
+
 function SearchForm({ locale, placeholder, onSearch }: { locale: Locale; placeholder: MessageKey; onSearch: (q: string) => void }) {
   const id = useId();
   const [q, setQ] = useState("");
@@ -261,11 +296,12 @@ const date = (iso: string) => (
 function ReportsSection({ locale, onModerated, version }: { locale: Locale; onModerated: () => void; version: number }) {
   const { request } = useAuth();
   const fetchPage = useCallback(
-    (offset: number) => request(ADMIN_REPORTS, { status: "OPEN", limit: ADMIN_PAGE, offset }).then((r) => r.reports),
+    (offset: number, limit: number) => request(ADMIN_REPORTS, { status: "OPEN", limit, offset }).then((r) => r.reports),
     [request],
   );
   const { list, loadMore, loadingMore, moreFailed, update, retry } = useAdminList(fetchPage, version);
   const [acting, setActing] = useState<{ id: string; action: ReportResolution } | null>(null);
+  const { busy, run } = useListBusy();
 
   return (
     <Section title={t(locale, "admin.reports")} count={list.state === "ready" ? list.total : undefined} locale={locale}>
@@ -286,13 +322,14 @@ function ReportsSection({ locale, onModerated, version }: { locale: Locale; onMo
                   key={r.id}
                   report={r}
                   locale={locale}
+                  busy={busy}
                   acting={acting?.id === r.id ? acting.action : null}
                   onAct={(action) => setActing({ id: r.id, action })}
                   onCancel={() => setActing(null)}
                   onResolve={async (action, reason, row) => {
-                    const res = await request(RESOLVE_REPORT, { id: r.id, action, ...(reason ? { reason } : {}) });
+                    const res = await run(() => request(RESOLVE_REPORT, { id: r.id, action, ...(reason ? { reason } : {}) }));
                     focusAfterRemoval(row); // the row goes: keep the admin's place (#405)
-                    setActing(null);
+                    setActing((cur) => (cur?.id === r.id && cur.action === action ? null : cur));
                     update((p) => withoutTarget(p, r, res.resolveReport.closedCount));
                     onModerated();
                   }}
@@ -347,6 +384,7 @@ function ReportRow({
   report: r,
   locale,
   acting,
+  busy,
   onAct,
   onCancel,
   onResolve,
@@ -354,6 +392,7 @@ function ReportRow({
   report: AdminReport;
   locale: Locale;
   acting: ReportResolution | null;
+  busy: boolean;
   onAct: (a: ReportResolution) => void;
   onCancel: () => void;
   onResolve: (a: ReportResolution, reason: string, row: HTMLTableRowElement | null) => Promise<void>;
@@ -381,14 +420,14 @@ function ReportRow({
         </td>
         <td className={tdCls}>
           <div data-row-action className="flex flex-wrap gap-2">
-            <Button size="sm" variant="secondary" onClick={(e) => act("DISMISS", e)}>
+            <Button size="sm" variant="secondary" disabled={busy} onClick={(e) => act("DISMISS", e)}>
               {t(locale, "admin.dismiss")}
             </Button>
-            <Button size="sm" variant="secondary" onClick={(e) => act("ACTIONED", e)}>
+            <Button size="sm" variant="secondary" disabled={busy} onClick={(e) => act("ACTIONED", e)}>
               {t(locale, "admin.markActioned")}
             </Button>
             {(r.comment || r.shop || r.coffee) && (
-              <Button size="sm" variant="danger" onClick={(e) => act("REMOVE", e)}>
+              <Button size="sm" variant="danger" disabled={busy} onClick={(e) => act("REMOVE", e)}>
                 {t(locale, "admin.remove")}
               </Button>
             )}
@@ -418,12 +457,13 @@ function UsersSection({ locale, onModerated, version }: { locale: Locale; onMode
   const { request } = useAuth();
   const [{ query: search, key: searchKey }, setSearchState] = useState({ query: "", key: 0 });
   const fetchPage = useCallback(
-    (offset: number) =>
-      request(ADMIN_USERS, { ...(search ? { search } : {}), limit: ADMIN_PAGE, offset }).then((r) => r.adminUsers),
+    (offset: number, limit: number) =>
+      request(ADMIN_USERS, { ...(search ? { search } : {}), limit, offset }).then((r) => r.adminUsers),
     [request, search],
   );
   const { list, setList, loadMore, loadingMore, moreFailed, update, retry } = useAdminList(fetchPage, adminListKey(searchKey, version));
   const [acting, setActing] = useState<string | null>(null);
+  const { busy, run } = useListBusy();
 
   return (
     <Section title={t(locale, "admin.users")} count={list.state === "ready" ? list.total : undefined} locale={locale}>
@@ -456,13 +496,16 @@ function UsersSection({ locale, onModerated, version }: { locale: Locale; onMode
                   suspended={u.suspended}
                   canAct={u.role !== "ADMIN"}
                   acting={acting === u.id}
+                  busy={busy}
                   onAct={() => setActing(u.id)}
                   onCancel={() => setActing(null)}
                   onConfirm={async (reason, suspend) => {
-                    const r = !suspend
-                      ? (await request(UNSUSPEND_USER, { id: u.id, reason })).unsuspendUser
-                      : (await request(SUSPEND_USER, { id: u.id, reason })).suspendUser;
-                    setActing(null);
+                    const r = await run(async () =>
+                      !suspend
+                        ? (await request(UNSUSPEND_USER, { id: u.id, reason })).unsuspendUser
+                        : (await request(SUSPEND_USER, { id: u.id, reason })).suspendUser,
+                    );
+                    setActing((cur) => (cur === u.id ? null : cur));
                     update((p) => withUpdatedRow<AdminUser>(p, r));
                     onModerated();
                   }}
@@ -489,12 +532,13 @@ function ShopsSection({ locale, onModerated, version }: { locale: Locale; onMode
   const { request } = useAuth();
   const [{ query: search, key: searchKey }, setSearchState] = useState({ query: "", key: 0 });
   const fetchPage = useCallback(
-    (offset: number) =>
-      request(ADMIN_SHOPS, { ...(search ? { search } : {}), limit: ADMIN_PAGE, offset }).then((r) => r.adminShops),
+    (offset: number, limit: number) =>
+      request(ADMIN_SHOPS, { ...(search ? { search } : {}), limit, offset }).then((r) => r.adminShops),
     [request, search],
   );
   const { list, setList, loadMore, loadingMore, moreFailed, update, retry } = useAdminList(fetchPage, adminListKey(searchKey, version));
   const [acting, setActing] = useState<string | null>(null);
+  const { busy, run } = useListBusy();
 
   return (
     <Section title={t(locale, "admin.shops")} count={list.state === "ready" ? list.total : undefined} locale={locale}>
@@ -526,13 +570,16 @@ function ShopsSection({ locale, onModerated, version }: { locale: Locale; onMode
                   suspended={s.suspended}
                   canAct
                   acting={acting === s.id}
+                  busy={busy}
                   onAct={() => setActing(s.id)}
                   onCancel={() => setActing(null)}
                   onConfirm={async (reason, suspend) => {
-                    const r = !suspend
-                      ? (await request(UNSUSPEND_SHOP, { id: s.id, reason })).unsuspendShop
-                      : (await request(SUSPEND_SHOP, { id: s.id, reason })).suspendShop;
-                    setActing(null);
+                    const r = await run(async () =>
+                      !suspend
+                        ? (await request(UNSUSPEND_SHOP, { id: s.id, reason })).unsuspendShop
+                        : (await request(SUSPEND_SHOP, { id: s.id, reason })).suspendShop,
+                    );
+                    setActing((cur) => (cur === s.id ? null : cur));
                     update((p) => withUpdatedRow<AdminShop>(p, r));
                     onModerated();
                   }}
@@ -569,6 +616,7 @@ function SuspendRow({
   suspended,
   canAct,
   acting,
+  busy,
   onAct,
   onCancel,
   onConfirm,
@@ -580,6 +628,8 @@ function SuspendRow({
   suspended: boolean;
   canAct: boolean;
   acting: boolean;
+  /** An action in this list is in flight. */
+  busy: boolean;
   onAct: () => void;
   onCancel: () => void;
   /** `suspend` is the action the prompt was opened for, not the row's state now: after a stale refusal reloads
@@ -598,7 +648,7 @@ function SuspendRow({
         </td>
         <td className={tdCls}>
           {canAct && (
-            <Button ref={trigger} size="sm" variant={suspended ? "secondary" : "danger"} onClick={() => (setSuspend(!suspended), onAct())}>
+            <Button ref={trigger} size="sm" variant={suspended ? "secondary" : "danger"} disabled={busy} onClick={() => (setSuspend(!suspended), onAct())}>
               {t(locale, suspended ? "admin.unsuspend" : "admin.suspend")}
             </Button>
           )}
@@ -629,11 +679,12 @@ function SuspendRow({
 function TakenDownSection({ locale, onModerated, version }: { locale: Locale; onModerated: () => void; version: number }) {
   const { request } = useAuth();
   const fetchPage = useCallback(
-    (offset: number) => request(ADMIN_TAKEN_DOWN_COFFEES, { limit: ADMIN_PAGE, offset }).then((r) => r.adminTakenDownCoffees),
+    (offset: number, limit: number) => request(ADMIN_TAKEN_DOWN_COFFEES, { limit, offset }).then((r) => r.adminTakenDownCoffees),
     [request],
   );
   const { list, loadMore, loadingMore, moreFailed, update, retry } = useAdminList<TakenDownCoffee>(fetchPage, version);
   const [acting, setActing] = useState<string | null>(null);
+  const { busy, run } = useListBusy();
 
   return (
     <Section title={t(locale, "admin.takenDown")} count={list.state === "ready" ? list.total : undefined} locale={locale}>
@@ -656,12 +707,13 @@ function TakenDownSection({ locale, onModerated, version }: { locale: Locale; on
                   coffee={c}
                   locale={locale}
                   acting={acting === c.id}
+                  busy={busy}
                   onAct={() => setActing(c.id)}
                   onCancel={() => setActing(null)}
                   onConfirm={async (reason, row) => {
-                    await request(RESTORE_COFFEE, { id: c.id, reason });
+                    await run(() => request(RESTORE_COFFEE, { id: c.id, reason }));
                     focusAfterRemoval(row); // the row goes: keep the admin's place (#405)
-                    setActing(null);
+                    setActing((cur) => (cur === c.id ? null : cur));
                     update((p) => withoutRow(p, c.id));
                     onModerated();
                   }}
@@ -679,6 +731,7 @@ function TakenDownRow({
   coffee: c,
   locale,
   acting,
+  busy,
   onAct,
   onCancel,
   onConfirm,
@@ -686,6 +739,7 @@ function TakenDownRow({
   coffee: TakenDownCoffee;
   locale: Locale;
   acting: boolean;
+  busy: boolean;
   onAct: () => void;
   onCancel: () => void;
   onConfirm: (reason: string, row: HTMLTableRowElement | null) => Promise<void>;
@@ -706,7 +760,7 @@ function TakenDownRow({
         <td className={tdCls}>{c.takenDownAt ? date(c.takenDownAt) : "—"}</td>
         <td className={tdCls}>
           <div data-row-action>
-            <Button ref={trigger} size="sm" variant="secondary" onClick={onAct}>
+            <Button ref={trigger} size="sm" variant="secondary" disabled={busy} onClick={onAct}>
               {t(locale, "admin.restore")}
             </Button>
           </div>
@@ -733,7 +787,7 @@ function TakenDownRow({
 function AuditSection({ locale, version }: { locale: Locale; version: number }) {
   const { request } = useAuth();
   const fetchPage = useCallback(
-    (offset: number) => request(AUDIT_LOG, { limit: ADMIN_PAGE, offset }).then((r) => r.auditLog),
+    (offset: number, limit: number) => request(AUDIT_LOG, { limit, offset }).then((r) => r.auditLog),
     [request],
   );
   const { list, loadMore, loadingMore, moreFailed, retry } = useAdminList<AuditRow>(fetchPage, version);

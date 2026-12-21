@@ -186,3 +186,18 @@ test("authErrorField puts an already-registered email under the email box (#802)
     assert.equal(authErrorField(key), null, key);
   }
 });
+
+test("every save / follow write names a rate limit's wait, the /account lists' removals too (#855)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const files = {
+    "components/coffees/SaveButton.tsx": "UNSAVE_COFFEE",
+    "components/shops/FollowButton.tsx": "UNFOLLOW_SHOP",
+    "components/account/SavedCoffees.tsx": "UNSAVE_COFFEE",
+    "components/account/FollowedShops.tsx": "UNFOLLOW_SHOP",
+  };
+  for (const [f, mutation] of Object.entries(files)) {
+    const src = readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+    assert.ok(src.includes(mutation), `${f} sends ${mutation}`);
+    assert.match(src, /toggleErrorMessage\("(save|follow)", \w+\.code, \w+\.retryAfter\)/, `${f} maps its error with toggleErrorMessage`);
+  }
+});

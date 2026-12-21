@@ -78,6 +78,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 	case errors.Is(err, store.ErrNotFound):
 		fmt.Fprintf(stderr, "no account with email %s\n", cmd.email)
 		return 1
+	case errors.Is(err, store.ErrSuspended):
+		fmt.Fprintf(stderr, "%s is suspended; reinstate the account in /admin first\n", cmd.email)
+		return 1
 	case errors.Is(err, store.ErrNoChange):
 		fmt.Fprintf(stdout, "%s already has that role; nothing changed\n", cmd.email)
 		return 0

@@ -248,7 +248,9 @@ func (s *Store) AdminDeleteComment(ctx context.Context, actorID, commentID, reas
 // SetAdminRole grants or revokes ADMIN for the account with this email (the
 // admin CLI, so there is no actor). Revoking returns the account to SELLER when
 // it owns a shop, else BUYER. The token version is bumped either way, so a
-// token carrying the old role stops working for writes.
+// token carrying the old role stops working for writes. A suspended account
+// can't be granted ADMIN (ErrSuspended): reinstating it first keeps the two
+// states apart, as SetUserSuspended does from the other side (#854).
 func (s *Store) SetAdminRole(ctx context.Context, email string, admin bool) (*User, error) {
 	var u *User
 	err := s.InTx(ctx, func(tx *Store) error {
@@ -259,14 +261,23 @@ func (s *Store) SetAdminRole(ctx context.Context, email string, admin bool) (*Us
 					WHEN EXISTS (SELECT 1 FROM shops WHERE owner_id = users.id) THEN 'SELLER'::user_role
 					ELSE 'BUYER'::user_role END,
 				token_version = token_version + 1
-			WHERE email = $1 AND (role = 'ADMIN') <> $2
+			WHERE email = $1 AND (role = 'ADMIN') <> $2 AND NOT ($2 AND suspended_at IS NOT NULL)
 			RETURNING `+userColumns, email, admin))
 		if errors.Is(err, ErrNotFound) {
-			var exists bool
-			if err := tx.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM users WHERE email = $1)`, email).Scan(&exists); err != nil {
+			// Tell an unknown email from one already in that role, and from a
+			// suspended account a grant must not reach: suspension refuses
+			// admins (ErrIsAdmin), so a grant refuses the suspended (#854).
+			var exists, blocked bool
+			if err := tx.db.QueryRow(ctx, `
+				SELECT EXISTS (SELECT 1 FROM users WHERE email = $1),
+					EXISTS (SELECT 1 FROM users WHERE email = $1 AND role <> 'ADMIN' AND suspended_at IS NOT NULL)`,
+				email).Scan(&exists, &blocked); err != nil {
 				return mapErr(err)
 			}
-			if exists {
+			switch {
+			case admin && blocked:
+				return ErrSuspended
+			case exists:
 				return ErrNoChange
 			}
 			return ErrNotFound

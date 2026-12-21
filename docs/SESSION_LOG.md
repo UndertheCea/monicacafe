@@ -15,6 +15,31 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 139 — 2026-12-21 — SeaweedFS patch, cart audit (two slices)
+PR: #853
+
+No session PR was open (only dependabot's #252, TypeScript 7, still waiting on typescript-eslint); no question has a new owner
+answer; #219, #223, #226 stay blocked. Nothing was pickable. Direct Go modules, npm packages (`npm audit` 0 in frontend and e2e) and
+image tags are current except SeaweedFS 4.59 (published today), filed as #851. A Sonnet audit of the cart end to end (business
+rules, subtotal, error-code → message mapping in both locales, frontend state) found no bugs; its doc drift became #852.
+
+### Shipped (one line per slice: area — what — key files)
+- #851 cross-cutting — `chrislusf/seaweedfs` 4.58 → 4.59 in compose and the CI restore drill (`docker-compose.yml`, `ci.yml`).
+- #852 backend — `CartItem.addedPriceTwd` description: set on add or `acceptCartPrice`, kept across quantity changes; the brief's
+  cart expiry sweep is 6-hourly (`CART_PRUNE_INTERVAL` default), not hourly (`graph/schema.graphqls`, regenerated `generated.go`,
+  `graph/cart.go` comment, `PROJECT_BRIEF.md`).
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, build, vet, `go test ./...` with integration tests (`TEST_DATABASE_URL`, fresh DB from `test_db.sh`) on a local
+  **PostgreSQL 16**; frontend `tsc`, lint, `npm test` (623 pass); `docker compose config`; check_brief.
+- Not run: `go test -race`, frontend build (no frontend change), Docker stack / smoke / e2e / restore drill on SeaweedFS 4.59
+  (no Docker daemon; CI's `stack` job runs them).
+
+### Decisions / deferred (anything the next session or the owner should know)
+- Audit nit not filed: after a refused add, `AddToCart`'s per-option cap stays until a successful add or reload (the server still
+  decides every add). Migration 022's `price_twd` comment keeps the old wording (shipped migrations are never edited).
+- Progress still needs owner answers (#199, #200, #201, #205).
+
 ## Session 138 — 2026-12-21 — lock audit: counters vs suspension, reports vs settling (two slices)
 PR: #850
 

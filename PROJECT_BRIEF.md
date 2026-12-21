@@ -238,7 +238,7 @@ Open questions for the owner (answer by commenting on the issue):
   "take down" reuses #224's suspend / unpublish / delete; a direct takedown closes the target's reports too (#610). `ContainsContactInfo` checks every seller text field, comments
   and display names when written or changed, never stored rows. Filters only raise the cost (#286); the report is the backstop.
 - **Cart rules on #292's safe defaults (#291)**: NT$1 minimum, no buying from your own shop, lines deleted 90 days after their
-  last change (hourly sweep), 20 bags per line, options ≥ NT$1 (stored NT$0 rows read sold out, #358). The price snapshot changes only on `acceptCartPrice`. **Stock is taken per
+  last change (6-hourly sweep), 20 bags per line, options ≥ NT$1 (stored NT$0 rows read sold out, #358). The price snapshot changes only on `acceptCartPrice`. **Stock is taken per
   order** with `ReserveLines` (sorted variant ids, one hold row per line) and returned with `ReleaseHold` (exactly once, #310).
 - **Accepted until #223 (#295)**: register says when an email is taken, and the per-email failed-login cap lets someone lock a
   seller out for 10 minutes; both need email verification / reset. Integration tests leave rows, so they get their own DB

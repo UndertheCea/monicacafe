@@ -145,7 +145,7 @@ func (r *Resolver) addToCart(ctx context.Context, variantID string, quantity int
 		// A new line snapshots today's price; adding to a line keeps its
 		// snapshot, so a "price changed" notice stays until it is accepted.
 		// Only the quantity changes, so a price accepted meanwhile stays (#379);
-		// a line the hourly sweep removed since it was read starts again.
+		// a line the expiry sweep removed since it was read starts again.
 		if lineID != "" {
 			err := tx.SetCartLineQuantity(ctx, c.UserID, lineID, have+quantity)
 			if !errors.Is(err, store.ErrNotFound) {

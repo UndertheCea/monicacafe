@@ -817,7 +817,7 @@ type CartItem {
   variant: Variant!
   "Null when the coffee is no longer public (unpublished, archived, shop suspended)."
   coffee: Coffee
-  "Price per bag when the line was added or last changed."
+  "Price per bag when the line was added or its new price last accepted (acceptCartPrice); quantity changes keep it."
   addedPriceTwd: TWD!
   "Today's price per bag."
   priceTwd: TWD!

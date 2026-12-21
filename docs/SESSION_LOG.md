@@ -15,6 +15,38 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 138 — 2026-12-21 — lock audit: counters vs suspension, reports vs settling (two slices)
+PR: #850
+
+No session PR was open (only dependabot's #252: typescript-eslint's peer is still `typescript <6.1.0`); no question has a new owner
+answer; #219, #223, #226 stay blocked. Nothing was pickable. Direct Go and npm dependencies, every compose / Dockerfile image tag
+and `npm audit` (0 in frontend and e2e) are current; the indirect modules still behind are the ones held since Session 136 (#845).
+Two Sonnet audits instead: migrations 036–038's trigger-kept columns, then the whole store for "a decision read from another row
+without a lock". Each finding was reproduced with an integration test that fails on the old code before it was fixed.
+
+### Shipped (one line per slice: area — what — key files)
+- #848 backend — `counter_user_counts` takes `FOR SHARE` on the users row (migration 039), so a save / follow / comment committing
+  alongside its author's suspension or reinstatement no longer leaves `save_count` / `comment_count` / `follower_count` one off for
+  good (`migrations/039_counter_suspension_lock.sql`, `scripts/migrate.sh` marker, `health.ExpectedMigration`,
+  `store/popularity_counters_race_test.go`).
+- #849 backend — `DeleteUser` locks the account's comments before settling their reports (a report being filed was missed and left
+  OPEN on a deleted comment); `CreateReport` holds a COFFEE (not removed) / SHOP (not suspended) target `FOR SHARE`, so a takedown /
+  suspension settles a racing report or the report is NOT_FOUND (`store/users.go`, `store/reports.go`,
+  `store/report_settle_race_test.go`).
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, build, vet, `go test -race ./...` with integration tests (`TEST_DATABASE_URL`, fresh DB from `test_db.sh`) on a local
+  **PostgreSQL 16**; `migrate_selftest.sh`; every new race case failed on the old function / code first. Frontend `tsc`, lint,
+  `npm test`, build (no frontend change); `docker compose config`; check_brief.
+- Not run: Docker stack / smoke / e2e (no Docker daemon; CI's `stack` job runs them).
+
+### Decisions / deferred (anything the next session or the owner should know)
+- A report on a coffee now briefly waits for in-flight writes to that coffee row (FOR SHARE instead of KEY SHARE); comment reports
+  keep KEY SHARE on their coffee. A shop owner can no longer report their own taken-down coffee (it answered OK before).
+- Audit notes, not filed: no test moves an option between coffees (038's `coffee_id` branch; no code path does it) or deletes a coffee
+  that carries counters (the refresh skips a missing coffee).
+- Progress still needs owner answers (#199, #200, #201, #205).
+
 ## Session 137 — 2026-12-20 — mapstructure patch (one slice)
 PR: #847
 

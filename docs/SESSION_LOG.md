@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 139 — 2026-12-21 — SeaweedFS patch, cart audit (two slices)
-PR: #PRNUM
+PR: #853
 
 No session PR was open (only dependabot's #252, TypeScript 7, still waiting on typescript-eslint); no question has a new owner
 answer; #219, #223, #226 stay blocked. Nothing was pickable. Direct Go modules, npm packages (`npm audit` 0 in frontend and e2e) and

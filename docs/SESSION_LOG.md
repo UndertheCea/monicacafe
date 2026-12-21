@@ -15,6 +15,33 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 140 — 2026-12-21 — audit: admin grant vs suspension, /account removal limits, /admin row actions (three slices)
+PR: #858
+
+No session PR was open (only dependabot's #252: typescript-eslint's peer is still `typescript <6.1.0`); no question has a new owner
+answer; #219, #223, #226 stay blocked. Nothing was pickable; direct Go / npm dependencies and image tags are current. Two Sonnet
+audits (moderation + account lifecycle in the backend; /account and /admin in the frontend) gave the three slices below and #857.
+
+### Shipped (one line per slice: area — what — key files)
+- #854 backend — `SetAdminRole` refuses a suspended account (`store.ErrSuspended`), so a later reinstatement can't silently hand it
+  ADMIN; `cmd/admin` says to reinstate first (`store/moderation.go`, `store/store.go`, `cmd/admin/main.go`, `store/admin_role_test.go`).
+- #855 frontend — /account saved coffees / followed shops: a refused removal uses `toggleErrorMessage`, so `RATE_LIMITED` names its
+  wait (`components/account/SavedCoffees.tsx`, `FollowedShops.tsx`, `tests/errors.test.mjs`).
+- #856 frontend — /admin: while a row action is in flight its list's other row actions are disabled and a finishing action closes only
+  its own prompt; the reload after an action refetches every shown row in ≤ 100-row chunks (`components/admin/AdminScreen.tsx`,
+  `lib/adminReload.ts`, `tests/adminReload.test.mjs`). Built by a Sonnet sub-agent, reviewed here.
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, build, vet, `go test ./...` with integration tests (`TEST_DATABASE_URL`, fresh DB from `test_db.sh`) on a local
+  **PostgreSQL 16**; frontend `tsc`, lint, `npm test` (626 pass), `npm run build`; `docker compose config`; check_brief.
+- Not run: `go test -race`, Docker stack / smoke / e2e (no Docker daemon; CI's `stack` job runs them). The /admin focus and disabled
+  states were checked by reading the code and a source test, not in a browser.
+
+### Decisions / deferred (anything the next session or the owner should know)
+- #857 (question, safe default "by hand"): a suspended account can't sign in, so it can't export or delete its data; option (b) is
+  `admin export` / `admin delete` in `cmd/admin`.
+- Known limit of #856: a new admin search while an action is in flight drops that action's prompt (its error isn't shown).
+
 ## Session 139 — 2026-12-21 — SeaweedFS patch, cart audit (two slices)
 PR: #853
 

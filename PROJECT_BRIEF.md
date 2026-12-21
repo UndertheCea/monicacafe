@@ -8,7 +8,7 @@ The order of the work ahead, and why, is in [`docs/ROADMAP.md`](docs/ROADMAP.md)
 Rewrite "Status", "Last session" and "Current focus" every session; keep this file under 250 lines
 (`scripts/check_brief.sh` enforces it in CI).
 
-Last updated: 2026-12-21 (after Session 139)
+Last updated: 2026-12-21 (after Session 140)
 
 ---
 
@@ -78,8 +78,8 @@ in the seller's case (#111, #294); on the coffee page it is plain. Rules for any
 
 ## Last session
 
-**Session 139**: nothing pickable; SeaweedFS 4.58 → 4.59 (#851). A Sonnet audit of the cart (store, resolvers, /cart, add-to-cart)
-found no bugs, only API doc drift: `addedPriceTwd`'s description and the brief's "hourly" expiry sweep (#852). #252 still waits.
+**Session 140**: two Sonnet audits. `admin grant` refuses suspended accounts (#854); /account removals name a rate limit's wait (#855);
+/admin row actions can't overtake each other, reloads keep rows past page 1 (#856). New question #857. #252 still waits.
 
 ## Current focus
 
@@ -87,10 +87,9 @@ found no bugs, only API doc drift: `addedPriceTwd`'s description and the brief's
    methods, when stock is taken, guest checkout, roast-to-order. Then: `orders` / `order_items` (snapshots, `ON DELETE
    RESTRICT` on variants) / `payments` (unique `merchant_trade_no`) / `payment_events` (idempotent on ECPay's trade number),
    using `ReserveStock` in the order transaction and River for hold expiry; pay with `ecpay.CheckoutForm` / `ParseNotification` /
-   `ParsePaymentInfo`, reconcile with `QueryTrade`. **#12** (commission) and **#201** (legal) gate
-   payouts and launch.
+   `ParsePaymentInfo`, reconcile with `QueryTrade`. **#12** (commission) and **#201** (legal) gate payouts and launch.
 2. **Hosting waits on #199** (HTTPS compose #219, blocked; checklist in `docs/DEPLOY.md`). Then a `worker` service.
-3. Nothing pickable. Sessions 43, 45–139 audited the code; option writes after `LockCoffee` take `LockVariant` first (#815). Stage 1 waits on
+3. Nothing pickable. Sessions 43, 45–140 audited the code; option writes after `LockCoffee` take `LockVariant` first (#815). Stage 1 waits on
    #219, #223, #226. Orders wait on #205; they take stock with `ReserveLines` (refuses non-public coffees, #326) and give it back with `ReleaseHold` (River job).
 4. Production: `TRUSTED_PROXIES` to the real proxies only; never publish :3000 / :4000 / :9100 (the BFF trusts X-Real-IP);
    `DB_MAX_CONNS` × API instances below `max_connections`; map tile provider (#10); owner: secret scanning + a branch
@@ -114,6 +113,7 @@ Open questions for the owner (answer by commenting on the issue):
 | #292 | Small Stage 2 rules: 1 exact stock shown (2–4 built on the defaults) | "In stock", number only ≤ 5 | **no** |
 | #306 | Ideas from the roaster UI/UX review | build none | yes |
 | #307 | Blends / several varieties per listing | one origin, "Mixed" variety | yes |
+| #857 | Suspended accounts: data export / deletion | by hand until the privacy page (#226) | yes |
 | #552 | Unslop polish A–H (home band, tile strength, radii, weights, copy, photo-less tile, note case, label line) | E only (built) | yes |
 
 ## Decisions (why it looks like this)

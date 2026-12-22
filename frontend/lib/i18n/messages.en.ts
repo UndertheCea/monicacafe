@@ -525,6 +525,7 @@ export const en: Messages = {
   "dash.from": "From NT${price}",
   "dash.noVariants": "No options yet",
   "dash.error.slug": "That URL name isn't valid",
+  "dash.error.slugReserved": "URL names can't use platform words such as admin, official or monicafe",
   "dash.error.slugTaken": "That URL name is taken — try another",
   "dash.error.required": "Please fill in every required field",
   "form.error.badChars": "This field contains invisible special characters (often from copy and paste). Remove them and try again.",

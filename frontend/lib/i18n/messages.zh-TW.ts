@@ -523,6 +523,7 @@ export const zhTW = {
   "dash.from": "NT${price} 起",
   "dash.noVariants": "尚無規格",
   "dash.error.slug": "網址代稱格式不正確",
+  "dash.error.slugReserved": "網址代稱不能使用 admin、official、monicafe 等平台用語",
   "dash.error.slugTaken": "這個網址代稱已被使用，請換一個",
   "dash.error.required": "請填寫所有必填欄位",
   "form.error.badChars": "含有看不見的特殊字元（常見於複製貼上），請刪除後再試",

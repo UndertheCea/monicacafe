@@ -515,6 +515,9 @@ func (r *mutationResolver) CreateShop(ctx context.Context, input model.CreateSho
 	if err != nil {
 		return nil, err
 	}
+	if err := checkShopSlug(c, slug); err != nil {
+		return nil, err
+	}
 	name, err := cleanText("name", input.Name, 1, 80)
 	if err != nil {
 		return nil, err

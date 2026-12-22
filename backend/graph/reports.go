@@ -94,6 +94,17 @@ func checkShopName(c *auth.Claims, name, stored string) error {
 	return noContactInfo("name", name)
 }
 
+// checkShopSlug applies checkShopName's rules to a new shop's slug (#860): the
+// slug is the public /shops/<slug> URL and can't be changed later, so it may
+// not carry a phone number or handle, or a reserved name, any more than the
+// shop's name may.
+func checkShopSlug(c *auth.Claims, slug string) error {
+	if !isAdmin(c) && twfmt.IsReservedDisplayName(slug) {
+		return errReservedName("slug")
+	}
+	return noContactInfo("slug", slug)
+}
+
 // reportOutcome maps an admin's resolution to the status the report gets and
 // whether the target is taken down.
 func reportOutcome(action model.ReportResolution) (status string, remove bool, ok bool) {

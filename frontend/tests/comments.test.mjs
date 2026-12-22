@@ -9,6 +9,7 @@ import {
   canEditComment,
   commentAuthorBadge,
   commentAuthorName,
+  coffeeIsPublic,
   commentCoffeeHref,
   commentEditErrorKey,
   deleteControl,
@@ -228,4 +229,14 @@ test("commentAuthorName: an empty name is the deleted-account stand-in (#771)", 
     [{ displayName: "" }, { key: "comments.deletedAuthor" }],
   ];
   for (const [user, want] of cases) assert.deepEqual(commentAuthorName(user), want);
+});
+
+test("a suspended shop's coffee is not public: preview link, no edit (#866)", () => {
+  const suspended = { id: "abc", isPublished: true, shop: { suspended: true } };
+  assert.equal(coffeeIsPublic(suspended), false);
+  assert.equal(commentCoffeeHref(suspended), "/dashboard/coffees/abc/preview");
+  assert.equal(coffeeIsPublic({ id: "abc", isPublished: true, shop: { suspended: false } }), true);
+  assert.equal(coffeeIsPublic({ id: "abc", isPublished: false, shop: { suspended: false } }), false);
+  assert.equal(coffeeIsPublic({ id: "abc", isPublished: true }), true);
+  assert.equal(coffeeIsPublic(null), false);
 });

@@ -79,15 +79,27 @@ export function fetchedPageSize(got: number, asked: number, pageSize = COMMENTS_
 /** Comments per page in the dashboard's "Recent comments" and /account's "My comments". */
 export const COMMENT_LIST_PAGE = 10;
 
+/** A coffee as a cross-coffee comment list sees it; `shop.suspended` is true only for its owner and admins. */
+export type ListedCoffee = { id: string; isPublished: boolean; shop?: { suspended: boolean } | null };
+
+/**
+ * Whether anyone can see the coffee: published and its shop not suspended (the API's `Coffee.Public()`).
+ * The API still hands a suspended shop's coffees to their owner and admins, with `isPublished` true (#866).
+ */
+export function coffeeIsPublic(coffee: ListedCoffee | null | undefined): boolean {
+  return !!coffee && coffee.isPublished && !coffee.shop?.suspended;
+}
+
 /**
  * Where a comment in a cross-coffee list links: the public page for a
- * published coffee, the dashboard preview for a draft (only its owner gets
- * one back from the API), nowhere when the API hid the coffee (null).
+ * public coffee, the dashboard preview for a draft or a suspended shop's coffee
+ * (only its owner and admins get one back from the API, and both may preview it),
+ * nowhere when the API hid the coffee (null).
  */
-export function commentCoffeeHref(coffee: { id: string; isPublished: boolean } | null | undefined): string | null {
+export function commentCoffeeHref(coffee: ListedCoffee | null | undefined): string | null {
   if (!coffee) return null;
   const id = encodeURIComponent(coffee.id);
-  return coffee.isPublished ? `/coffees/${id}` : `/dashboard/coffees/${id}/preview`;
+  return coffeeIsPublic(coffee) ? `/coffees/${id}` : `/dashboard/coffees/${id}/preview`;
 }
 
 /** A comment list after deleting one row: the row goes and the total drops (only if it was there). */

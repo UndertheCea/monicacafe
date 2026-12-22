@@ -137,7 +137,8 @@ export function safeNext(
 
 /** NFKC-fold and trim an email, like the backend's normaliseEmail (#731). */
 export function foldEmail(email: string): string {
-  return email.normalize("NFKC").trim();
+  // Format characters (zero-width space, LTR marks) come along from chats; the API drops them too (#878).
+  return email.replace(/\p{Cf}/gu, "").normalize("NFKC").replace(/\p{Cf}/gu, "").trim();
 }
 
 /**

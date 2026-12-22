@@ -21,10 +21,9 @@ import (
 	"strings"
 	"time"
 
-	"golang.org/x/text/unicode/norm"
-
 	"github.com/underthecea/monicacafe/backend/internal/db"
 	"github.com/underthecea/monicacafe/backend/internal/platform/config"
+	"github.com/underthecea/monicacafe/backend/internal/platform/twfmt"
 	"github.com/underthecea/monicacafe/backend/internal/store"
 )
 
@@ -51,7 +50,7 @@ func parseArgs(args []string) (command, error) {
 	default:
 		return command{}, fmt.Errorf("unknown command %q (want grant or revoke)", args[0])
 	}
-	c.email = strings.ToLower(strings.TrimSpace(norm.NFKC.String(args[1])))
+	c.email = twfmt.FoldEmail(args[1]) // as login folds it (#879)
 	if !strings.Contains(c.email, "@") {
 		return command{}, fmt.Errorf("%q is not an email address", args[1])
 	}

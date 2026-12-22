@@ -110,6 +110,10 @@ func TestEmailNFKC(t *testing.T) {
 		{"john@ｅｘａｍｐｌｅ.ｃｏｍ", "john@example.com"},
 		{"  ＪＯＨＮ@Example.COM  ", "john@example.com"},
 		{"john@example.com", "john@example.com"},
+		// Format characters copied along with the address are dropped (#878).
+		{"john@example.com\u200b", "john@example.com"},
+		{"\u200ejohn@example.com", "john@example.com"},
+		{"jo\u2060hn@exam\ufeffple.com", "john@example.com"},
 	}
 	for _, tc := range tests {
 		got, err := normaliseEmail(tc.in)

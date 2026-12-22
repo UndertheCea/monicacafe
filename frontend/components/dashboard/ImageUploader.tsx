@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { CREATE_IMAGE_UPLOAD, type ImageKind } from "@/lib/dashboard/queries";
-import { IMAGE_TYPES, MAX_IMAGE_BYTES, MAX_IMAGE_SIDE, MAX_SOURCE_BYTES, imageFileProblem, percent, uploadSignErrorKey } from "@/lib/dashboard/upload";
+import { IMAGE_TYPES, MAX_IMAGE_BYTES, MAX_IMAGE_SIDE, MAX_SOURCE_BYTES, imageFileProblem, percent, uploadErrorKey } from "@/lib/dashboard/upload";
 import { makeMid, makeThumbnail, shrinkImage, stripImage, stripMid, stripThumbnail } from "./shrinkImage";
 import { derivativeUpload } from "@/lib/thumb";
 import { toApiError } from "@/lib/graphql";
@@ -111,8 +111,7 @@ export function ImageUploader({
       const e2 = toApiError(err);
       const blocked = step === "put" ? null : dashWriteError(e2.code, e2.retryAfter);
       if (blocked) setError(blocked);
-      else if (step === "sign") setError({ key: uploadSignErrorKey(e2.code) });
-      else setError({ key: step === "put" ? "img.error.upload" : "img.error.save" });
+      else setError({ key: step === "put" ? "img.error.upload" : uploadErrorKey(step, e2.code, kind) });
     } finally {
       setPhase("idle");
       setProgress(0);

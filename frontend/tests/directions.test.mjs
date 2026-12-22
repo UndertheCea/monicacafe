@@ -53,6 +53,11 @@ test("parseMapsLink reads the point from each Google Maps link shape", () => {
     ["https://maps.google.com/maps?ll=25.033964,121.564468&z=16", p],
     ["https://www.google.com/maps/@?api=1&map_action=map&center=25.033964,121.564468&zoom=12", p],
     ["  https://www.google.com/maps?q=loc:25.0339641,121.5644722  ", { lat: 25.033964, lng: 121.564472 }],
+    // Coordinate searches, with Google's "+" for the space after the comma (#874).
+    ["https://www.google.com/maps/search/25.033964,+121.564468?entry=tts", p],
+    ["https://www.google.com/maps?q=25.033964,+121.564468", p],
+    ["https://www.google.com/maps/place/25.033964,121.564468", p],
+    ["https://www.google.com/maps/search/25.033964,+121.564468/@25.1,121.6,12z", p],
   ];
   for (const [input, want] of cases) assert.deepEqual(parseMapsLink(input), want, input);
 });
@@ -73,6 +78,9 @@ test("parseMapsLink: short links can't be read here; anything else without a poi
     "25.03",
     "abc, def",
     "%E0%A4%A",
+    // Directions and result lists: "@" is only the view, not the shop (#874).
+    "https://www.google.com/maps/dir//Cafe/@24.5,121.0,12z/data=!4m8!4m7!1m0!1m5!1m1!1s0x0:0x0!2m2!1d121.564468!2d25.033964",
+    "https://www.google.com/maps/search/cafe/@25.04,121.54,14z",
   ]) {
     assert.equal(parseMapsLink(s), null, s);
   }

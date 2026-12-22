@@ -8,7 +8,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/underthecea/monicacafe/backend/internal/storage"
@@ -57,25 +59,30 @@ const deleteBatch = 100
 // wrong (an empty or wrong database, or a far larger share than usual).
 var ErrRefused = errors.New("mediaclean: sweep refused")
 
-// smallRun is the largest orphan count the fraction check never blocks: with a
-// handful of objects one stray upload is a big share, and little is at risk.
+// smallRun is the largest number of orphaned images the fraction check never
+// blocks: with a handful of images one stray upload is a big share, and little
+// is at risk. It counts images, not objects: an original with its thumbnail and
+// mid-size is three objects, so an object count let only ~3 photos through and
+// a small catalogue's ordinary removals stopped the sweep for good (#876).
 const smallRun = 10
 
 // Decide is the safety catch of the sweep, as a pure function of the counts of
 // one whole listing: scanned objects (all prefixes), candidates (old enough and
-// shaped like ours), orphans among them (to be deleted). It returns "" to go
-// ahead or the reason to refuse:
+// shaped like ours), orphans among them (to be deleted), and orphanImages, the
+// images those orphans belong to. It returns "" to go ahead or the reason to
+// refuse:
 //   - candidates exist but the database references none of them: an empty,
 //     half-restored or wrong database looks exactly like this;
-//   - orphans are over maxFraction of scanned (0 = no limit) and above smallRun.
-func Decide(scanned, candidates, orphans int, maxFraction float64) string {
+//   - orphans are over maxFraction of scanned (0 = no limit) and orphanImages
+//     above smallRun.
+func Decide(scanned, candidates, orphans, orphanImages int, maxFraction float64) string {
 	if orphans == 0 {
 		return ""
 	}
 	if candidates > 0 && orphans >= candidates {
 		return "the database references none of the listed images"
 	}
-	if maxFraction > 0 && orphans > smallRun && scanned > 0 && float64(orphans)/float64(scanned) > maxFraction {
+	if maxFraction > 0 && orphanImages > smallRun && scanned > 0 && float64(orphans)/float64(scanned) > maxFraction {
 		return fmt.Sprintf("%d of %d listed objects (%.0f%%) would be deleted, over the %.0f%% limit",
 			orphans, scanned, 100*float64(orphans)/float64(scanned), 100*maxFraction)
 	}
@@ -108,6 +115,12 @@ func Sweep(ctx context.Context, b Bucket, referenced Referenced, now time.Time, 
 	}
 	var plan []string // orphans to delete this run, capped at MaxDeletes
 	candidates := 0
+	// Orphaned images, for Decide's small-run allowance: the listing is sorted,
+	// so an original and its derivatives ("<stem>.jpg", "<stem>.mid.webp",
+	// "<stem>.thumb.webp") come one after another. Counting changes of stem
+	// keeps nothing but the last one in memory (at worst it counts an image
+	// split across pages twice, which only makes the catch stricter).
+	orphanImages, lastStem := 0, ""
 	for _, prefix := range prefixes {
 		token := ""
 		for {
@@ -130,6 +143,10 @@ func Sweep(ctx context.Context, b Bucket, referenced Referenced, now time.Time, 
 						continue
 					}
 					res.Orphans++
+					if stem := imageStem(key); stem != lastStem {
+						orphanImages++
+						lastStem = stem
+					}
 					if o.MaxDeletes <= 0 || len(plan) < o.MaxDeletes {
 						plan = append(plan, key)
 					}
@@ -141,7 +158,7 @@ func Sweep(ctx context.Context, b Bucket, referenced Referenced, now time.Time, 
 			token = next
 		}
 	}
-	if why := Decide(res.Scanned, candidates, res.Orphans, o.MaxFraction); why != "" {
+	if why := Decide(res.Scanned, candidates, res.Orphans, orphanImages, o.MaxFraction); why != "" {
 		res.Refused = why
 		return res, fmt.Errorf("%w: %s", ErrRefused, why)
 	}
@@ -177,6 +194,13 @@ func Sweep(ctx context.Context, b Bucket, referenced Referenced, now time.Time, 
 		}
 	}
 	return res, firstErr
+}
+
+// imageStem is the part an original and its thumbnail / mid-size share: the
+// reference key without the original's file extension.
+func imageStem(key string) string {
+	r := storage.ReferenceKey(key)
+	return strings.TrimSuffix(r, path.Ext(r))
 }
 
 // referencedSet asks once per original (a thumbnail goes with its original,

@@ -526,7 +526,10 @@ func validatePasswordChange(current, next string) error {
 // trims and lowercases, then checks the address parses. Register and login
 // both go through it so they agree on the stored form.
 func normaliseEmail(s string) (string, error) {
-	s = strings.ToLower(strings.TrimSpace(norm.NFKC.String(s)))
+	// Format characters (zero-width space, LTR marks, …) come along when an
+	// address is copied from a chat or a web page; no address can contain one
+	// (new ones are ASCII, #439), so FoldEmail drops them (#878).
+	s = twfmt.FoldEmail(s)
 	addr, err := mail.ParseAddress(s)
 	if err != nil || addr.Address != s || len(s) > 254 {
 		return "", errBadInput("email", "email address is invalid")

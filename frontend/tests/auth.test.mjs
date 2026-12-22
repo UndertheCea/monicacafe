@@ -90,6 +90,9 @@ test("foldEmail NFKC-folds full-width input (#731)", () => {
   assert.equal(foldEmail("ｊｏｈｎ＠ｅｘａｍｐｌｅ．ｃｏｍ"), "john@example.com");
   assert.equal(foldEmail("　john@example.com "), "john@example.com");
   assert.equal(foldEmail("john@example.com"), "john@example.com");
+  // Format characters copied with the address are dropped, like the API does (#878).
+  assert.equal(foldEmail("john@example.com\u200b"), "john@example.com");
+  assert.equal(foldEmail("\u200ejohn@example.com"), "john@example.com");
   assert.equal(validateCredentials("ｊｏｈｎ＠example.com", "password1"), null);
 });
 

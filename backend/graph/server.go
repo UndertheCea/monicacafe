@@ -58,6 +58,11 @@ const (
 	// scanQueryCost: a root list that filters or sorts the whole catalogue
 	// (ILIKE search, counts) is priced as the scan, not only its rows (#283).
 	scanQueryCost = 100
+	// mapQueryCost: shopsForMap returns every listed shop's pin (up to
+	// store.MaxShopPins, 2000) from one sorted scan. It is priced as a flat ten
+	// scans rather than per row, so the map page's own query fits but a
+	// request can't alias it more than seven times (#880).
+	mapQueryCost = 10 * scanQueryCost
 )
 
 // complexityRoot prices every list field as its (clamped) limit times the
@@ -77,6 +82,7 @@ func complexityRoot() generated.ComplexityRoot {
 	c.Query.Coffees = func(child int, _ *model.CoffeeFilter, _ *model.CoffeeSort, limit, _ *int) int {
 		return paged(scanQueryCost)(child, limit, nil)
 	}
+	c.Query.ShopsForMap = func(child int) int { return mapQueryCost + child }
 	c.Query.PopularCoffees = func(child int, limit *int) int { return paged(scanQueryCost)(child, limit, nil) }
 	c.Query.FollowingCoffees = paged(scanQueryCost)
 	c.Query.AdminUsers = func(child int, _ *string, limit, _ *int) int { return paged(1)(child, limit, nil) }

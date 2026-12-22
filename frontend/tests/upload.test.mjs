@@ -14,7 +14,7 @@ import {
   pickUpload,
   removeAt,
   scaledSize,
-  uploadSignErrorKey,
+  uploadErrorKey,
 } from "../lib/dashboard/upload.ts";
 
 test("imageFileProblem", () => {
@@ -101,14 +101,25 @@ test("moveItem and removeAt", () => {
   assert.deepEqual(removeAt(xs, 7), xs);
 });
 
-test("uploadSignErrorKey", () => {
+test("uploadErrorKey", () => {
   const cases = [
-    ["UPLOAD_QUOTA", "img.error.quota"],
-    ["BAD_USER_INPUT", "img.error.unavailable"],
-    ["INTERNAL_SERVER_ERROR", "img.error.upload"],
-    ["UNAVAILABLE", "img.error.upload"],
+    ["sign", "UPLOAD_QUOTA", "COFFEE_PHOTO", "img.error.quota"],
+    ["sign", "BAD_USER_INPUT", "COFFEE_PHOTO", "img.error.unavailable"],
+    ["sign", "INTERNAL_SERVER_ERROR", "COFFEE_PHOTO", "img.error.upload"],
+    ["sign", "UNAVAILABLE", "SHOP_LOGO", "img.error.upload"],
+    ["save", "BAD_USER_INPUT", "COFFEE_PHOTO", "img.error.save"],
+    ["save", "UNAVAILABLE", "SHOP_BANNER", "img.error.save"],
+    // Deleted in another tab, or no longer managed: retrying can't work (#877).
+    ["sign", "NOT_FOUND", "COFFEE_PHOTO", "cf.notYours"],
+    ["sign", "FORBIDDEN", "COFFEE_PHOTO", "cf.notYours"],
+    ["save", "NOT_FOUND", "COFFEE_PHOTO", "cf.notYours"],
+    ["save", "FORBIDDEN", "COFFEE_PHOTO", "cf.notYours"],
+    ["sign", "NOT_FOUND", "SHOP_LOGO", "shop.error.notYours"],
+    ["sign", "FORBIDDEN", "SHOP_BANNER", "shop.error.notYours"],
+    ["save", "NOT_FOUND", "SHOP_BANNER", "shop.error.notYours"],
+    ["save", "FORBIDDEN", "SHOP_LOGO", "shop.error.notYours"],
   ];
-  for (const [code, want] of cases) assert.equal(uploadSignErrorKey(code), want, code);
+  for (const [step, code, kind, want] of cases) assert.equal(uploadErrorKey(step, code, kind), want, `${step}/${code}/${kind}`);
 });
 
 test("appendImage adds to the latest list, once, up to the limit", () => {

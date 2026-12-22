@@ -41,7 +41,11 @@ func TestQueryShapeAndCost(t *testing.T) {
 		cost          int // 0 = don't check the exact cost
 		refused       bool
 	}{
-		{name: "one field", query: `{ shopsForMap { id } }`, depth: 2, cost: 2},
+		{name: "one field", query: `{ shopsForMap { id } }`, depth: 2, cost: mapQueryCost + 1},
+		// Every listed shop's pin from one scan: priced as one, so a request
+		// can't run it 20 times for a cost of 140 (#880).
+		{name: "the map page's pins", query: `{ shopsForMap { id slug name city lat lng } }`, depth: 2, cost: mapQueryCost + 6},
+		{name: "map pins aliased eight times", query: `{ a: shopsForMap { id } b: shopsForMap { id } c: shopsForMap { id } d: shopsForMap { id } e: shopsForMap { id } f: shopsForMap { id } g: shopsForMap { id } h: shopsForMap { id } }`, depth: 2, refused: true},
 		{name: "list cost follows the limit", query: `{ coffees(limit: 10) { nodes { id name } } }`, depth: 3, cost: scanQueryCost + 10*(1+2)},
 		{name: "default page size is priced", query: `{ coffees { nodes { id } } }`, depth: 3, cost: scanQueryCost + 20*2},
 		{name: "limit above the maximum is clamped like the resolver", query: `{ coffees(limit: 100000) { nodes { id } } }`, depth: 3, cost: scanQueryCost + 100*2},

@@ -16,3 +16,22 @@ func TestTwfmt(t *testing.T) {
 		t.Fatal("taxid")
 	}
 }
+
+func TestFoldEmail(t *testing.T) {
+	for _, c := range []struct{ in, want string }{
+		{"  Owner@Example.COM ", "owner@example.com"},
+		{"ｊｏｈｎ＠ｅｘａｍｐｌｅ．ｃｏｍ", "john@example.com"},
+		{"a@x.com\u200b", "a@x.com"},
+		{"\ufeffa@x.com", "a@x.com"},
+		{"a\u200e@x.com", "a@x.com"},
+		{"\u2060 a@x.com", "a@x.com"},
+		{"", ""},
+	} {
+		if got := FoldEmail(c.in); got != c.want {
+			t.Errorf("FoldEmail(%q) = %q, want %q", c.in, got, c.want)
+		}
+		if got := FoldEmail(c.want); got != c.want {
+			t.Errorf("FoldEmail(%q) not a fixed point: %q", c.want, got)
+		}
+	}
+}

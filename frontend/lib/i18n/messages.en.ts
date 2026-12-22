@@ -468,6 +468,7 @@ export const en: Messages = {
   "shop.lng": "Longitude",
   "shop.outsideTaiwan": "This location doesn't look like it's in Taiwan — check that latitude and longitude aren't swapped",
   "shop.cantClear": "Saving with both left blank removes your shop from the map",
+  "shop.error.notYours": "Shop not found, or you don't manage it",
   "shop.error.name": "Shop name can be at most 80 characters",
   "shop.error.nameReserved": "Shop names can't use platform words such as admin, official or 客服",
   "shop.error.description": "About can be at most 2000 characters",

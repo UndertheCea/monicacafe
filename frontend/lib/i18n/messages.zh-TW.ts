@@ -611,6 +611,7 @@ export const zhTW = {
   // Moderation (#225): reports, the /admin screen and the no-contact-details rule.
   "nav.admin": "管理後台",
   "contact.hint": "請勿留下電話、LINE 或外部連結",
+  "dash.error.duplicateContact": "這款咖啡的名稱含有聯絡資訊，請先修改名稱再複製",
   "contact.error": "內容不能包含電話、Email、LINE／IG／FB 帳號或網址，請移除後再送出",
   "report.action": "檢舉",
   "report.titleComment": "檢舉留言",

@@ -1286,3 +1286,37 @@ func TestCartWriteErr(t *testing.T) {
 		}
 	}
 }
+
+func TestDuplicateName(t *testing.T) {
+	str := func(s string) *string { return &s }
+	cases := []struct {
+		name   string
+		source string
+		given  *string
+		want   string
+		code   string
+	}{
+		{"default copy", "Ethiopia Guji", nil, "Ethiopia Guji (copy)", ""},
+		{"given name cleaned", "Ethiopia Guji", str("  Guji 2  "), "Guji 2", ""},
+		{"empty given name", "Ethiopia Guji", str("   "), "", CodeBadInput},
+		{"given name with contact", "Ethiopia Guji", str("Guji 0912-345-678"), "", CodeContactInfo},
+		// A stored name from before the filter: the copy is a new listing (#871).
+		{"legacy stored name, no name given", "訂購請打0912345678", nil, "", CodeContactInfo},
+		{"legacy stored name repeated", "訂購請打0912345678", str("訂購請打0912345678 (copy)"), "", CodeContactInfo},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := duplicateName(tc.source, tc.given)
+			if tc.code != "" {
+				var ae *apiError
+				if !errors.As(err, &ae) || ae.code != tc.code {
+					t.Fatalf("err = %v, want code %s", err, tc.code)
+				}
+				return
+			}
+			if err != nil || got != tc.want {
+				t.Fatalf("got %q, %v; want %q", got, err, tc.want)
+			}
+		})
+	}
+}

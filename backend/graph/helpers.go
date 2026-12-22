@@ -713,6 +713,24 @@ func cleanProvenanceText(field, s string) (string, error) {
 
 // copyName appends suffix to name, trimming the end of name (by runes, then
 // trailing spaces) so the result fits maxCoffeeName.
+// duplicateName is the name of duplicateCoffee's copy: the caller's (cleaned)
+// or the source's + " (copy)". Either way the copy is a new listing, so its
+// name gets the contact check, even when it only repeats a stored name from
+// before the filter (#871); without a name the copy used to skip it.
+func duplicateName(source string, name *string) (string, error) {
+	newName := copyName(source, " (copy)")
+	if name != nil {
+		var err error
+		if newName, err = cleanText("name", *name, 1, maxCoffeeName); err != nil {
+			return "", err
+		}
+	}
+	if err := noContactInfo("name", newName); err != nil {
+		return "", err
+	}
+	return newName, nil
+}
+
 func copyName(name, suffix string) string {
 	room := maxCoffeeName - utf8.RuneCountInString(suffix)
 	if r := []rune(name); len(r) > room {

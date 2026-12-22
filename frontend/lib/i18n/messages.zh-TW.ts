@@ -466,6 +466,7 @@ export const zhTW = {
   "shop.lng": "經度",
   "shop.outsideTaiwan": "這個位置看起來不在台灣，請確認經緯度沒有填反",
   "shop.cantClear": "兩欄都留白並儲存，會從地圖上移除你的店",
+  "shop.error.notYours": "找不到這間店家，或你沒有管理權限",
   "shop.error.name": "店家名稱最多 80 個字",
   "shop.error.nameReserved": "店家名稱不能使用「官方」、「客服」、admin 等平台用語",
   "shop.error.description": "簡介最多 2000 個字",

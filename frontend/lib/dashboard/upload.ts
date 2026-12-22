@@ -15,8 +15,18 @@ export const MAX_SOURCE_BYTES = 25 * 1024 * 1024;
 /** Quality for re-encoded JPEG / WebP photos. */
 export const RESIZE_QUALITY = 0.85;
 
-/** Message key for a failed createImageUpload (RATE_LIMITED is handled by the caller with its wait time). */
-export function uploadSignErrorKey(code: string): "img.error.quota" | "img.error.unavailable" | "img.error.upload" {
+/**
+ * Message key for a failed createImageUpload ("sign") or for the save after the upload ("save"); refusals that
+ * dashWriteError knows (such as RATE_LIMITED) are handled by the caller first. NOT_FOUND / FORBIDDEN: the coffee or
+ * shop was deleted in another tab, so "try again" can't help (#877).
+ */
+export function uploadErrorKey(
+  step: "sign" | "save",
+  code: string,
+  kind: "SHOP_LOGO" | "SHOP_BANNER" | "COFFEE_PHOTO",
+): "cf.notYours" | "shop.error.notYours" | "img.error.quota" | "img.error.unavailable" | "img.error.upload" | "img.error.save" {
+  if (code === "NOT_FOUND" || code === "FORBIDDEN") return kind === "COFFEE_PHOTO" ? "cf.notYours" : "shop.error.notYours";
+  if (step === "save") return "img.error.save";
   if (code === "UPLOAD_QUOTA") return "img.error.quota";
   if (code === "BAD_USER_INPUT") return "img.error.unavailable";
   return "img.error.upload";

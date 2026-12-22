@@ -243,24 +243,33 @@ func TestDecide(t *testing.T) {
 	cases := []struct {
 		name                         string
 		scanned, candidates, orphans int
+		images                       int // orphaned images; -1 = same as orphans
 		maxFraction                  float64
 		refuse                       bool
 	}{
-		{"nothing to delete", 100, 80, 0, 0.2, false},
-		{"empty bucket", 0, 0, 0, 0.2, false},
-		{"a few orphans of many", 1000, 900, 50, 0.2, false},
-		{"exactly at the limit", 100, 100, 20, 0.2, false},
-		{"just over the limit", 100, 100, 21, 0.2, true},
-		{"over the limit but a small run", 20, 20, 8, 0.2, false},
-		{"limit off", 1000, 1000, 600, 0, false},
-		{"database references nothing", 500, 500, 500, 0, true},
-		{"database references nothing, one old object", 3, 1, 1, 0.2, true},
-		{"nothing referenced, young objects not counted", 500, 400, 400, 0.2, true},
-		{"most references gone", 1000, 1000, 900, 0.2, true},
-		{"few old orphans, young objects keep the share low", 1000, 100, 15, 0.2, false},
+		{"nothing to delete", 100, 80, 0, -1, 0.2, false},
+		{"empty bucket", 0, 0, 0, -1, 0.2, false},
+		{"a few orphans of many", 1000, 900, 50, -1, 0.2, false},
+		{"exactly at the limit", 100, 100, 20, -1, 0.2, false},
+		{"just over the limit", 100, 100, 21, -1, 0.2, true},
+		{"over the limit but a small run", 20, 20, 8, -1, 0.2, false},
+		{"limit off", 1000, 1000, 600, -1, 0, false},
+		{"database references nothing", 500, 500, 500, -1, 0, true},
+		{"database references nothing, one old object", 3, 1, 1, -1, 0.2, true},
+		{"nothing referenced, young objects not counted", 500, 400, 400, -1, 0.2, true},
+		{"most references gone", 1000, 1000, 900, -1, 0.2, true},
+		{"few old orphans, young objects keep the share low", 1000, 100, 15, -1, 0.2, false},
+		// Three objects per image (original, mid, thumb): 4 of 15 photos removed
+		// is 12 objects, a small run by images (#876).
+		{"four photos with derivatives of fifteen", 45, 45, 12, 4, 0.2, false},
+		{"many photos with derivatives, over the limit", 300, 300, 99, 33, 0.2, true},
 	}
 	for _, c := range cases {
-		got := Decide(c.scanned, c.candidates, c.orphans, c.maxFraction)
+		images := c.images
+		if images < 0 {
+			images = c.orphans
+		}
+		got := Decide(c.scanned, c.candidates, c.orphans, images, c.maxFraction)
 		if (got != "") != c.refuse {
 			t.Errorf("%s: Decide(%d, %d, %d, %v) = %q, refuse = %v", c.name, c.scanned, c.candidates, c.orphans, c.maxFraction, got, c.refuse)
 		}
@@ -315,5 +324,43 @@ func TestSweepSafety(t *testing.T) {
 		if got != c.want || len(b.deleted) != c.wantDeleted {
 			t.Errorf("%s: got %+v deleted %d; want %+v deleted %d", c.name, got, len(b.deleted), c.want, c.wantDeleted)
 		}
+	}
+}
+
+// TestSweepCountsImagesNotObjects: removing 4 of 15 photos leaves 12 orphaned
+// objects (original, mid-size, thumbnail each), 27% of the listing; that is a
+// small run by images, so the sweep deletes all 12 instead of refusing (#876).
+func TestSweepCountsImagesNotObjects(t *testing.T) {
+	now := time.Date(2026, 11, 5, 12, 0, 0, 0, time.UTC)
+	old := now.Add(-48 * time.Hour)
+	var page []storage.Object
+	var refd, orphans []string
+	for n := range 15 {
+		orig := "coffees/0b6f9a5e-3c1d-4e2f-9a8b-7c6d5e4f3a2b/img-" + fmt.Sprintf("%024x", n) + "m.jpg"
+		keys := []string{orig, storage.MidKey(orig), storage.ThumbKey(orig)}
+		slices.Sort(keys) // a bucket lists in key order
+		for _, k := range keys {
+			page = append(page, storage.Object{Key: k, LastModified: old})
+		}
+		if n%4 == 1 { // 1, 5, 9, 13
+			orphans = append(orphans, keys...)
+		} else {
+			// The real query matches by substring, so the original's stem (what
+			// a derivative asks about) finds it too; the fake needs both.
+			refd = append(refd, orig, storage.ReferenceKey(storage.ThumbKey(orig)))
+		}
+	}
+	var events []string
+	var calls [][]string
+	opts := Options{MinAge: 24 * time.Hour, MaxFraction: 0.2, Prefixes: []string{"coffees/"}}
+	b := &fakeBucket{pages: map[string][][]storage.Object{"coffees/": {page}}, events: &events}
+	got, err := Sweep(context.Background(), b, refsFrom(&events, &calls, refd...), now, opts)
+	if err != nil || got.Deleted != 12 || !slices.Equal(b.deleted, orphans) {
+		t.Fatalf("got %+v err %v deleted %v; want 12 deleted: %v", got, err, b.deleted, orphans)
+	}
+	// Eleven photos removed of fifteen is over the limit and not a small run.
+	b = &fakeBucket{pages: map[string][][]storage.Object{"coffees/": {page}}, events: &events}
+	if _, err := Sweep(context.Background(), b, refsFrom(&events, &calls, refd[:8]...), now, opts); !errors.Is(err, ErrRefused) || len(b.deleted) != 0 {
+		t.Fatalf("eleven of fifteen orphaned: err %v deleted %v, want ErrRefused and nothing deleted", err, b.deleted)
 	}
 }

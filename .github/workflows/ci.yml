@@ -251,13 +251,15 @@ jobs:
       # the bucket, check nginx now answers 404 (and tells caches not to keep it),
       # restore the images from the backup and check the image is served again.
       - name: Back up images, lose one, restore it
+        # bash = `-eo pipefail`: a failing backup.sh must not be hidden by `| tr` (#864).
+        shell: bash
         run: |
           run_backup() {
             docker compose run --rm -T --no-deps -e BACKUP_TARGET=/backups -e BACKUP_ALLOW_PLAINTEXT=true \
               -e BACKUP_MEDIA=true backup sh -c "$1"
           }
           out=$(run_backup 'sh /monicacafe/scripts/backup.sh' | tr -d '\r'); echo "$out"
-          objects=$(tail -n 1 <<<"$out" | grep -o '"media_objects":[0-9]*' | cut -d: -f2)
+          objects=$(tail -n 1 <<<"$out" | grep -o '"media_objects":[0-9]*' | cut -d: -f2 || true)  # the check below reports a miss
           [ "${objects:-0}" -gt 0 ] || { echo "the backup mirrored no images"; exit 1; }
           key=$(run_backup 'sh /monicacafe/scripts/media_drill.sh' | tail -n 1 | tr -d '\r')
           [ -n "$key" ] || { echo "no image was removed"; exit 1; }

@@ -33,9 +33,10 @@ then, work through this list before anything listens on a public address.
    - With uploads on (`S3_ACCESS_KEY` set): `S3_ENDPOINT` set to the public `https://` origin browsers upload to (e.g.
      `https://monicafe.tw` when nginx serves the bucket), and `MEDIA_PUBLIC_URL`, if set, `https://` too. The dev default
      `http://localhost` would sign every upload for localhost and save image links that never work.
-     `S3_INTERNAL_ENDPOINT` (compose default `http://seaweedfs:8333`) is where the API and `backup` reach the bucket from
-     the server side (the orphaned-image sweep, media backups); empty, they use `S3_ENDPOINT`. Set it when the store is
-     not the compose SeaweedFS, and it may stay private `http://`.
+     `S3_INTERNAL_ENDPOINT` is where the API and `backup` reach the bucket from the server side (the orphaned-image sweep,
+     media backups and restores), and it may stay private `http://`. Under compose, empty means the bundled SeaweedFS
+     (`http://seaweedfs:8333`). With an external store, set it (usually to the same value as `S3_ENDPOINT`), otherwise
+     those use the local SeaweedFS. Outside compose, empty means `S3_ENDPOINT`.
    - `TRUSTED_PROXIES`: set explicitly. Empty, the API's built-in default (every private range) and `0.0.0.0/0` are
      refused. The compose default (loopback plus `COMPOSE_SUBNET`: nginx, the Next server and the network's gateway,
      through which host processes arrive) is right for the compose stack; anything on the host can therefore claim a

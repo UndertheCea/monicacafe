@@ -79,6 +79,28 @@ func TestCheckShopName(t *testing.T) {
 	}
 }
 
+func TestCheckShopSlug(t *testing.T) {
+	tests := []struct {
+		name        string
+		c           *auth.Claims
+		in          string
+		code, field string
+	}{
+		{"plain", userClaims, "moni-roasters", "", ""},
+		{"digits in a plain slug", userClaims, "beans-2024", "", ""},
+		{"platform name refused", userClaims, "moni-cafe-beans", CodeBadInput, "slug"},
+		{"staff word refused", userClaims, "official-beans", CodeBadInput, "slug"},
+		{"staff word allowed for admin", adminClaims, "official-beans", "", ""},
+		{"phone refused", userClaims, "0912-345-678", CodeContactInfo, "slug"},
+		{"phone refused for admin", adminClaims, "beans-0912345678", CodeContactInfo, "slug"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			wantAPIErr(t, checkShopSlug(tc.c, tc.in), tc.code, tc.field)
+		})
+	}
+}
+
 func TestNoNewContactInfoText(t *testing.T) {
 	tests := []struct {
 		name           string

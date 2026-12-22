@@ -1325,3 +1325,20 @@ func errMissingReference(err error, what string) error {
 	}
 	return errNotFound(what)
 }
+
+// createShopConflict names the field a refused createShop conflicts on. A
+// retried or double-submitted request violates both the slug and the owner
+// index, and Postgres reports the slug one, so the owner is checked first:
+// the seller who already has a shop is told so (and the frontend reloads it,
+// #392) instead of hearing their own shop's URL is taken (#859).
+func createShopConflict(ctx context.Context, st *store.Store, userID string, err error) error {
+	if store.ViolatedConstraint(err) == "shops_owner_id_key" {
+		return errConflict("owner", "you already have a shop")
+	}
+	if _, ownErr := st.ShopByOwner(ctx, userID); ownErr == nil {
+		return errConflict("owner", "you already have a shop")
+	} else if !errors.Is(ownErr, store.ErrNotFound) {
+		return ownErr
+	}
+	return errConflict("slug", "this shop URL is already taken")
+}

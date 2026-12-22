@@ -165,7 +165,8 @@ func (o ShopSort) orderBy() (join, order string) {
 type ShopFilter struct {
 	City *string
 	// SearchTerms: every term must appear (case-insensitive substring) in the
-	// shop's name or description. Terms are matched literally. City is not
+	// shop's name or description. Terms are matched literally (and with their
+	// punctuation full-width, #861). City is not
 	// searched: filtering shops by city is an open owner decision (#50).
 	SearchTerms []string
 }
@@ -188,8 +189,8 @@ func (f ShopFilter) where() (string, []any) {
 		conds = append(conds, fmt.Sprintf("s.city = $%d", len(args)))
 	}
 	for _, term := range f.SearchTerms {
-		args = append(args, LikePattern(term))
-		conds = append(conds, fmt.Sprintf("(s.name ILIKE $%[1]d OR s.description ILIKE $%[1]d)", len(args)))
+		args = append(args, LikePatterns(term))
+		conds = append(conds, fmt.Sprintf("(s.name ILIKE ANY($%[1]d) OR s.description ILIKE ANY($%[1]d))", len(args)))
 	}
 	return " WHERE " + strings.Join(conds, " AND "), args
 }

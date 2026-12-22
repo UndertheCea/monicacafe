@@ -59,3 +59,11 @@ test("shopNameErrorKey names why a shop name was refused (#444)", async () => {
   assert.equal(shopNameErrorKey("好咖啡​", 80), "form.error.badChars");
   assert.equal(shopNameErrorKey("Moni Cafe 客服", 80), "shop.error.nameReserved");
 });
+
+test("shopSlugErrorKey: a well-formed URL name the API refused is a reserved word (#860)", async () => {
+  const { shopSlugErrorKey } = await import("../lib/dashboard/createShop.ts");
+  assert.equal(shopSlugErrorKey("moni-cafe-official"), "dash.error.slugReserved");
+  assert.equal(shopSlugErrorKey(" Admin-Beans "), "dash.error.slugReserved");
+  assert.equal(shopSlugErrorKey("ab"), "dash.error.slug");
+  assert.equal(shopSlugErrorKey("bad--slug"), "dash.error.slug");
+});

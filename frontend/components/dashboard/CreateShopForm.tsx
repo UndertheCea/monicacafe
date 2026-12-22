@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { CREATE_SHOP } from "@/lib/dashboard/queries";
-import { createShopConflict } from "@/lib/dashboard/createShop";
+import { createShopConflict, shopSlugErrorKey } from "@/lib/dashboard/createShop";
 import { LIMITS, normaliseShopSlug, runes, suggestSlug } from "@/lib/dashboard/validate";
 import { toApiError } from "@/lib/graphql";
 import { dashWriteError } from "@/lib/dashboard/writeError";
@@ -66,7 +66,7 @@ export function CreateShopForm({ locale, onCreated }: { locale: Locale; onCreate
           : conflict === "slugTaken"
           ? placeError("slug", { key: "dash.error.slugTaken" }, ORDER)
           : e2.code === "BAD_USER_INPUT" && e2.field === "slug"
-            ? placeError("slug", { key: "dash.error.slug" }, ORDER)
+            ? placeError("slug", { key: shopSlugErrorKey(slug) }, ORDER)
             : e2.code === "BAD_USER_INPUT" && e2.field === "name"
             ? placeError("name", { key: shopNameErrorKey(name, LIMITS.shopName) }, ORDER)
             : e2.code === "BAD_USER_INPUT" && e2.field === "city"

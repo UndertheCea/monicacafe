@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 141 — 2026-12-22 — audit: createShop retry, slug checks, full-width search, /shops form, S3 docs, CI pipefail (six slices)
-PR: #PRNUM
+PR: #865
 
 No session PR was open (only dependabot's #252: TypeScript 7, typescript-eslint's peer still `<6.1.0`); no question has a new owner
 answer; #219, #223, #226 stay blocked. Nothing was pickable; direct Go / npm dependencies and image tags are current, `npm audit` 0.

@@ -60,6 +60,15 @@ export function shopListHref(p: { q?: string; sort?: ShopSortParam; city?: strin
   return qs ? `/shops?${qs}` : "/shops";
 }
 
+/**
+ * React key for the /shops search + sort form (#862). Like `filterFormKey` on /coffees (#492): the
+ * uncontrolled `<select>` ignores a new `defaultValue` after a soft navigation, so the form is
+ * remounted whenever the URL's values change.
+ */
+export function shopFormKey(p: { q?: string; city?: string; sort: ShopSortParam }): string {
+  return JSON.stringify([p.sort, p.q ?? "", p.city ?? ""]);
+}
+
 /** The shop page's two paged lists: the current lineup and the sold-out archive (#163). */
 export interface ShopPagePages {
   page: number;

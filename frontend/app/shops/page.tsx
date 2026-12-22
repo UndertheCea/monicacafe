@@ -19,7 +19,7 @@ import { ShopListSortForm } from "@/components/shops/ShopSortForm";
 import { FilterChips } from "@/components/coffees/FilterChips";
 import { hrefWithout } from "@/lib/filterChips";
 import { parseSearchParam } from "@/lib/coffeeQuery";
-import { parseCityParam, parseShopSortParam, shopListHref, shopSortForApi } from "@/lib/shopQuery";
+import { parseCityParam, parseShopSortParam, shopFormKey, shopListHref, shopSortForApi } from "@/lib/shopQuery";
 import { Page } from "@/components/Page";
 import { Card, PageTitle, SectionTitle } from "@/components/ui";
 
@@ -107,7 +107,10 @@ export default async function ShopsPage({ searchParams }: { searchParams: Promis
           <p className="text-sm text-muted">{t(locale, pluralKey("shops.count", shops.total), { n: shops.total })}</p>
         </div>
         {/* Hidden only while the platform has a single shop and nobody searched. */}
-        {(shops.total > 1 || q || city) && <ShopListSortForm locale={locale} sort={sort} q={q} city={city} />}
+        {/* Keyed so a soft navigation (e.g. the drawer's Shops link) shows the URL's values (#862). */}
+        {(shops.total > 1 || q || city) && (
+          <ShopListSortForm key={shopFormKey({ q, city, sort })} locale={locale} sort={sort} q={q} city={city} />
+        )}
       </div>
 
       {shops.nodes.length === 0 && pastLastPage(shops.total, page, SHOPS_PAGE_SIZE) ? (

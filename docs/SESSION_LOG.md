@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 143 — 2026-12-22 — audit: Maps link parsing, upload "gone" messages, sweep by image, email format characters, map cost (seven slices)
-PR: #TBD
+PR: #881
 
 No session PR was open (only dependabot's #252: TypeScript 7); no question has a new owner answer; #219, #223, #226 stay blocked.
 Nothing was pickable; direct Go / npm dependencies are current, `npm audit` 0. Five Sonnet audits (image uploads; shop / account

@@ -240,3 +240,10 @@ test("a suspended shop's coffee is not public: preview link, no edit (#866)", ()
   assert.equal(coffeeIsPublic({ id: "abc", isPublished: true }), true);
   assert.equal(coffeeIsPublic(null), false);
 });
+
+test("the comment editor's Cancel is disabled while a save is in flight (#867)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../components/coffees/CommentBody.tsx", import.meta.url), "utf8");
+  const cancel = src.slice(src.lastIndexOf("<Button", src.indexOf('"comments.cancel"')), src.indexOf('"comments.cancel"'));
+  assert.match(cancel, /disabled=\{busy\}/);
+});

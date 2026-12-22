@@ -168,6 +168,8 @@ export function CommentBody({
                 fe.clear();
               }}
             variant="secondary"
+            // A save in flight would still apply (and close a reopened draft) after Cancel (#867).
+            disabled={busy}
           >
             {t(locale, "comments.cancel")}
           </Button>

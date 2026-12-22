@@ -15,6 +15,38 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 142 — 2026-12-22 — audit: suspended-shop comment links, login vs refresh, dashboard messages, duplicate name check (seven slices)
+PR: #873
+
+No session PR was open (only dependabot's #252: TypeScript 7); no question has a new owner answer; #219, #223, #226 stay blocked.
+Nothing was pickable; direct Go / npm dependencies are current, `npm audit` 0. Three Sonnet audits (comments end to end; the
+seller coffee editor; auth + sessions) gave the slices below; #872 is session 141's unfiled CI aside.
+
+### Shipped (one line per slice: area — what — key files)
+- #866 frontend — Recent comments / My comments: a suspended shop's coffee (still `isPublished` for its owner and admins) links to
+  the preview, not a 404, and shows no Edit (`coffeeIsPublic` / `commentCoffeeHref` in `lib/comments.ts`, `LISTED_COMMENT_FIELDS`).
+- #867 frontend — the comment editor's Cancel is disabled while a save is in flight (`CommentBody.tsx`, source test).
+- #868 frontend — login / register wait for this tab's refresh and send under the refresh lock, like logout (#495), so a late
+  refresh reply can't restore / clear the cookie (`afterRefresh` in `lib/auth/token.ts`, `AuthProvider.tsx`). Sonnet sub-agent.
+- #869 frontend — moving / removing a photo no longer says "the image uploaded but…" (`img.error.change`, `photoChangeError`);
+  publish / unpublish of a coffee deleted elsewhere reads `cf.notYours` (`lib/dashboard/writeError.ts`).
+- #870 frontend — "Add option" resets only the boxes the seller didn't change during the request (`addedRowReset` via
+  `mergeSavedDraft`, `lib/dashboard/variantSave.ts`).
+- #871 cross-cutting — `duplicateCoffee` contact-checks the copy's final name with or without `name` (`duplicateName` in
+  `graph/helpers.go`, table test); the dashboard asks to rename (`dash.error.duplicateContact`).
+- #872 cross-cutting — CI's gofmt step fails on gofmt's own exit status too.
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, build, vet, `go test ./...` with integration tests (`TEST_DATABASE_URL`, fresh DB from `test_db.sh`) on a local
+  **PostgreSQL 16**; frontend `tsc`, lint, `npm test` (636 pass), `npm run build`; `docker compose config`; check_brief.
+- Not run: `go test -race`, Docker stack / smoke / e2e (no Docker daemon; CI's `stack` job runs them). None of the UI changes
+  (#866–#870) or the login / refresh race were exercised in a browser; tests and code reading only.
+
+### Decisions / deferred (anything the next session or the owner should know)
+- #871 checks only the copy's name; other copied text (description, notes, producer, region) is copied as stored, like edits that
+  leave it unchanged.
+- Audit aside not filed: `ShopImages` maps no NOT_FOUND specially (a shop can't vanish under its owner).
+
 ## Session 141 — 2026-12-22 — audit: createShop retry, slug checks, full-width search, /shops form, S3 docs, CI pipefail (six slices)
 PR: #865
 

@@ -1045,14 +1045,9 @@ func (r *mutationResolver) DuplicateCoffee(ctx context.Context, id string, name 
 	if err := r.checkCoffeeCap(ctx, src.ShopID); err != nil {
 		return nil, err
 	}
-	newName := copyName(src.Name, " (copy)")
-	if name != nil {
-		if newName, err = cleanText("name", *name, 1, maxCoffeeName); err != nil {
-			return nil, err
-		}
-		if err := noContactInfo("name", newName); err != nil {
-			return nil, err
-		}
+	newName, err := duplicateName(src.Name, name)
+	if err != nil {
+		return nil, err
 	}
 	base := slugify(newName)
 	for attempt := 0; ; attempt++ {

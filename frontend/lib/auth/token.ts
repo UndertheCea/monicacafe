@@ -250,3 +250,19 @@ export function bfcacheRestoreAction(
   if (!hasHint) return status === "authenticated" ? "signOut" : "none";
   return "recheck";
 }
+
+/**
+ * Sends a request that sets the session cookie (login, register) only once it
+ * can't be overtaken by a refresh (#868): a late refresh reply for the old
+ * cookie would put the old session back, or on a 401 clear the new one. Waits
+ * for this tab's refresh in flight, however it ends, then sends under the
+ * cross-tab refresh lock.
+ */
+export async function afterRefresh<T>(
+  inflight: Promise<unknown> | null,
+  lock: (fn: () => Promise<T>) => Promise<T>,
+  send: () => Promise<T>,
+): Promise<T> {
+  await inflight?.catch(() => null);
+  return lock(send);
+}

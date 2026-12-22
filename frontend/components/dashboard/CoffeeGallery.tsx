@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { dashWriteError, type DashWriteError } from "@/lib/dashboard/writeError";
+import { photoChangeError, type DashWriteError } from "@/lib/dashboard/writeError";
 import { toApiError } from "@/lib/graphql";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { UPDATE_COFFEE, type EditableCoffee } from "@/lib/dashboard/queries";
@@ -54,7 +54,7 @@ export function CoffeeGallery({
       return true;
     } catch (err) {
       const e = toApiError(err);
-      setError(dashWriteError(e.code, e.retryAfter) ?? { key: "img.error.save" });
+      setError(photoChangeError(e.code, e.retryAfter));
       return false;
     } finally {
       setBusy(false);

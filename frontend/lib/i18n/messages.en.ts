@@ -449,6 +449,7 @@ export const en: Messages = {
   "img.error.metadata": "Couldn't remove the location and camera details from this image. Please choose another.",
   "img.error.upload": "The upload failed. Please try again.",
   "img.error.save": "The image uploaded but couldn't be saved. Please try again.",
+  "img.error.change": "Couldn't save the photo change. Please try again.",
   "img.error.unavailable": "Image uploads aren't available right now. Please try later.",
   "img.error.quota": "This shop has reached its daily image upload limit. Please try again tomorrow.",
   "dash.editShop": "Edit shop profile",
@@ -612,6 +613,7 @@ export const en: Messages = {
   // Moderation (#225): reports, the /admin screen and the no-contact-details rule.
   "nav.admin": "Admin",
   "contact.hint": "Please don't leave phone numbers, LINE IDs or outside links",
+  "dash.error.duplicateContact": "This coffee's name contains contact details. Rename it, then duplicate it.",
   "contact.error": "Remove phone numbers, emails, LINE / IG / FB IDs and links, then try again",
   "report.action": "Report",
   "report.titleComment": "Report comment",

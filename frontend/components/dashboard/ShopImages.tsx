@@ -54,7 +54,7 @@ export function ShopImages({
       refocus.current = field;
     } catch (err) {
       const e = toApiError(err);
-      setError(dashWriteError(e.code, e.retryAfter) ?? { key: "img.error.save" });
+      setError(dashWriteError(e.code, e.retryAfter) ?? { key: "img.error.change" }); // nothing was uploaded (#869)
     } finally {
       setBusy(false);
     }

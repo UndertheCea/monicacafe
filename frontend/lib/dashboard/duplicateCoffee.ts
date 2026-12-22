@@ -26,6 +26,8 @@ export function duplicateCoffeeErrorKey(code: string): MessageKey {
   if (blocked) return blocked;
   if (code === "LIMIT_REACHED") return "dash.error.coffeeLimit";
   if (code === "NOT_FOUND" || code === "FORBIDDEN") return "cf.notYours";
+  // The copy's name is checked as a new listing, so a name stored before the filter can't be copied (#871).
+  if (code === "CONTACT_INFO_NOT_ALLOWED") return "dash.error.duplicateContact";
   return "dash.error.generic";
 }
 

@@ -8,7 +8,7 @@ import { DeleteCommentButton } from "@/components/coffees/CommentForm";
 import { useLoadMore } from "@/components/useLoadMore";
 import { focusLoadedRow } from "@/components/focusAfterRemoval";
 import { emptiedWithMore, firstNewRow } from "@/lib/loadMore";
-import { COMMENT_LIST_PAGE, commentCoffeeHref, hasMoreComments, withEditedComment, withoutComment } from "@/lib/comments";
+import { COMMENT_LIST_PAGE, coffeeIsPublic, commentCoffeeHref, hasMoreComments, withEditedComment, withoutComment } from "@/lib/comments";
 import type { CommentPage } from "@/lib/dashboard/queries";
 import { nextLoadKey } from "@/lib/retry";
 import { t, type Locale, type MessageKey } from "@/lib/i18n/core";
@@ -165,7 +165,7 @@ export function CommentFeed({
                 </div>
                 <CommentBody
                   comment={c}
-                  coffeePublished={!!c.coffee?.isPublished}
+                  coffeePublished={coffeeIsPublic(c.coffee)}
                   locale={locale}
                   onEdited={edited}
                 />

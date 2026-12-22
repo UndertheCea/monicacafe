@@ -1,6 +1,7 @@
 // Pure helpers for saving one option row on the dashboard (updateVariant).
 import type { MessageKey } from "../i18n/dict";
-import { parseWhole } from "./validate.ts";
+import { mergeSavedDraft } from "./draftMerge.ts";
+import { parseWhole, type VariantDraft } from "./validate.ts";
 
 export interface VariantUpdateInput {
   priceTwd?: number;
@@ -125,4 +126,12 @@ export function addVariantErrorKey(code: string): MessageKey {
   if (code === "LIMIT_REACHED") return "cf.error.tooManyVariants";
   if (code === "NOT_FOUND") return "cf.notYours";
   return variantSaveErrorKey(code);
+}
+
+/**
+ * The "Add option" row after an add succeeds (#870): the boxes still holding what was sent empty out (the grind stays,
+ * ready for the next size); a box the seller changed while the request was in flight keeps the newer value.
+ */
+export function addedRowReset(current: VariantDraft, sent: VariantDraft): VariantDraft {
+  return mergeSavedDraft(current, sent, { grind: sent.grind, weightG: "", priceTwd: "", stock: "0" });
 }

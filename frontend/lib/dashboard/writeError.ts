@@ -22,7 +22,12 @@ export function dashWriteError(code: string, retryAfter?: number): DashWriteErro
 export function publishToggleError(code: string, retryAfter: number | undefined, publish: boolean): DashWriteError {
   return (
     dashWriteError(code, retryAfter) ?? {
-      key: code === "BAD_USER_INPUT" && publish ? "dash.error.publishNeedsVariant" : "dash.error.generic",
+      key:
+        code === "BAD_USER_INPUT" && publish
+          ? "dash.error.publishNeedsVariant"
+          : code === "NOT_FOUND" || code === "FORBIDDEN"
+            ? "cf.notYours" // deleted in another tab: "try again" can't help (#869)
+            : "dash.error.generic",
     }
   );
 }
@@ -38,4 +43,12 @@ export function coffeeSaveErrorKey(code: string): "cf.notYours" | "cf.error.gene
 /** Saving the shop's order with ↑ / ↓ (#489). */
 export function reorderError(code: string, retryAfter?: number): DashWriteError {
   return dashWriteError(code, retryAfter) ?? { key: "dash.error.reorder" };
+}
+
+/**
+ * Moving or removing a coffee's photo (#869): nothing was uploaded, so not img.error.save; a coffee deleted in another
+ * tab reads like the other coffee writes.
+ */
+export function photoChangeError(code: string, retryAfter?: number): DashWriteError {
+  return dashWriteError(code, retryAfter) ?? { key: code === "NOT_FOUND" || code === "FORBIDDEN" ? "cf.notYours" : "img.error.change" };
 }

@@ -447,6 +447,7 @@ export const zhTW = {
   "img.error.metadata": "無法移除這張圖片中的位置與相機資訊，請換一張",
   "img.error.upload": "上傳失敗，請再試一次",
   "img.error.save": "圖片已上傳，但儲存失敗，請再試一次",
+  "img.error.change": "無法儲存圖片變更，請再試一次",
   "img.error.unavailable": "目前無法上傳圖片，請稍後再試",
   "img.error.quota": "這間店今天上傳的圖片已達上限，請明天再試",
   "dash.editShop": "編輯店家資料",
@@ -610,6 +611,7 @@ export const zhTW = {
   // Moderation (#225): reports, the /admin screen and the no-contact-details rule.
   "nav.admin": "管理後台",
   "contact.hint": "請勿留下電話、LINE 或外部連結",
+  "dash.error.duplicateContact": "這款咖啡的名稱含有聯絡資訊，請先修改名稱再複製",
   "contact.error": "內容不能包含電話、Email、LINE／IG／FB 帳號或網址，請移除後再送出",
   "report.action": "檢舉",
   "report.titleComment": "檢舉留言",

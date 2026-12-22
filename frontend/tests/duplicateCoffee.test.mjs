@@ -31,3 +31,8 @@ test("duplicateCoffeeError keeps the wait when the seller duplicated too often (
   assert.deepEqual(duplicateCoffeeError("SHOP_SUSPENDED").key, "dash.error.shopSuspended");
   assert.equal(duplicateCoffeeError("NOT_FOUND").key, "cf.notYours");
 });
+
+test("duplicateCoffeeErrorKey: a name with contact details asks for a rename (#871)", () => {
+  assert.equal(duplicateCoffeeErrorKey("CONTACT_INFO_NOT_ALLOWED"), "dash.error.duplicateContact");
+  assert.deepEqual(duplicateCoffeeError("CONTACT_INFO_NOT_ALLOWED"), { key: "dash.error.duplicateContact", vars: { max: 200 } });
+});

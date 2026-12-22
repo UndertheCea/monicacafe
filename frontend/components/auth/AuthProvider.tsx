@@ -7,7 +7,7 @@
 import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, authedClient, toApiError, unavailable, type TypedDocument } from "@/lib/graphql";
 import type { SessionErrorBody, SessionPayload, SessionUser } from "@/lib/auth/session";
-import { bfcacheRestoreAction, clearSessionHintCookie, createAuthEpoch, hasSessionHint, nextSessionKey, type SessionKey, localExpiry, refreshDelayMs, refreshOutcome, refreshRetryDelayMs } from "@/lib/auth/token";
+import { afterRefresh, bfcacheRestoreAction, clearSessionHintCookie, createAuthEpoch, hasSessionHint, nextSessionKey, type SessionKey, localExpiry, refreshDelayMs, refreshOutcome, refreshRetryDelayMs } from "@/lib/auth/token";
 import { rateLimitedFromStatus, retryAfterSeconds } from "@/lib/errors";
 import { browserTimeoutFetch } from "@/lib/fetch-timeout";
 import { forgetCartOnUserSwitch } from "@/lib/cartStore";
@@ -238,7 +238,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = useCallback(
     async (email: string, password: string) => {
-      const s = await postAuth("login", { email, password });
+      // Like logout and changePassword: a refresh that answers late would set
+      // or clear the cookie over the new one (#868).
+      const s = await afterRefresh(inflight, withRefreshLock, () => postAuth("login", { email, password }));
+      // A pending retry of the old session's refresh has nothing left to do (#868).
+      setRetryAttempt(null);
       epoch.bump();
       apply(s);
       channelRef.current?.postMessage("login");
@@ -249,7 +253,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const register = useCallback(
     async (email: string, password: string, displayName: string) => {
-      const s = await postAuth("register", { email, password, displayName });
+      // As in login (#868).
+      const s = await afterRefresh(inflight, withRefreshLock, () => postAuth("register", { email, password, displayName }));
+      // A pending retry of the old session's refresh has nothing left to do (#868).
+      setRetryAttempt(null);
       epoch.bump();
       apply(s);
       channelRef.current?.postMessage("login");

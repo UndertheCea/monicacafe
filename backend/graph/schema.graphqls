@@ -129,7 +129,8 @@ type Mutation {
   deleteCoffee(id: ID!): Boolean!
   # Copies a coffee you own into a new draft: details, flavour notes and options
   # (with price, stock and availability). Photos and comments are not copied.
-  # name defaults to the original name + " (copy)".
+  # name defaults to the original name + " (copy)". Either way the copy is a new
+  # listing: a name with contact details is CONTACT_INFO_NOT_ALLOWED (#871).
   duplicateCoffee(id: ID!, name: String): Coffee!
 
   # Image uploads (seller). Returns a short-lived presigned PUT URL; after the

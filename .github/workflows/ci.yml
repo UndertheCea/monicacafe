@@ -88,7 +88,11 @@ jobs:
           for i in $(seq 60); do curl -sf http://localhost:8333/healthz >/dev/null && break; sleep 1; done
           docker exec -e S3_BUCKET=media -e SEAWEED_HOST=localhost seaweedfs /bin/sh /seaweedfs.sh init
       - name: gofmt
-        run: test -z "$(gofmt -l . | tee /dev/stderr)"
+        # gofmt's own failure (e.g. a syntax error) fails the step too, not only a listed file (#872).
+        run: |
+          out=$(gofmt -l .)
+          printf '%s' "$out" >&2
+          test -z "$out"
       - run: go build ./...
       - run: go vet ./...
       # backend/graph's integration tests share one database and run serially:

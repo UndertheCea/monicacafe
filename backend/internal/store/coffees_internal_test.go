@@ -69,7 +69,8 @@ func TestSearchPatterns(t *testing.T) {
 		in   string
 		want []string
 	}{
-		{"50%", []string{`%50\%%`}},
+		{"50%", []string{`%50\%%`, "%50％%"}}, // + the full-width spelling (#861)
+		{"黑糖(焦香)", []string{"%黑糖(焦香)%", "%黑糖（焦香）%"}},
 		{"Yirgacheffe", []string{"%Yirgacheffe%", "%Yirgachefe%", "%耶加雪菲%", "%耶加雪啡%"}},
 		{"瑰夏", []string{"%瑰夏%", "%Geisha%", "%Gesha%", "%藝伎%", "%藝妓%"}},
 	}

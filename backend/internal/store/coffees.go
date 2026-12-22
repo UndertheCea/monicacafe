@@ -324,14 +324,24 @@ func trigramSearchable(term string) bool {
 const searchSeparator = '\x1f'
 
 // searchPatterns returns the LIKE patterns for one search word: the word and
-// its synonyms, each matched as a literal substring.
+// its synonyms, each matched as a literal substring, and each also with its
+// punctuation full-width (#861).
 func searchPatterns(word string) []string {
-	alts := search.Expand(word)
-	out := make([]string, len(alts))
-	for i, a := range alts {
-		out[i] = LikePattern(a)
+	var out []string
+	for _, a := range search.Expand(word) {
+		out = append(out, LikePatterns(a)...)
 	}
 	return out
+}
+
+// LikePatterns is LikePattern for a search term and, when it has ASCII
+// punctuation, its full-width spelling (search.FullWidthPunct): the term was
+// NFKC-folded, the stored text was not (#861).
+func LikePatterns(term string) []string {
+	if wide := search.FullWidthPunct(term); wide != "" {
+		return []string{LikePattern(term), LikePattern(wide)}
+	}
+	return []string{LikePattern(term)}
 }
 
 // LikePattern turns a search term into a LIKE pattern that matches it as a

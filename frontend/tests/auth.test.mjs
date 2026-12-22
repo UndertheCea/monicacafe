@@ -331,3 +331,46 @@ test("bfcacheRestoreAction: a restored page re-checks or drops its session (#732
     assert.equal(bfcacheRestoreAction(persisted, hint, status), want, name);
   }
 });
+
+test("afterRefresh sends only once the pending refresh has settled (#868)", async () => {
+  const { afterRefresh } = await import("../lib/auth/token.ts");
+  const tick = () => new Promise((r) => setImmediate(r));
+  const cases = [
+    { name: "refresh resolves", settle: (d) => d.resolve(null) },
+    { name: "refresh rejects", settle: (d) => d.reject(new Error("offline")) },
+    { name: "no refresh in flight", settle: null },
+  ];
+  for (const { name, settle } of cases) {
+    const refresh = settle ? Promise.withResolvers() : null;
+    const log = [];
+    const lock = async (fn) => {
+      log.push("lock");
+      const v = await fn();
+      log.push("unlock");
+      return v;
+    };
+    const done = afterRefresh(refresh?.promise ?? null, lock, async () => {
+      log.push("send");
+      return "session";
+    });
+    if (settle) {
+      await tick();
+      assert.deepEqual(log, [], `${name}: nothing runs while the refresh is pending`);
+      settle(refresh);
+    }
+    assert.equal(await done, "session", name);
+    assert.deepEqual(log, ["lock", "send", "unlock"], `${name}: sent under the lock`);
+  }
+});
+
+test("login and register can't be overtaken by a refresh (#868)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../components/auth/AuthProvider.tsx", import.meta.url), "utf8");
+  for (const name of ["login", "register"]) {
+    const start = src.indexOf(`const ${name} = useCallback(`);
+    assert.ok(start >= 0, name);
+    const body = src.slice(start, src.indexOf("useCallback(", start + `const ${name} = useCallback(`.length));
+    assert.ok(body.includes(`afterRefresh(inflight, withRefreshLock, () => postAuth("${name}"`), `${name} waits for the refresh`);
+    assert.ok(body.indexOf("setRetryAttempt(null)") > body.indexOf("postAuth("), `${name} cancels a pending retry once signed in`);
+  }
+});

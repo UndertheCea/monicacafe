@@ -20,7 +20,8 @@ export function googleMapsUrl({ lat, lng }: MaybeCoords): string | null {
   return `https://www.google.com/maps/search/?api=1&query=${lat}%2C${lng as number}`;
 }
 
-const PAIR = String.raw`(-?\d{1,3}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)`;
+// A query string writes the space after the comma as "+" (Google's own "25.03,+121.56").
+const PAIR = String.raw`(-?\d{1,3}(?:\.\d+)?)\s*,[\s+]*(-?\d{1,3}(?:\.\d+)?)`;
 
 function point(lat: string, lng: string): { lat: number; lng: number } | null {
   const a = Number(lat);
@@ -32,13 +33,15 @@ function point(lat: string, lng: string): { lat: number; lng: number } | null {
 /**
  * Coordinates from a pasted Google Maps link or a typed "lat, lng" pair (#293, #566), so a seller can set the pin
  * from the place they already have open in Google Maps. Only the point is kept, never the URL. A place page's
- * `!3d…!4d…` (the place itself) wins over `@lat,lng` (where the view was centred). Short links
- * (maps.app.goo.gl, goo.gl/maps) can't be expanded in the browser: "short". Anything else without a point: null.
+ * `!3d…!4d…` (the place itself) wins over `@lat,lng` (where the view was centred). `@` is read only on a map or
+ * place page: on directions (`/maps/dir/`) and search results (`/maps/search/<words>`) it is just the view, not the
+ * shop (#874). Short links (maps.app.goo.gl, goo.gl/maps) can't be expanded in the browser: "short", also inside
+ * shared text such as "Shop name https://maps.app.goo.gl/…" (#875). Anything else without a point: null.
  */
 export function parseMapsLink(input: string): { lat: number; lng: number } | "short" | null {
   let s = input.normalize("NFKC").trim();
   if (!s) return null;
-  if (/^(?:https?:\/\/)?(?:maps\.app\.goo\.gl|goo\.gl\/maps|g\.co\/kgs)\b/i.test(s)) return "short";
+  if (/(?:^|\s)(?:https?:\/\/)?(?:maps\.app\.goo\.gl|goo\.gl\/maps|g\.co\/kgs)\b/i.test(s)) return "short";
   try {
     s = decodeURIComponent(s);
   } catch {
@@ -51,6 +54,9 @@ export function parseMapsLink(input: string): { lat: number; lng: number } | "sh
   if (place) return point(place[1], place[2]);
   const param = new RegExp(`[?&](?:q|query|ll|center|destination|daddr)=(?:loc:)?${PAIR}(?:&|$|#)`).exec(s);
   if (param) return point(param[1], param[2]);
+  const path = new RegExp(`/maps/(?:search|place)/${PAIR}(?:[/?#]|$)`).exec(s);
+  if (path) return point(path[1], path[2]);
+  if (/\/maps\/(?:dir|search)\//.test(s)) return null;
   const at = new RegExp(`/@${PAIR}`).exec(s);
   if (at) return point(at[1], at[2]);
   return null;

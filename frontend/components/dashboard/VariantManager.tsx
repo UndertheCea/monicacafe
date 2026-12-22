@@ -15,7 +15,7 @@ import {
 import { canManageCoffee } from "@/lib/dashboard/preview";
 import { LIMITS, parseWhole, variantProblems, type VariantDraft } from "@/lib/dashboard/validate";
 import { afterReload, mergeCoffeeFields, reloadGuard, replaceVariant, withoutVariant, type EditorLoad } from "@/lib/dashboard/editorState";
-import { addVariantErrorKey, followStored, rowPrice, variantErrorReloads, variantFieldError, variantRowDirty, variantSaveErrorKey, variantUpdateInput } from "@/lib/dashboard/variantSave";
+import { addVariantErrorKey, addedRowReset, followStored, rowPrice, variantErrorReloads, variantFieldError, variantRowDirty, variantSaveErrorKey, variantUpdateInput } from "@/lib/dashboard/variantSave";
 import { toApiError } from "@/lib/graphql";
 import { dashWriteError } from "@/lib/dashboard/writeError";
 import { t, type Locale, type MessageKey } from "@/lib/i18n/core";
@@ -440,17 +440,19 @@ function AddVariantForm({
     }
     setBusy(true);
     fe.clear();
+    const sent = row;
     try {
       await request(ADD_VARIANT, {
         coffeeId,
         input: {
-          grind: row.grind as GrindOption,
-          weightG: parseWhole(row.weightG, 1, LIMITS.weightG)!,
-          priceTwd: parseWhole(row.priceTwd, LIMITS.minPriceTwd, LIMITS.priceTwd)!,
-          stock: parseWhole(row.stock, 0, LIMITS.stock)!,
+          grind: sent.grind as GrindOption,
+          weightG: parseWhole(sent.weightG, 1, LIMITS.weightG)!,
+          priceTwd: parseWhole(sent.priceTwd, LIMITS.minPriceTwd, LIMITS.priceTwd)!,
+          stock: parseWhole(sent.stock, 0, LIMITS.stock)!,
         },
       });
-      setRow({ grind: row.grind, weightG: "", priceTwd: "", stock: "0" });
+      // Only the boxes the seller didn't change while the request was in flight reset (#870).
+      setRow((cur) => addedRowReset(cur, sent));
       onAdded();
       setAdded(true);
     } catch (err) {

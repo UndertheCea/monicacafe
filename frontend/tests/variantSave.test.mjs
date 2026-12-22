@@ -1,7 +1,7 @@
 // Option-row save helpers (lib/dashboard/variantSave.ts). Run with `npm test`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { rowPrice, variantRowDirty, variantSaveErrorKey, variantUpdateInput } from "../lib/dashboard/variantSave.ts";
+import { addedRowReset, rowPrice, variantRowDirty, variantSaveErrorKey, variantUpdateInput } from "../lib/dashboard/variantSave.ts";
 
 test("variantUpdateInput sends stock only when changed, always with the stock last seen", () => {
   const cases = [
@@ -125,4 +125,11 @@ test("variantFieldError puts an out-of-range value under its box (#801)", async 
   assert.equal(variantFieldError("BAD_USER_INPUT", "toString"), null);
   assert.equal(variantFieldError("BAD_USER_INPUT", undefined), null);
   assert.equal(variantFieldError("CONFLICT", "priceTwd"), null);
+});
+
+test("addedRowReset empties the sent boxes and keeps what was typed meanwhile (#870)", () => {
+  const sent = { grind: "WHOLE_BEAN", weightG: "200", priceTwd: "450", stock: "5" };
+  assert.deepEqual(addedRowReset(sent, sent), { grind: "WHOLE_BEAN", weightG: "", priceTwd: "", stock: "0" });
+  const typed = { grind: "FINE", weightG: "450", priceTwd: "450", stock: "5" };
+  assert.deepEqual(addedRowReset(typed, sent), { grind: "FINE", weightG: "450", priceTwd: "", stock: "0" });
 });

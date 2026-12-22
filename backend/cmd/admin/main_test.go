@@ -11,6 +11,10 @@ func TestParseArgs(t *testing.T) {
 	}{
 		{"grant", []string{"grant", "Owner@Example.com "}, command{grant: true, email: "owner@example.com"}, false},
 		{"revoke", []string{"revoke", "a@b.tw"}, command{email: "a@b.tw"}, false},
+		// Pasted with an invisible character: folded as login folds it (#879).
+		{"zero-width space", []string{"grant", "a@x.com\u200b"}, command{grant: true, email: "a@x.com"}, false},
+		{"byte order mark", []string{"grant", "\ufeffa@x.com"}, command{grant: true, email: "a@x.com"}, false},
+		{"LTR mark", []string{"revoke", "a\u200e@x.com"}, command{email: "a@x.com"}, false},
 		{"no args", nil, command{}, true},
 		{"missing email", []string{"grant"}, command{}, true},
 		{"unknown command", []string{"promote", "a@b.tw"}, command{}, true},

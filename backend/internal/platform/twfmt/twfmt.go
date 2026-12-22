@@ -1,7 +1,13 @@
 // Package twfmt validates Taiwan-specific formats. Stdlib only.
 package twfmt
 
-import "regexp"
+import (
+	"regexp"
+	"strings"
+	"unicode"
+
+	"golang.org/x/text/unicode/norm"
+)
 
 var (
 	mobile   = regexp.MustCompile(`^09\d{8}$`)
@@ -31,4 +37,23 @@ func IsTaxID(s string) bool {
 		sum += p/10 + p%10
 	}
 	return sum%5 == 0 || (s[6] == '7' && (sum+1)%5 == 0)
+}
+
+// FoldEmail is the one way an email address typed or pasted by a person is
+// folded before it is looked up or stored (login, register, cmd/admin; #878,
+// #879): format characters (zero-width space, LTR marks, …, which come along
+// when an address is copied from a chat or a web page) are dropped before and
+// after NFKC, so the result is a fixed point; then it is trimmed and
+// lowercased. It doesn't check the address.
+func FoldEmail(s string) string {
+	return strings.ToLower(strings.TrimSpace(dropFormat(norm.NFKC.String(dropFormat(s)))))
+}
+
+func dropFormat(s string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.Is(unicode.Cf, r) {
+			return -1
+		}
+		return r
+	}, s)
 }

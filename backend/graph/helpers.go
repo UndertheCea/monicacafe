@@ -526,12 +526,26 @@ func validatePasswordChange(current, next string) error {
 // trims and lowercases, then checks the address parses. Register and login
 // both go through it so they agree on the stored form.
 func normaliseEmail(s string) (string, error) {
-	s = strings.ToLower(strings.TrimSpace(norm.NFKC.String(s)))
+	// Format characters (zero-width space, LTR marks, …) come along when an
+	// address is copied from a chat or a web page; no address can contain one
+	// (new ones are ASCII, #439), so they are dropped, before and after the
+	// folding so the result stays a fixed point (#878).
+	s = strings.ToLower(strings.TrimSpace(dropFormatChars(norm.NFKC.String(dropFormatChars(s)))))
 	addr, err := mail.ParseAddress(s)
 	if err != nil || addr.Address != s || len(s) > 254 {
 		return "", errBadInput("email", "email address is invalid")
 	}
 	return s, nil
+}
+
+// dropFormatChars removes Unicode format characters (category Cf).
+func dropFormatChars(s string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.Is(unicode.Cf, r) {
+			return -1
+		}
+		return r
+	}, s)
 }
 
 // emailLabelRe is one DNS label: letters, digits and inner hyphens.

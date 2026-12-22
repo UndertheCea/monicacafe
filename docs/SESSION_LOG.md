@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 142 — 2026-12-22 — audit: suspended-shop comment links, login vs refresh, dashboard messages, duplicate name check (seven slices)
-PR: #PRNUM
+PR: #873
 
 No session PR was open (only dependabot's #252: TypeScript 7); no question has a new owner answer; #219, #223, #226 stay blocked.
 Nothing was pickable; direct Go / npm dependencies are current, `npm audit` 0. Three Sonnet audits (comments end to end; the

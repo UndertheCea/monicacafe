@@ -554,10 +554,7 @@ func (r *mutationResolver) CreateShop(ctx context.Context, input model.CreateSho
 		return tx.PromoteToSeller(ctx, c.UserID)
 	})
 	if errors.Is(err, store.ErrConflict) {
-		if store.ViolatedConstraint(err) == "shops_owner_id_key" {
-			return nil, errConflict("owner", "you already have a shop")
-		}
-		return nil, errConflict("slug", "this shop URL is already taken")
+		return nil, createShopConflict(ctx, r.Store, c.UserID, err)
 	}
 	if errors.Is(err, store.ErrInvalidReference) || errors.Is(err, store.ErrStaleSession) || errors.Is(err, store.ErrNotFound) {
 		return nil, errUnauthenticated()

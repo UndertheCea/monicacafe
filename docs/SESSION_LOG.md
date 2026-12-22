@@ -15,6 +15,39 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 143 — 2026-12-22 — audit: Maps link parsing, upload "gone" messages, sweep by image, email format characters, map cost (seven slices)
+PR: #TBD
+
+No session PR was open (only dependabot's #252: TypeScript 7); no question has a new owner answer; #219, #223, #226 stay blocked.
+Nothing was pickable; direct Go / npm dependencies are current, `npm audit` 0. Five Sonnet audits (image uploads; shop / account
+validation; /map + shop location + toggles; worker / sweeps / cmd/admin; dataloaders + request cost) gave the slices below.
+
+### Shipped (one line per slice: area — what — key files)
+- #874 frontend — `parseMapsLink` no longer takes `@` (the view centre) from `/maps/dir/` or `/maps/search/<words>` links; coordinate
+  searches (`/maps/search/<lat>,+<lng>`, `/maps/place/<lat>,<lng>`, `?q=<lat>,+<lng>`) give their point (`lib/directions.ts`).
+- #875 frontend — a short link inside shared text ("name https://maps.app.goo.gl/…") gets the short-link hint (same commit as #874).
+- #877 frontend — a photo / logo / banner upload to a coffee or shop gone in another tab reads `cf.notYours` / new
+  `shop.error.notYours`, not "try again" (`uploadErrorKey` in `lib/dashboard/upload.ts`, `ImageUploader.tsx`). Sonnet sub-agent.
+- #876 backend — the media sweep's small-run allowance counts orphaned images (stem changes in the sorted listing), not objects:
+  4 of 15 photos removed (12 of 45 objects) was refused every run (`internal/mediaclean`, `Decide` gains `orphanImages`).
+- #878 cross-cutting — email folding drops Unicode format characters (zero-width space, LTR marks) around NFKC, in
+  `normaliseEmail` and the client's `foldEmail`, so a pasted address no longer reads invalid / wrong password.
+- #879 backend — `cmd/admin grant|revoke` folds the email the same way, through one `twfmt.FoldEmail`.
+- #880 backend — `shopsForMap` (≤ 2000 pins, one sorted scan) is priced `10 × scanQueryCost + fields`: eight aliases are refused,
+  the map page's query fits (`graph/server.go`, `query_limits_test.go`).
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, build, vet, `go test ./...` with integration tests (`TEST_DATABASE_URL`, DB from `test_db.sh`) on a local
+  **PostgreSQL 16**; `FuzzNormalisers` 30 s; frontend `tsc`, lint, `npm test` (636 pass), `npm run build`; `docker compose config`; check_brief.
+- Not run: `go test -race`, Docker stack / smoke / e2e (no Docker daemon; CI's `stack` job runs them). The Google Maps URL shapes in
+  #874 are hand-built from known formats, not captured from live Google; the upload messages (#877) weren't exercised in a browser.
+
+### Decisions / deferred (anything the next session or the owner should know)
+- #874 doesn't decode the `!1d…!2d…` pairs in directions links (the last pair can be the origin); such links read "No location found".
+- #876 counts an image split across two listing pages twice, which only makes the catch stricter.
+- Audit asides not filed: `ShopImages` remove maps no NOT_FOUND specially (session 142: a shop can't vanish under its owner);
+  `Coffee.variants` is unpriced but capped at 10 per coffee.
+
 ## Session 142 — 2026-12-22 — audit: suspended-shop comment links, login vs refresh, dashboard messages, duplicate name check (seven slices)
 PR: #873
 

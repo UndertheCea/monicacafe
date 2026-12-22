@@ -8,7 +8,7 @@ The order of the work ahead, and why, is in [`docs/ROADMAP.md`](docs/ROADMAP.md)
 Rewrite "Status", "Last session" and "Current focus" every session; keep this file under 250 lines
 (`scripts/check_brief.sh` enforces it in CI).
 
-Last updated: 2026-12-21 (after Session 140)
+Last updated: 2026-12-22 (after Session 141)
 
 ---
 
@@ -78,8 +78,8 @@ in the seller's case (#111, #294); on the coffee page it is plain. Rules for any
 
 ## Last session
 
-**Session 140**: two Sonnet audits. `admin grant` refuses suspended accounts (#854); /account removals name a rate limit's wait (#855);
-/admin row actions can't overtake each other, reloads keep rows past page 1 (#856). New question #857. #252 still waits.
+**Session 141**: three Sonnet audits. A retried `createShop` is the owner conflict (#859); slugs get reserved / contact checks (#860);
+search also matches full-width punctuation (#861); /shops form keyed (#862); `S3_INTERNAL_ENDPOINT` docs (#863); CI pipefail (#864).
 
 ## Current focus
 
@@ -89,7 +89,7 @@ in the seller's case (#111, #294); on the coffee page it is plain. Rules for any
    using `ReserveStock` in the order transaction and River for hold expiry; pay with `ecpay.CheckoutForm` / `ParseNotification` /
    `ParsePaymentInfo`, reconcile with `QueryTrade`. **#12** (commission) and **#201** (legal) gate payouts and launch.
 2. **Hosting waits on #199** (HTTPS compose #219, blocked; checklist in `docs/DEPLOY.md`). Then a `worker` service.
-3. Nothing pickable. Sessions 43, 45–140 audited the code; option writes after `LockCoffee` take `LockVariant` first (#815). Stage 1 waits on
+3. Nothing pickable. Sessions 43, 45–141 audited the code; option writes after `LockCoffee` take `LockVariant` first (#815). Stage 1 waits on
    #219, #223, #226. Orders wait on #205; they take stock with `ReserveLines` (refuses non-public coffees, #326) and give it back with `ReleaseHold` (River job).
 4. Production: `TRUSTED_PROXIES` to the real proxies only; never publish :3000 / :4000 / :9100 (the BFF trusts X-Real-IP);
    `DB_MAX_CONNS` × API instances below `max_connections`; map tile provider (#10); owner: secret scanning + a branch
@@ -151,7 +151,7 @@ Open questions for the owner (answer by commenting on the issue):
 - **Comment pages by offset, not cursor** — "load more" dedupes by id; the dashboard coffee list pages the same way (#49).
 - **Duplicate copies details + options, never photos or comments** — image keys are scoped to the source coffee (#54).
 - **Search synonyms = a curated Go table (#269)**: each word ORs its group (≤ 8 patterns, one `ILIKE ANY`), words AND; the
-  frontend reads the same expansion from `searchTerms` (#274). The query is NFKC'd, stored text is not (#521). **Data export (#270)** = one SQL snapshot of own rows, no secrets.
+  frontend reads the same expansion from `searchTerms` (#274). The query is NFKC'd, stored text is not (#521); patterns also try full-width punctuation (#861). **Data export (#270)** = one SQL snapshot of own rows, no secrets.
 - **Keyword search = Postgres ILIKE per word (AND)**; Meilisearch (Stage 3) can replace it (#66). Rare words use a pg_trgm index (#691); names sort by an ICU `zh_tw` collation (stroke order, #733).
 - **`Comment.coffee` is nullable** — a comment can outlive its coffee's publication; non-owners get null rather
   than a draft (#69). `User.comments` is empty, not an error, for other viewers (#71).

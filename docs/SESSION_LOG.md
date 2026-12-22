@@ -15,6 +15,39 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 141 — 2026-12-22 — audit: createShop retry, slug checks, full-width search, /shops form, S3 docs, CI pipefail (six slices)
+PR: #PRNUM
+
+No session PR was open (only dependabot's #252: TypeScript 7, typescript-eslint's peer still `<6.1.0`); no question has a new owner
+answer; #219, #223, #226 stay blocked. Nothing was pickable; direct Go / npm dependencies and image tags are current, `npm audit` 0.
+Three Sonnet audits (shop lifecycle in the backend; public browsing pages; scripts / compose / CI) gave the six slices below.
+
+### Shipped (one line per slice: area — what — key files)
+- #859 backend — a retried / double-submitted `createShop` is the `owner` conflict (the frontend loads the shop, #392), not "URL taken":
+  Postgres reports the slug index first, so the resolver checks `ShopByOwner` before naming the slug (`graph/helpers.go`
+  `createShopConflict`, `graph/create_shop_retry_integration_test.go`, fails on the old code).
+- #860 backend + frontend — shop slugs get the name's reserved-word (non-admins) and contact-info checks (`checkShopSlug` in
+  `graph/reports.go`); the open-shop form names a reserved URL name (`shopSlugErrorKey`, `dash.error.slugReserved`).
+- #861 backend — search words are NFKC-folded (#521) but stored text isn't: every coffee / shop search pattern also tries its
+  full-width punctuation spelling (`search.FullWidthPunct`, `store.LikePatterns`), so a 黑糖（焦香） chip finds its coffee and
+  好豆（台中） its shop; the "Matched" line is unchanged (`graph/fullwidth_search_integration_test.go`, fails on the old code).
+- #862 frontend — /shops search + sort form keyed by its URL values (`shopFormKey`), like `filterFormKey` (#492). Sonnet sub-agent.
+- #863 cross-cutting — `.env.example` / `DEPLOY.md`: under compose an empty `S3_INTERNAL_ENDPOINT` is the bundled SeaweedFS, so an
+  external store must set it (else media backups / restores / the orphan sweep use the local one); a test keeps the wording. Sonnet.
+- #864 cross-cutting — CI's image backup drill runs with `shell: bash` (pipefail), so a failing `backup.sh` fails the step. Sonnet.
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, build, vet, `go test ./...` with integration tests (`TEST_DATABASE_URL`, fresh DB from `test_db.sh`) on a local
+  **PostgreSQL 16**; frontend `tsc`, lint, `npm test` (629 pass), `npm run build`; `docker compose config`; check_brief.
+- Not run: `go test -race`, Docker stack / smoke / e2e / the CI backup drill (no Docker daemon; CI's `stack` job runs them). The
+  /shops form remount and the slug message were checked by tests and code reading, not in a browser.
+
+### Decisions / deferred (anything the next session or the owner should know)
+- #861 matches the all-full-width spelling only; mixed widths in one word (黑糖（焦香)) still miss. A word with punctuation now sends
+  up to 16 LIKE patterns (2 × `MaxAlternatives`).
+- Audit aside not filed: CI's gofmt step ignores gofmt's own exit status (`test -z "$(gofmt -l . | tee …)"`); build / vet catch
+  syntax errors anyway.
+
 ## Session 140 — 2026-12-21 — audit: admin grant vs suspension, /account removal limits, /admin row actions (three slices)
 PR: #858
 

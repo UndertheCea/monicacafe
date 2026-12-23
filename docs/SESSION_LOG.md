@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 145 — 2026-12-23 — audit: in-flight typing, cart across tabs, snippet surrogates, shop updated_at (six slices)
-PR: #PRNUM
+PR: #899
 
 No session PR was open (dependabot's #891 / #892 only); no question has a new owner answer; #219, #223, #226 stay blocked.
 Nothing was pickable. Four Sonnet audits (GraphQL nullability vs resolvers: clean; time / timezone handling: clean but for the

@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestReady(t *testing.T) {
@@ -119,5 +120,25 @@ func TestExpectedMigrationIsNewest(t *testing.T) {
 	}
 	if _, err := os.Stat("../../../migrations/" + ExpectedMigration + ".sql"); err != nil {
 		t.Error(err)
+	}
+}
+
+// TestCancelledRequestDoesNotCacheStorageFail: a client hanging up mid-probe
+// must not leave "fail" cached for every caller (#887).
+func TestCancelledRequestDoesNotCacheStorageFail(t *testing.T) {
+	c := Checker{Database: okProbe, Migrations: okProbe, Storage: func(ctx context.Context) error { return ctx.Err() }}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if got := c.Run(ctx)[2].Status; got != OK {
+		t.Errorf("storage after a cancelled request = %s, want ok", got)
+	}
+	if got := c.Run(context.Background())[2].Status; got != OK {
+		t.Errorf("storage on the next request = %s, want ok", got)
+	}
+	// Run's own deadline still bounds the probe.
+	slow := Checker{Database: okProbe, Migrations: okProbe, Timeout: 10 * time.Millisecond,
+		Storage: func(ctx context.Context) error { <-ctx.Done(); return ctx.Err() }}
+	if got := slow.Run(context.Background())[2].Status; got != Fail {
+		t.Errorf("storage past the deadline = %s, want fail", got)
 	}
 }

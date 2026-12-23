@@ -144,7 +144,16 @@ func (c *Checker) storage(ctx context.Context) Status {
 		return s
 	}
 	c.mu.Unlock()
-	s := c.run(ctx, "storage", c.Storage)
+	// The result is cached for every caller, so a client hanging up mid-probe must
+	// not cancel it: the probe keeps Run's deadline but not the request's
+	// cancellation (#887).
+	pctx := context.WithoutCancel(ctx)
+	if d, ok := ctx.Deadline(); ok {
+		var cancel context.CancelFunc
+		pctx, cancel = context.WithDeadline(pctx, d)
+		defer cancel()
+	}
+	s := c.run(pctx, "storage", c.Storage)
 	c.mu.Lock()
 	c.storageLast, c.storageAt = s, time.Now()
 	c.mu.Unlock()

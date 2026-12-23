@@ -78,6 +78,22 @@ test("snippet keeps the matched text as typed by the seller and flattens whitesp
   assert.deepEqual(s, { field: "description", before: "line one ", match: "Geisha", after: " lot" });
 });
 
+test("snippet never cuts an emoji or extension-B character in half (#893)", () => {
+  const pad = "很".repeat(SNIPPET_RADIUS - 1);
+  const cases = [
+    ["emoji on both cuts", "好喝🍓" + pad + "Yirgacheffe" + pad + "🍓尾"],
+    ["extension B on both cuts", "好𠮷" + pad + "Yirgacheffe" + pad + "𥕛尾"],
+    ["pair right at the radius", "x".repeat(3) + "🍓".repeat(SNIPPET_RADIUS) + "Yirgacheffe" + "🍓".repeat(SNIPPET_RADIUS) + "x"],
+  ];
+  for (const [name, text] of cases) {
+    const start = text.indexOf("Yirgacheffe");
+    const s = snippet("description", text, start, start + "Yirgacheffe".length);
+    assert.ok(s.before.isWellFormed(), `${name}: before ${JSON.stringify(s.before)}`);
+    assert.ok(s.after.isWellFormed(), `${name}: after ${JSON.stringify(s.after)}`);
+    assert.ok(s.before.startsWith("…") && s.after.endsWith("…"), name);
+  }
+});
+
 test("optionalSearchTerms: a failed lookup gives no terms instead of an error (#427)", async () => {
   let calls = 0;
   const ok = async (q) => {

@@ -20,6 +20,8 @@ import { toApiError } from "@/lib/graphql";
 import { dashWriteError } from "@/lib/dashboard/writeError";
 import { t, type Locale, type MessageKey } from "@/lib/i18n/core";
 import { nextLoadKey } from "@/lib/retry";
+import { unchangedSinceSend } from "@/lib/savedStatus";
+import { useLatest } from "./useLatest";
 import { ShopImages } from "./ShopImages";
 import { SignInAgain } from "./SignInAgain";
 import { useSellerSession, useUnsavedChanges } from "./useSellerSession";
@@ -154,6 +156,8 @@ function ProfileEditor({
   const fe = useFormErrors<ShopField>("shop-profile", ORDER);
   const [saved, setSaved] = useState(false);
 
+  const latest = useLatest({ name, description, city, lat, lng });
+
   const coords = useMemo(() => parseCoords(lat, lng), [lat, lng]);
   const picked = typeof coords === "object" ? coords : null;
   const draft: ShopProfile = {
@@ -195,12 +199,13 @@ function ProfileEditor({
       return fe.failField(field, { key: PROBLEM_KEY[problem] });
     }
     if (!dirty || busy) return; // aria-disabled, not disabled, keeps focus on the button after saving (#641)
+    const sent = { name, description, city, lat, lng };
     setBusy(true);
     fe.clear();
     try {
       const r = await request(UPDATE_SHOP, { id: shop.id, input: patch });
       onSaved(omitFields(r.updateShop, ["logoUrl", "bannerUrl"])); // the image slots own those (#665)
-      setSaved(true);
+      setSaved(unchangedSinceSend(latest.current, sent)); // not beside text typed while saving (#901)
     } catch (err) {
       const e2 = toApiError(err);
       let key = e2.code === "BAD_USER_INPUT" ? API_KEY[e2.field ?? ""] : undefined;

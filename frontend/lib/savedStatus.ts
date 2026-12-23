@@ -12,3 +12,11 @@ export function savedAfterEdit(saved: boolean, before: string | boolean, after: 
 export function settledAfterSend<T>(current: string, sent: string, next: T): T | string {
   return current === sent ? next : current;
 }
+
+/**
+ * Whether a whole form still holds what was sent (#901): "Saved" is only claimed then, never beside text typed while the
+ * request was in flight. Fields compare with Object.is.
+ */
+export function unchangedSinceSend<T extends object>(current: T, sent: T): boolean {
+  return (Object.keys(sent) as (keyof T)[]).every((k) => Object.is(current[k], sent[k]));
+}

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
+import { settledAfterSend } from "@/lib/savedStatus";
 import { ADD_COMMENT, COMMENT_MAX, DELETE_COMMENT as DELETE_COMMENT_DOC } from "@/lib/api";
 import { commentInputErrorKey, commentPostErrorKey, deleteControl, deleteOutcome } from "@/lib/comments";
 import { toApiError } from "@/lib/graphql";
@@ -59,9 +60,11 @@ export function CommentForm({ coffeeId, locale }: { coffeeId: string; locale: Lo
     setBusy(true);
     setPosted(false);
     fe.clear();
+    const sent = body;
     try {
-      await request(ADD_COMMENT, { input: { coffeeId, body: body.trim() } });
-      setBody("");
+      await request(ADD_COMMENT, { input: { coffeeId, body: sent.trim() } });
+      // Text typed while the comment was posting was never sent: it stays (#894).
+      setBody((cur) => settledAfterSend(cur, sent, ""));
       setPosted(true);
       // Submit is disabled with an empty body, which drops focus: back to the textarea (#406).
       document.getElementById(fe.id("body"))?.focus();

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { UPDATE_COMMENT } from "@/lib/api";
 import { COMMENT_MAX_CHARS, canEditComment, commentEditErrorKey, commentEditState, commentInputErrorKey, pickComment } from "@/lib/comments";
 import { rateLimitMessage } from "@/lib/errors";
+import { settledAfterSend } from "@/lib/savedStatus";
 import { toApiError } from "@/lib/graphql";
 import { t, type Locale } from "@/lib/i18n/core";
 import { formatTaipeiDate } from "@/lib/utils";
@@ -111,11 +112,14 @@ export function CommentBody({
     if (!st.canSave || busy || draft === null) return;
     setBusy(true);
     fe.clear();
+    const sent = draft;
     try {
-      const r = await request(UPDATE_COMMENT, { id: comment.id, body: draft.trim() });
+      const r = await request(UPDATE_COMMENT, { id: comment.id, body: sent.trim() });
       setSaved(r.updateComment);
       setAnnounce(true);
-      endEdit();
+      // An editor typed into while saving stays open with the newer text (#894).
+      refocus.current = true;
+      setDraft((cur) => (cur === null ? null : settledAfterSend(cur, sent, null)));
       onEdited?.(r.updateComment);
       startTransition(() => router.refresh());
     } catch (err) {

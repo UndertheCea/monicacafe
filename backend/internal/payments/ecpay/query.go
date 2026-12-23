@@ -118,18 +118,11 @@ func (m Merchant) QueryTrade(ctx context.Context, hc *http.Client, merchantTrade
 	return m.parseTrade(string(body), merchantTradeNo)
 }
 
-// parseTrade verifies and reads a QueryTradeInfo reply (form-encoded).
+// parseTrade verifies and reads a QueryTradeInfo reply: k=v pairs joined by &.
 func (m Merchant) parseTrade(body, merchantTradeNo string) (Trade, error) {
-	form, err := url.ParseQuery(strings.TrimSpace(body))
+	p, err := m.verifiedReply(strings.TrimSpace(body))
 	if err != nil {
-		return Trade{}, queryErr("reply is not form-encoded")
-	}
-	p, err := singleValues(form)
-	if err != nil {
-		return Trade{}, queryErr("%v", err)
-	}
-	if p["CheckMacValue"] == "" || !Verify(p, m.HashKey, m.HashIV) {
-		return Trade{}, queryErr("CheckMacValue does not match")
+		return Trade{}, err
 	}
 	if p["MerchantID"] != m.ID {
 		return Trade{}, queryErr("MerchantID %q is not ours", p["MerchantID"])
@@ -166,4 +159,53 @@ func (m Merchant) parseTrade(body, merchantTradeNo string) (Trade, error) {
 		return Trade{}, queryErr("paid trade has no PaymentDate")
 	}
 	return t, nil
+}
+
+// verifiedReply reads the reply's fields and checks their CheckMacValue. ECPay is
+// reported to send the values as they are, not URL-encoded (#885): decoding
+// "ItemName=A+B" would give "A B" and fail the MAC, and "100% Arabica" would not
+// parse at all. So the raw values are tried first and the form-decoded ones
+// second; either way the fields must carry a valid CheckMacValue.
+func (m Merchant) verifiedReply(body string) (map[string]string, error) {
+	var lastErr error
+	for _, read := range []func(string) (map[string]string, error){rawPairs, decodedPairs} {
+		p, err := read(body)
+		if err != nil {
+			lastErr = queryErr("%v", err)
+			continue
+		}
+		if p["CheckMacValue"] != "" && Verify(p, m.HashKey, m.HashIV) {
+			return p, nil
+		}
+		lastErr = queryErr("CheckMacValue does not match")
+	}
+	return nil, lastErr
+}
+
+// rawPairs splits a reply on & and each pair at its first =, decoding nothing.
+func rawPairs(body string) (map[string]string, error) {
+	p := map[string]string{}
+	for pair := range strings.SplitSeq(body, "&") {
+		if pair == "" {
+			continue
+		}
+		k, v, ok := strings.Cut(pair, "=")
+		if !ok || k == "" {
+			return nil, errors.New("reply is not k=v pairs")
+		}
+		if _, dup := p[k]; dup {
+			return nil, fmt.Errorf("field %s sent more than once", k)
+		}
+		p[k] = v
+	}
+	return p, nil
+}
+
+// decodedPairs reads a form-encoded reply.
+func decodedPairs(body string) (map[string]string, error) {
+	form, err := url.ParseQuery(body)
+	if err != nil {
+		return nil, errors.New("reply is not form-encoded")
+	}
+	return singleValues(form)
 }

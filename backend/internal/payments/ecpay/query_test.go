@@ -223,3 +223,64 @@ func TestQueryTradeRefusesRedirects(t *testing.T) {
 		})
 	}
 }
+
+// rawQueryReply signs p and joins it as raw k=v pairs, nothing URL-encoded, the
+// way ECPay is reported to answer QueryTradeInfo (#885).
+func rawQueryReply(mut func(p map[string]string)) string {
+	f, _ := url.ParseQuery(queryReply(mut))
+	parts := make([]string, 0, len(f))
+	for k, vs := range f {
+		parts = append(parts, k+"="+vs[0])
+	}
+	return strings.Join(parts, "&")
+}
+
+func TestParseTradeRawValues(t *testing.T) {
+	for _, name := range []string{"A+B", "100% Arabica", "A; B", "Blend %41", "衣索比亞 古吉#肯亞 AA", "x=y"} {
+		set := func(p map[string]string) { p["ItemName"] = name }
+		for kind, body := range map[string]string{"raw": rawQueryReply(set), "encoded": queryReply(set)} {
+			if _, err := stage.parseTrade(body, queryNo); err != nil {
+				t.Errorf("%s ItemName %q: %v", kind, name, err)
+			}
+		}
+	}
+	// Raw or decoded, the fields still need their CheckMacValue.
+	forged := strings.Replace(rawQueryReply(func(p map[string]string) { p["ItemName"] = "A+B" }), "TradeAmt=1280", "TradeAmt=1", 1)
+	if _, err := stage.parseTrade(forged, queryNo); !errors.Is(err, ErrQuery) || !strings.Contains(err.Error(), "CheckMacValue") {
+		t.Fatalf("forged amount: err = %v", err)
+	}
+	dup := rawQueryReply(nil) + "&TradeStatus=1"
+	if _, err := stage.parseTrade(dup, queryNo); !errors.Is(err, ErrQuery) {
+		t.Fatalf("repeated field: err = %v", err)
+	}
+}
+
+func TestRawPairs(t *testing.T) {
+	tests := []struct {
+		body    string
+		want    map[string]string
+		wantErr bool
+	}{
+		{"a=1&b=x+y%41", map[string]string{"a": "1", "b": "x+y%41"}, false},
+		{"a=b=c&&d=", map[string]string{"a": "b=c", "d": ""}, false},
+		{"", map[string]string{}, false},
+		{"a=1&a=2", nil, true},
+		{"a=1&novalue", nil, true},
+		{"=1", nil, true},
+	}
+	for _, tt := range tests {
+		got, err := rawPairs(tt.body)
+		if (err != nil) != tt.wantErr {
+			t.Errorf("rawPairs(%q) err = %v", tt.body, err)
+			continue
+		}
+		if !tt.wantErr && len(got) != len(tt.want) {
+			t.Errorf("rawPairs(%q) = %v, want %v", tt.body, got, tt.want)
+		}
+		for k, v := range tt.want {
+			if got[k] != v {
+				t.Errorf("rawPairs(%q)[%s] = %q, want %q", tt.body, k, got[k], v)
+			}
+		}
+	}
+}

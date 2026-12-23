@@ -1,7 +1,7 @@
 // The shared cart snapshot (lib/cartStore.ts). Run with `npm test`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { forgetCartOnUserSwitch, getCartSnapshot, getCartVersion, setCartSnapshot, setCartSnapshotIfCurrent, subscribeCart } from "../lib/cartStore.ts";
+import { forgetCartOnUserSwitch, getCartSnapshot, getCartVersion, setCartSnapshot, setCartSnapshotIfCurrent, shouldRefetchCart, subscribeCart } from "../lib/cartStore.ts";
 
 const cartOfA = { itemCount: 3, items: [] };
 
@@ -42,4 +42,14 @@ test("a fetched cart is dropped when a newer write landed first (#634)", () => {
   assert.equal(getCartSnapshot(), added);
   assert.equal(setCartSnapshotIfCurrent(stale, getCartVersion()), true);
   assert.equal(getCartSnapshot(), stale);
+});
+
+test("shouldRefetchCart throttles quick tab switching (#896)", () => {
+  const cases = [
+    { name: "never refetched", lastAt: null, now: 10_000, want: true },
+    { name: "same instant (pageshow and visibilitychange)", lastAt: 10_000, now: 10_000, want: false },
+    { name: "just under the gap", lastAt: 10_000, now: 11_999, want: false },
+    { name: "at the gap", lastAt: 10_000, now: 12_000, want: true },
+  ];
+  for (const c of cases) assert.equal(shouldRefetchCart(c.lastAt, c.now), c.want, c.name);
 });

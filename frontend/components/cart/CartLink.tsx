@@ -5,7 +5,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { cartBadgeText, cartLinkLabel } from "@/lib/cart";
 import { CART } from "@/lib/cartQueries";
-import { getCartSnapshot, getCartVersion, getServerCartSnapshot, setCartSnapshot, setCartSnapshotIfCurrent, subscribeCart } from "@/lib/cartStore";
+import { getCartSnapshot, getCartVersion, getServerCartSnapshot, setCartSnapshot, setCartSnapshotIfCurrent, shouldRefetchCart, subscribeCart } from "@/lib/cartStore";
 import { t, type Locale } from "@/lib/i18n/core";
 import { ICON_BUTTON } from "@/lib/ui";
 
@@ -13,7 +13,8 @@ import { ICON_BUTTON } from "@/lib/ui";
  * The header's cart link (#311): a bag icon with the number of bags in plain
  * type. Only signed-in visitors see it (signed-out visitors make no request
  * for it). The count comes from the shared cart snapshot, which the coffee
- * page and /cart update after every add, change and remove.
+ * page and /cart update after every add, change and remove, and which is read
+ * again here when the tab comes back (one listener for the whole app, #896).
  */
 export function CartLink({ locale }: { locale: Locale }) {
   const { status, request } = useAuth();
@@ -25,15 +26,36 @@ export function CartLink({ locale }: { locale: Locale }) {
       setCartSnapshot(null);
       return;
     }
-    if (getCartSnapshot()) return;
     let live = true;
-    const since = getCartVersion(); // an add that lands first must not be overwritten by this older reply (#634)
-    request(CART, {}).then(
-      (r) => live && setCartSnapshotIfCurrent(r.cart, since),
-      () => {}, // The link still works without a count.
-    );
+    const fetchCart = () => {
+      const since = getCartVersion(); // an add that lands first must not be overwritten by this older reply (#634)
+      request(CART, {}).then(
+        (r) => live && setCartSnapshotIfCurrent(r.cart, since),
+        () => {}, // The link still works without a count.
+      );
+    };
+    if (!getCartSnapshot()) fetchCart();
+
+    // Another tab may have changed the cart while this one was away (#896).
+    let lastAt: number | null = null;
+    const refetch = () => {
+      const now = Date.now();
+      if (!shouldRefetchCart(lastAt, now)) return;
+      lastAt = now;
+      fetchCart();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") refetch();
+    };
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) refetch();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pageshow", onPageShow);
     return () => {
       live = false;
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pageshow", onPageShow);
     };
   }, [authenticated, request]);
 

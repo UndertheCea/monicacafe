@@ -122,6 +122,7 @@ baseline_marker() {
     037) echo "to_regclass('public.idx_coffees_public_process_created') IS NOT NULL" ;;
     038) echo "to_regclass('public.idx_coffees_from_price_desc') IS NOT NULL" ;;
     039) echo "EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'counter_user_counts' AND prosrc LIKE '%FOR SHARE%')" ;;
+    040) echo "EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'trg_shops_updated_at' AND pg_get_triggerdef(oid) ILIKE '%IS DISTINCT FROM new.*%')" ;;
     *) return 1 ;;
   esac
 }

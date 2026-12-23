@@ -195,6 +195,14 @@ export function bagsLeft(stock: number, inCart: number, known?: number): number 
   return known === undefined ? left : Math.min(left, Math.max(0, known));
 }
 
+/** A server-reported "bags left", with what the cart held of that option at the time. */
+export type KnownLeft = { left: number; inCart: number };
+
+/** The reported number while the cart still holds the same; once it changes (say in another tab, #896) it says nothing. */
+export function knownLeft(known: KnownLeft | undefined, inCart: number): number | undefined {
+  return known?.inCart === inCart ? known.left : undefined;
+}
+
 /**
  * What to say when no more bags of an option can be added (#633): "you already
  * have them all" only when the cart holds some; otherwise the option sold out.
@@ -266,4 +274,12 @@ export function parseCartChoice(
     if (n >= 1 && n <= MAX_CART_QUANTITY) out.quantity = n;
   }
   return out;
+}
+
+/**
+ * The cart /cart shows (#898): the shared snapshot once it holds one (the header re-reads it when the tab comes back,
+ * #896), but the page's own copy while a write is in flight, so a line being changed doesn't jump.
+ */
+export function shownCart<T>(local: T, shared: T | null, writing: boolean): T {
+  return !writing && shared ? shared : local;
 }

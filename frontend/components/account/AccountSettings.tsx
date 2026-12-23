@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { FormError, Notice } from "@/components/dashboard/ui";
 import { CommentFeed } from "@/components/CommentFeed";
@@ -28,7 +28,7 @@ import { Button, Field, Input, SectionTitle, useFormErrors } from "@/components/
 import { FormSummary, fieldMessage } from "@/components/FormSummary";
 import { placeError } from "@/lib/formErrors";
 import { CARD, FIELD_LABEL } from "@/lib/ui";
-import { savedAfterEdit } from "@/lib/savedStatus";
+import { savedAfterEdit, settledAfterSend } from "@/lib/savedStatus";
 
 type Msg = { key: MessageKey; vars?: Record<string, number> };
 
@@ -116,6 +116,7 @@ const PROFILE_ORDER = ["displayName"] as const;
 function ProfileForm({ locale }: { locale: Locale }) {
   const { user, request, reload } = useAuth();
   const [name, setName] = useState(user?.displayName ?? "");
+  const latestName = useRef(name);
   const [busy, setBusy] = useState(false);
   const fe = useFormErrors<"displayName">("profile", PROFILE_ORDER);
   const [saved, setSaved] = useState(false);
@@ -129,15 +130,20 @@ function ProfileForm({ locale }: { locale: Locale }) {
     if (!displayNameChanged(clean, user?.displayName)) {
       // Nothing to send: the name is already saved (#340).
       setName(clean);
+      latestName.current = clean;
       setSaved(true);
       return;
     }
     setBusy(true);
+    const sent = name;
     try {
       await request(UPDATE_PROFILE, { input: { displayName: clean } });
-      setName(clean);
+      // A name typed while saving stays, and "Saved" doesn't claim it (#895).
+      const shown = settledAfterSend(latestName.current, sent, clean);
+      latestName.current = shown;
+      setName(shown);
       await reload(); // the account menu shows the new name
-      setSaved(true);
+      setSaved(shown === clean && latestName.current === clean);
     } catch (err) {
       const e2 = toApiError(err);
       // The length passed above, so a refused name holds invisible characters or a reserved word (#341).
@@ -169,6 +175,7 @@ function ProfileForm({ locale }: { locale: Locale }) {
             value={name}
             onChange={(e) => {
               setName(e.target.value);
+              latestName.current = e.target.value;
               setSaved(savedAfterEdit(saved, name, e.target.value));
               fe.clearField("displayName");
             }}

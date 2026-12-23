@@ -24,6 +24,8 @@ import {
   shouldReloadCart,
   cartRemoveDone,
   reloadCartAfterRefusal,
+  knownLeft,
+  shownCart,
 } from "../lib/cart.ts";
 
 const shopA = { slug: "a", name: "A 烘焙" };
@@ -311,4 +313,24 @@ test("reloadCartAfterRefusal: a cart written during the reload wins (#884, #634)
   const s = fakeSnapshot();
   await reloadCartAfterRefusal("BAD_USER_INPUT", async () => (s.version++, { items: [] }), s);
   assert.deepEqual(s.stored, []);
+});
+
+test("knownLeft forgets the server's number once the cart's bags change (#896)", () => {
+  const cases = [
+    { name: "nothing reported", known: undefined, inCart: 0, want: undefined },
+    { name: "cart unchanged", known: { left: 0, inCart: 2 }, inCart: 2, want: 0 },
+    { name: "line removed in another tab", known: { left: 0, inCart: 2 }, inCart: 0, want: undefined },
+  ];
+  for (const c of cases) assert.equal(knownLeft(c.known, c.inCart), c.want, c.name);
+});
+
+test("shownCart: /cart follows the shared snapshot unless a write is in flight (#898)", () => {
+  const local = { itemCount: 2 };
+  const shared = { itemCount: 0 };
+  const cases = [
+    { name: "no snapshot yet", shared: null, writing: false, want: local },
+    { name: "read again when the tab came back", shared, writing: false, want: shared },
+    { name: "write in flight keeps the page's copy", shared, writing: true, want: local },
+  ];
+  for (const c of cases) assert.equal(shownCart(local, c.shared, c.writing), c.want, c.name);
 });

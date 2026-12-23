@@ -15,6 +15,37 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 145 — 2026-12-23 — audit: in-flight typing, cart across tabs, snippet surrogates, shop updated_at (six slices)
+PR: #899
+
+No session PR was open (dependabot's #891 / #892 only); no question has a new owner answer; #219, #223, #226 stay blocked.
+Nothing was pickable. Four Sonnet audits (GraphQL nullability vs resolvers: clean; time / timezone handling: clean but for the
+shop trigger; frontend client state; Unicode in display) gave the slices below.
+
+### Shipped (one line per slice: area — what — key files)
+- #893 frontend — `snippet()` widens a cut that would split a surrogate pair, so the "Matched:" line never shows U+FFFD for an
+  emoji / CJK extension-B character at the radius (`lib/searchMatch.ts`).
+- #894 frontend — a posted comment empties the box, and a saved edit closes the editor, only if the box still holds what was sent
+  (`settledAfterSend` in `lib/savedStatus.ts`; `CommentForm.tsx`, `CommentBody.tsx`).
+- #895 frontend — /account's display name typed during a save stays, and "Saved" shows only for the saved name (`AccountSettings.tsx`).
+- #896 frontend — `CartLink` re-reads the cart on `visibilitychange` (visible) / bfcache `pageshow`, ≥ 2 s apart, through the #634
+  version guard; a server "bags left" number is forgotten once the option's cart quantity changes (`knownLeft`). Sonnet sub-agent.
+- #898 frontend — /cart renders the shared snapshot unless its own write is in flight (`shownCart` in `lib/cart.ts`, `CartView.tsx`).
+- #897 backend — migration 040: `trg_shops_updated_at` gets the `OLD.* IS DISTINCT FROM NEW.*` guard coffees have, so a no-op
+  `updateShop` keeps `updatedAt` / sitemap `lastmod`; baseline marker, `health.ExpectedMigration` bumped.
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, build, vet, `go test ./...` with integration tests (`TEST_DATABASE_URL`, DB from `test_db.sh`) on a local **PostgreSQL 16**;
+  #897's test fails on the old trigger; `migrate_selftest.sh` passes (40 markers); frontend `tsc`, lint, `npm test` (646 pass; #893's
+  case fails on the old code), `npm run build`; `docker compose config`; check_brief.
+- Not run: `go test -race`, Docker stack / smoke / e2e (no Docker daemon; CI's `stack` runs them). #894–#896 / #898 weren't exercised
+  in a browser (two tabs, slow network); helpers are unit-tested.
+
+### Decisions / deferred (anything the next session or the owner should know)
+- #896 refetches on tab return only for signed-in visitors; there is no cross-tab push (BroadcastChannel) — the server stays the source of truth.
+- Audit asides not filed: a code-point cut in meta descriptions can still split a joined emoji sequence (cosmetic); log / CSP-report
+  truncation can split a character (internal only).
+
 ## Session 144 — 2026-12-23 — audit: auth races, legacy cookie, stale dashboard / cart lists, ECPay raw replies, rate-limit float, health cache (eight slices)
 PR: #890
 

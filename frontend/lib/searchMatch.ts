@@ -70,10 +70,18 @@ export function indexOfFold(text: string, needle: string): number {
   return lower.indexOf(needle.toLowerCase());
 }
 
+function isLowSurrogate(text: string, i: number): boolean {
+  return (text.charCodeAt(i) & 0xfc00) === 0xdc00;
+}
+
 /** Cuts `text` to the match plus SNIPPET_RADIUS characters each side, with ellipses. */
 export function snippet(field: MatchField, text: string, start: number, end: number): SearchMatch {
-  const from = Math.max(0, start - SNIPPET_RADIUS);
-  const to = Math.min(text.length, end + SNIPPET_RADIUS);
+  let from = Math.max(0, start - SNIPPET_RADIUS);
+  let to = Math.min(text.length, end + SNIPPET_RADIUS);
+  // Never cut between the halves of a surrogate pair (emoji, CJK extension B):
+  // widen the cut to keep the whole character (#893).
+  if (from > 0 && isLowSurrogate(text, from)) from--;
+  if (to < text.length && isLowSurrogate(text, to)) to++;
   const flat = (s: string) => s.replace(/\s+/g, " ");
   return {
     field,

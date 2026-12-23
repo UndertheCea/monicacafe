@@ -24,6 +24,13 @@ export function setCartSnapshotIfCurrent(cart: CartData | null, since: number): 
   return true;
 }
 
+/** The least time between two refetches made because the tab came back (#896). */
+export const CART_REFETCH_GAP_MS = 2000;
+
+/** Whether a tab that came back reads the cart again: not if it did so a moment ago (`lastAt`, null for never). */
+export const shouldRefetchCart = (lastAt: number | null, now: number): boolean =>
+  lastAt === null || now - lastAt >= CART_REFETCH_GAP_MS;
+
 export function subscribeCart(listener: () => void): () => void {
   listeners.add(listener);
   return () => {

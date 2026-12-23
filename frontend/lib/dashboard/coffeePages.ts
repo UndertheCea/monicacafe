@@ -65,6 +65,20 @@ export function hasMoreCoffees(listed: number, total: number, lastPageSize: numb
   return listed < total && lastPageSize >= DASH_COFFEES_PAGE;
 }
 
+/**
+ * Whether a refetch of the list (a stale reorder, #902) should ask for another page, so that it doesn't shrink to the
+ * first one: until it is as long as it was, or to the end when every coffee was listed (one added elsewhere included,
+ * or the arrows would stay hidden).
+ */
+export function refetchNeedsPage(
+  before: { listed: number; total: number },
+  listed: number,
+  total: number,
+  lastPageSize: number,
+): boolean {
+  return hasMoreCoffees(listed, total, lastPageSize) && (before.listed >= before.total || listed < before.listed);
+}
+
 /** The list with one coffee's publish state changed, so loaded-more rows survive a toggle. */
 export function withPublished<C extends { id: string; isPublished: boolean }>(
   list: List<C>,

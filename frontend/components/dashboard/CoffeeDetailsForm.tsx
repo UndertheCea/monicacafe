@@ -37,6 +37,8 @@ import { coffeeSaveErrorKey, dashWriteError } from "@/lib/dashboard/writeError";
 import { capChars } from "@/lib/textInput";
 import { pick, t, type Locale, type MessageKey } from "@/lib/i18n/core";
 import { nextLoadKey } from "@/lib/retry";
+import { unchangedSinceSend } from "@/lib/savedStatus";
+import { useLatest } from "./useLatest";
 import { FlavorNotesField } from "./FlavorNotesField";
 import { MoreDetails } from "./MoreDetails";
 import { HarvestYearField, ProvenanceFields } from "./ProvenanceFields";
@@ -131,6 +133,7 @@ export function CoffeeDetailsForm({
   const [optsFailed, setOptsFailed] = useState(false);
   const saved = detailsOf(coffee);
   const [draft, setDraft] = useState({ ...saved, notes: saved.flavorNotes.join(", ") });
+  const latestDraft = useLatest(draft);
   const [busy, setBusy] = useState(false);
   const fe = useFormErrors<CoffeeFieldKey>("coffee-edit", EDIT_ORDER);
   const [saveMsg, setSaveMsg] = useState<MessageKey | null>(null);
@@ -185,7 +188,7 @@ export function CoffeeDetailsForm({
       const s = detailsOf(r.updateCoffee);
       // Typing done while the request was in flight stays (#617).
       setDraft((cur) => mergeSavedDraft(cur, sentDraft, { ...s, notes: s.flavorNotes.join(", ") }));
-      setSaveMsg("cf.saved");
+      setSaveMsg(unchangedSinceSend(latestDraft.current, sentDraft) ? "cf.saved" : null); // #901
     } catch (err) {
       const { code, field, retryAfter } = toApiError(err);
       const blocked = dashWriteError(code, retryAfter);

@@ -415,6 +415,8 @@ func (s *Store) AdminTakenDownCoffees(ctx context.Context, limit, offset int) ([
 }
 
 // adminSearch builds " WHERE …" requiring every term in one of two columns.
+// Each term also tries its full-width punctuation form (LikePatterns, #861):
+// the query is NFKC-folded but stored names are not (#903).
 func adminSearch(terms []string, colA, colB string) (string, []any) {
 	if len(terms) == 0 {
 		return "", nil
@@ -422,8 +424,8 @@ func adminSearch(terms []string, colA, colB string) (string, []any) {
 	conds := make([]string, len(terms))
 	args := make([]any, len(terms))
 	for i, t := range terms {
-		args[i] = LikePattern(t)
-		conds[i] = fmt.Sprintf("(%s ILIKE $%d OR %s ILIKE $%d)", colA, i+1, colB, i+1)
+		args[i] = LikePatterns(t)
+		conds[i] = fmt.Sprintf("(%s ILIKE ANY($%d) OR %s ILIKE ANY($%d))", colA, i+1, colB, i+1)
 	}
 	return " WHERE " + strings.Join(conds, " AND "), args
 }

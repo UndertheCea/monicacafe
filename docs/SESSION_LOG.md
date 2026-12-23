@@ -15,6 +15,32 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 146 — 2026-12-23 — audit of sessions 141–145's fixes: /cart freeze, dashboard "Saved", reorder refetch, admin full-width search (four slices)
+PR: #904
+
+No session PR was open (dependabot's #891 / #892 only); no question has a new owner answer; #219, #223, #226 stay blocked.
+Nothing was pickable; direct Go / npm dependencies are current (TypeScript 7 left to #892), `npm audit` 0. Two Sonnet audits of the
+diff of the last five session PRs (`0a442ee..93100ad`), backend and frontend, looked for fixes that broke something or stopped short.
+
+### Shipped (one line per slice: area — what — key files)
+- #903 backend — `adminSearch` (/admin users + shops) matches `ILIKE ANY(LikePatterns)`, so a full-width-punctuation name is found
+  after the query's NFKC fold, as #861 did for the public searches (`store/moderation.go`, `fullwidth_search_integration_test.go`).
+- #900 frontend — a /cart write first stores the cart on screen as the page's copy; #898 showed the older copy mid-write, so a line
+  added in another tab vanished with its focused control (`CartView.tsx`).
+- #901 frontend — shop profile, coffee details and option rows show "Saved" only if the boxes still hold what was sent
+  (`unchangedSinceSend` in `lib/savedStatus.ts`, `useLatest`); an option row keeps a box set back to its old value while saving. Sonnet sub-agent.
+- #902 frontend — a stale-reorder refetch (#883) loads pages until the list is as long as before, or to the end when all were listed
+  (`refetchNeedsPage` in `lib/dashboard/coffeePages.ts`, `Dashboard.tsx`). Sonnet sub-agent.
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, build, vet, `go test ./...` with integration tests (`TEST_DATABASE_URL`, DB from `test_db.sh`) on a local **PostgreSQL 16**;
+  #903's admin case fails on the old code; frontend `tsc`, lint, `npm test` (649 pass), `npm run build`; `docker compose config`; check_brief.
+- Not run: `go test -race`, Docker stack / smoke / e2e (no Docker daemon; CI's `stack` runs them). #900–#902 weren't exercised in a browser.
+
+### Decisions / deferred (anything the next session or the owner should know)
+- The backend half of the audit found nothing else in #882–#897's fixes (auth lock order, createShop, ECPay replies, rate-limit epsilon,
+  health probe, migration 040).
+
 ## Session 145 — 2026-12-23 — audit: in-flight typing, cart across tabs, snippet surrogates, shop updated_at (six slices)
 PR: #899
 

@@ -115,6 +115,9 @@ export function CartView({ locale }: { locale: Locale }) {
   // `removing` holds the line ids in the order shown when the write is a remove (#818).
   async function write(line: string, run: () => Promise<CartData>, focusLineOnSuccess = false, removing?: string[]) {
     if (busy !== null) return; // aria-disabled controls stay focusable, so guard here (#374)
+    // Freeze what is on screen: the shared snapshot may be newer than load.cart (tab return, #896), and the
+    // write shows load.cart, so the pressed line and the totals stay put (#900).
+    setLoad({ state: "ready", cart });
     setBusy(line);
     setProblem(null);
     setSavedTotal(null);

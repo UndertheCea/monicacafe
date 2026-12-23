@@ -1,7 +1,7 @@
 // "Saved" confirmation clears on edit (lib/savedStatus.ts, #556). Run with `npm test`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { savedAfterEdit, settledAfterSend } from "../lib/savedStatus.ts";
+import { savedAfterEdit, settledAfterSend, unchangedSinceSend } from "../lib/savedStatus.ts";
 
 test("savedAfterEdit", () => {
   const cases = [
@@ -29,4 +29,16 @@ test("settledAfterSend: only a box still holding what was sent is replaced (#894
   for (const [name, current, sent, next, want] of cases) {
     assert.equal(settledAfterSend(current, sent, next), want, name);
   }
+});
+
+test("unchangedSinceSend: a form is saved only while it holds what was sent (#901)", () => {
+  const sent = { price: "450", stock: "3", onSale: true };
+  const cases = [
+    // [name, current, want]
+    ["untouched", { ...sent }, true],
+    ["a box typed into", { ...sent, price: "4500" }, false],
+    ["switch flipped", { ...sent, onSale: false }, false],
+    ["whitespace counts as a change", { ...sent, stock: "3 " }, false],
+  ];
+  for (const [name, current, want] of cases) assert.equal(unchangedSinceSend(current, sent), want, name);
 });

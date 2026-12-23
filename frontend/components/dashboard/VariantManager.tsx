@@ -26,7 +26,9 @@ import { CoffeeGallery } from "./CoffeeGallery";
 import { DeleteCoffeeButton } from "./DeleteCoffeeButton";
 import { GRINDS } from "./NewCoffeeForm";
 import { SignInAgain } from "./SignInAgain";
-import { savedAfterEdit } from "@/lib/savedStatus";
+import { savedAfterEdit, unchangedSinceSend } from "@/lib/savedStatus";
+import { mergeSavedDraft } from "@/lib/dashboard/draftMerge";
+import { useLatest } from "./useLatest";
 import { useSellerSession, useUnsavedChanges } from "./useSellerSession";
 import { LoginNeeded, LoadFailed, Notice } from "./ui";
 import { VARIANT_PROBLEM_KEY } from "./variantProblemKey";
@@ -245,6 +247,7 @@ function VariantRow({
   const fe = useFormErrors<"price" | "stock">(`variant-${v.id}`, ROW_ORDER);
   const [saved, setSaved] = useState(false);
   const row = useRef<HTMLLIElement>(null);
+  const latest = useLatest({ price, stock, onSale });
 
   const p = parseWhole(price, LIMITS.minPriceTwd, LIMITS.priceTwd);
   const s = parseWhole(stock, 0, LIMITS.stock);
@@ -262,12 +265,22 @@ function VariantRow({
     // Price only when changed; stock with the stock last loaded (#277); isAvailable only when toggled.
     const input = variantUpdateInput(v, { priceTwd, stock: s }, onSale !== v.onSale ? onSale : undefined);
     if (input === null) return;
+    const sent = { price, stock, onSale };
     setBusy(true);
     fe.clear();
     try {
       const r = await request(UPDATE_VARIANT, { id: v.id, input });
+      // Boxes left alone take the stored values; ones changed while saving keep theirs, even back to the old value, and
+      // "Saved" doesn't claim them (#901).
+      const { priceTwd: newPrice, stock: newStock, onSale: newOnSale } = r.updateVariant;
+      const now = latest.current;
+      const shown = mergeSavedDraft(now, sent, { price: String(newPrice), stock: String(newStock), onSale: newOnSale });
+      setSynced({ priceTwd: newPrice, stock: newStock, onSale: newOnSale });
+      setPrice(shown.price);
+      setStock(shown.stock);
+      setOnSale(shown.onSale);
       onSaved(r.updateVariant);
-      setSaved(true);
+      setSaved(unchangedSinceSend(now, sent));
     } catch (err) {
       const { code, field, retryAfter } = toApiError(err);
       // An out-of-range value goes under its box (#801).

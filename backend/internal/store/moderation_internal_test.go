@@ -49,15 +49,17 @@ func TestAdminSearch(t *testing.T) {
 		{"nil", nil, "", nil},
 		{"empty", []string{}, "", nil},
 		{"one word", []string{"moni"},
-			" WHERE (a ILIKE $1 OR b ILIKE $1)", []any{"%moni%"}},
+			" WHERE (a ILIKE ANY($1) OR b ILIKE ANY($1))", []any{[]string{"%moni%"}}},
 		{"two words", []string{"foo", "咖啡"},
-			" WHERE (a ILIKE $1 OR b ILIKE $1) AND (a ILIKE $2 OR b ILIKE $2)",
-			[]any{"%foo%", "%咖啡%"}},
+			" WHERE (a ILIKE ANY($1) OR b ILIKE ANY($1)) AND (a ILIKE ANY($2) OR b ILIKE ANY($2))",
+			[]any{[]string{"%foo%"}, []string{"%咖啡%"}}},
 		{"percent", []string{"50%"},
-			" WHERE (a ILIKE $1 OR b ILIKE $1)", []any{`%50\%%`}},
+			" WHERE (a ILIKE ANY($1) OR b ILIKE ANY($1))", []any{[]string{`%50\%%`, "%50％%"}}},
 		{"underscore and backslash", []string{"a_b", `c\d`},
-			" WHERE (a ILIKE $1 OR b ILIKE $1) AND (a ILIKE $2 OR b ILIKE $2)",
-			[]any{`%a\_b%`, `%c\\d%`}},
+			" WHERE (a ILIKE ANY($1) OR b ILIKE ANY($1)) AND (a ILIKE ANY($2) OR b ILIKE ANY($2))",
+			[]any{[]string{`%a\_b%`, "%a＿b%"}, []string{`%c\\d%`, "%c＼d%"}}},
+		{"full-width punctuation (#903)", []string{"好豆(台中)"},
+			" WHERE (a ILIKE ANY($1) OR b ILIKE ANY($1))", []any{[]string{"%好豆(台中)%", "%好豆（台中）%"}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

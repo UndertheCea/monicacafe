@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
-import { bagsLeft, canAddToCart, cartLoginHref, cartProblem, inCartFor, noneLeftKey, parseCartChoice, reloadCartAfterRefusal, type CartProblem } from "@/lib/cart";
+import { bagsLeft, canAddToCart, cartLoginHref, cartProblem, inCartFor, knownLeft, noneLeftKey, parseCartChoice, reloadCartAfterRefusal, type CartProblem, type KnownLeft } from "@/lib/cart";
 import { addToCartMode } from "@/lib/cartUi";
 import { ADD_TO_CART, CART } from "@/lib/cartQueries";
 import { getCartSnapshot, getCartVersion, getServerCartSnapshot, setCartSnapshot, setCartSnapshotIfCurrent, subscribeCart } from "@/lib/cartStore";
@@ -42,7 +42,7 @@ export function AddToCart({ variants, locale }: { variants: BuyableVariant[]; lo
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<Note | null>(null);
   // Bags left per option as the server last reported them (BAD_USER_INPUT `available`).
-  const [known, setKnown] = useState<Record<string, number>>({});
+  const [known, setKnown] = useState<Record<string, KnownLeft>>({});
   const cart = useSyncExternalStore(subscribeCart, getCartSnapshot, getServerCartSnapshot);
   // The "none left" message takes focus when an add made the Add button disappear (#633).
   const noneRef = useRef<HTMLParagraphElement>(null);
@@ -85,7 +85,8 @@ export function AddToCart({ variants, locale }: { variants: BuyableVariant[]; lo
   if (buyable.length === 0) return null;
 
   const chosen = buyable.find((v) => v.id === variantId) ?? buyable[0];
-  const left = bagsLeft(chosen.stock, cart ? inCartFor(cart.items, chosen.id) : 0, known[chosen.id]);
+  const inCart = cart ? inCartFor(cart.items, chosen.id) : 0;
+  const left = bagsLeft(chosen.stock, inCart, knownLeft(known[chosen.id], inCart));
   const qty = Math.max(1, Math.min(quantity, left));
 
   // Signed-out visitors pick the option and quantity too; the sign-in link
@@ -109,8 +110,9 @@ export function AddToCart({ variants, locale }: { variants: BuyableVariant[]; lo
       await reloadCartAfterRefusal(e2.code, () => request(CART, {}).then((r) => r.cart), { getCartVersion, setCartSnapshotIfCurrent });
       const quantityRefused = e2.code === "BAD_USER_INPUT" && e2.field === "quantity";
       if (quantityRefused && e2.available !== undefined) {
-        const n = e2.available;
-        setKnown((k) => ({ ...k, [chosen.id]: n }));
+        const after = getCartSnapshot();
+        const report = { left: e2.available, inCart: after ? inCartFor(after.items, chosen.id) : 0 };
+        setKnown((k) => ({ ...k, [chosen.id]: report }));
       }
       setNote({
         kind: "error",
@@ -143,7 +145,7 @@ export function AddToCart({ variants, locale }: { variants: BuyableVariant[]; lo
       </label>
       {left === 0 ? (
         <p ref={noneRef} tabIndex={-1} className="w-full text-sm text-ink">
-          {t(locale, noneLeftKey(cart ? inCartFor(cart.items, chosen.id) : 0))}
+          {t(locale, noneLeftKey(inCart))}
         </p>
       ) : (
       <>

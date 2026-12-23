@@ -334,3 +334,13 @@ test("shownCart: /cart follows the shared snapshot unless a write is in flight (
   ];
   for (const c of cases) assert.equal(shownCart(local, c.shared, c.writing), c.want, c.name);
 });
+
+test("shownCart: a write freezes the cart on screen, not the page's older copy (#900)", () => {
+  const stale = { itemCount: 1 }; // loaded before another tab added a coffee
+  const fresh = { itemCount: 2 }; // read again when the tab came back
+  const onScreen = shownCart(stale, fresh, false);
+  assert.equal(onScreen, fresh);
+  // CartView stores onScreen as its own copy when the write starts, so the frozen view keeps the new line.
+  assert.equal(shownCart(onScreen, fresh, true), fresh);
+  assert.notEqual(shownCart(stale, fresh, true), fresh, "without the freeze the write would show the stale copy");
+});

@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 146 — 2026-12-23 — audit of sessions 141–145's fixes: /cart freeze, dashboard "Saved", reorder refetch, admin full-width search (four slices)
-PR: #PRNUM
+PR: #904
 
 No session PR was open (dependabot's #891 / #892 only); no question has a new owner answer; #219, #223, #226 stay blocked.
 Nothing was pickable; direct Go / npm dependencies are current (TypeScript 7 left to #892), `npm audit` 0. Two Sonnet audits of the

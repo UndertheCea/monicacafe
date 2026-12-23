@@ -5,6 +5,7 @@ import {
   DASH_COFFEES_PAGE,
   appendCoffeePage,
   hasMoreCoffees,
+  refetchNeedsPage,
   restoreOrder,
   toggleId,
   updateCoffees,
@@ -134,4 +135,20 @@ test("toggleId adds and removes without mutating", () => {
   assert.deepEqual([...toggleId(s, "b", true)], ["a", "b"]);
   assert.deepEqual([...toggleId(toggleId(s, "b", true), "a", false)], ["b"]);
   assert.deepEqual([...s], ["a"]);
+});
+
+test("refetchNeedsPage: a refetch is as long as the list it replaces (#902)", () => {
+  const cases = [
+    // [name, before, listed, total, lastPage, want]
+    ["all 120 were loaded", { listed: 120, total: 120 }, 50, 120, 50, true],
+    ["one added elsewhere is fetched too", { listed: 100, total: 100 }, 100, 101, 50, true],
+    ["all of them are back", { listed: 120, total: 120 }, 120, 120, 20, false],
+    ["only two pages were loaded", { listed: 100, total: 200 }, 50, 200, 50, true],
+    ["as many as before", { listed: 100, total: 200 }, 100, 200, 50, false],
+    ["one page was enough", { listed: 50, total: 80 }, 50, 80, 50, false],
+    ["short page ends it", { listed: 120, total: 120 }, 70, 120, 20, false],
+  ];
+  for (const [name, before, listed, total, lastPage, want] of cases) {
+    assert.equal(refetchNeedsPage(before, listed, total, lastPage), want, name);
+  }
 });

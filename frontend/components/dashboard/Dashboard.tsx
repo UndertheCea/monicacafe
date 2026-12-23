@@ -8,6 +8,7 @@ import {
   canReorder,
   hasMoreCoffees,
   moveItem,
+  refetchNeedsPage,
   restoreOrder,
   toggleId,
   updateCoffees,
@@ -73,16 +74,33 @@ export function Dashboard({ locale }: { locale: Locale }) {
     [request],
   );
 
-  const loadShop = useCallback(async (): Promise<Load> => {
+  // `before`: how much of the list was shown, so a refetch loads that much again (#902).
+  const loadShop = useCallback(async (before?: { listed: number; total: number }): Promise<Load> => {
     try {
       const r = await request(MY_SHOP);
       const shop = r.me?.shop ?? null;
-      return { state: "ready", shop, lastPage: shop?.coffees.nodes.length ?? 0 };
+      if (!shop) return { state: "ready", shop, lastPage: 0 };
+      let coffees = shop.coffees;
+      let lastPage = coffees.nodes.length;
+      while (before && refetchNeedsPage(before, coffees.nodes.length, coffees.total, lastPage)) {
+        // A later page that fails leaves what arrived, with "load more" for the rest.
+        const next = await request(MY_SHOP_COFFEES, { offset: coffees.nodes.length }).catch(() => null);
+        const page = next?.me?.shop?.coffees;
+        if (!page) break;
+        const merged = appendCoffeePage(coffees, page);
+        if (merged.nodes.length === coffees.nodes.length) break;
+        coffees = merged;
+        lastPage = page.nodes.length;
+      }
+      return { state: "ready", shop: { ...shop, coffees }, lastPage };
     } catch {
       return { state: "error" };
     }
   }, [request]);
-  const fetchShop = useCallback(() => loadShop().then(setLoad), [loadShop]);
+  const fetchShop = useCallback(
+    (before?: { listed: number; total: number }) => loadShop(before).then(setLoad),
+    [loadShop],
+  );
 
   // Fetch on sign-in; setState happens in the promise callback, and a stale
   // response (status changed meanwhile) is dropped.
@@ -153,7 +171,7 @@ export function Dashboard({ locale }: { locale: Locale }) {
       const e = toApiError(err);
       const failure = reorderError(e.code, e.retryAfter, e.field);
       // Every retry with the old list would be refused too (#883). Awaited, so the arrows wait for the new one.
-      if (failure.key === "dash.error.reorderStale") await fetchShop();
+      if (failure.key === "dash.error.reorderStale") await fetchShop({ listed: before.nodes.length, total: before.total });
       setOrderError(failure);
       setMoved(null); // the failure alert says what happened
     } finally {

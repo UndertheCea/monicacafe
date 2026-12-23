@@ -115,6 +115,24 @@ export function shouldReloadCart(code: string): boolean {
 }
 
 /**
+ * Re-reads the shared cart snapshot after a refused write that shows it is stale (#884): another tab may have
+ * changed the cart. A failed reload is ignored, and a cart written while this one was in flight wins (#634).
+ */
+export async function reloadCartAfterRefusal(
+  code: string,
+  request: () => Promise<CartData>,
+  snapshot: { getCartVersion: () => number; setCartSnapshotIfCurrent: (cart: CartData, since: number) => unknown },
+): Promise<void> {
+  if (!shouldReloadCart(code)) return;
+  const since = snapshot.getCartVersion();
+  try {
+    snapshot.setCartSnapshotIfCurrent(await request(), since);
+  } catch {
+    // The server still checks every write; the next one or a page load reads the cart again.
+  }
+}
+
+/**
  * Whether a refused remove still did what the buyer asked (#818): NOT_FOUND
  * means the line was already gone (removed in another tab, or by the expiry
  * sweep), so the page reloads and treats it as removed, like saved coffees

@@ -23,6 +23,7 @@ import {
   quantityChoices,
   shouldReloadCart,
   cartRemoveDone,
+  reloadCartAfterRefusal,
 } from "../lib/cart.ts";
 
 const shopA = { slug: "a", name: "A 烘焙" };
@@ -272,4 +273,42 @@ test("cartRemoveDone: a line already gone is removed, nothing else is (#818)", (
     ["INTERNAL_SERVER_ERROR", false],
   ];
   for (const [code, want] of cases) assert.equal(cartRemoveDone(code), want, code);
+});
+
+function fakeSnapshot() {
+  const s = { version: 3, stored: [] };
+  s.getCartVersion = () => s.version;
+  s.setCartSnapshotIfCurrent = (cart, since) => since === s.version && s.stored.push(cart) > 0;
+  return s;
+}
+
+test("reloadCartAfterRefusal: a stale cart is read again and stored (#884)", async () => {
+  for (const code of ["BAD_USER_INPUT", "NOT_FOUND"]) {
+    const s = fakeSnapshot();
+    const fresh = { items: [], subtotalTwd: 0, itemCount: 0 };
+    await reloadCartAfterRefusal(code, async () => fresh, s);
+    assert.deepEqual(s.stored, [fresh], code);
+  }
+});
+
+test("reloadCartAfterRefusal: other refusals don't ask the server (#884)", async () => {
+  for (const code of ["RATE_LIMITED", "UNAVAILABLE", "OWN_SHOP", "LIMIT_REACHED", "INTERNAL_SERVER_ERROR"]) {
+    const s = fakeSnapshot();
+    let calls = 0;
+    await reloadCartAfterRefusal(code, async () => void calls++, s);
+    assert.equal(calls, 0, code);
+    assert.deepEqual(s.stored, [], code);
+  }
+});
+
+test("reloadCartAfterRefusal: a failed reload is ignored (#884)", async () => {
+  const s = fakeSnapshot();
+  await reloadCartAfterRefusal("BAD_USER_INPUT", () => Promise.reject(new Error("offline")), s);
+  assert.deepEqual(s.stored, []);
+});
+
+test("reloadCartAfterRefusal: a cart written during the reload wins (#884, #634)", async () => {
+  const s = fakeSnapshot();
+  await reloadCartAfterRefusal("BAD_USER_INPUT", async () => (s.version++, { items: [] }), s);
+  assert.deepEqual(s.stored, []);
 });

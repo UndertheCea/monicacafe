@@ -453,13 +453,18 @@ func (r *mutationResolver) ChangePassword(ctx context.Context, input model.Chang
 	if err != nil {
 		return nil, err
 	}
-	if err := r.Store.ChangePassword(ctx, u.ID, hash); err != nil {
+	// Only at the version this session was checked at: a password change, sign
+	// out everywhere or suspension during the bcrypt work above wins (#888).
+	version, err := r.Store.ChangePassword(ctx, u.ID, c.TokenVersion, hash)
+	if errors.Is(err, store.ErrStaleSession) || errors.Is(err, store.ErrNotFound) {
+		return nil, errUnauthenticated()
+	}
+	if err != nil {
 		return nil, err
 	}
-	// Reloaded for the token version the change just bumped (#224).
-	if u, err = r.Store.UserByID(ctx, u.ID); err != nil {
-		return nil, err
-	}
+	// The version the change bumped to, not a reload: a revoke committed after
+	// the change must refuse this new session too (StartSession checks it).
+	u.TokenVersion = version
 	return r.issueTokens(ctx, u)
 }
 
@@ -490,11 +495,11 @@ func (r *mutationResolver) DeleteAccount(ctx context.Context, password string) (
 	if u.Role == string(model.UserRoleAdmin) {
 		return false, errForbidden("admin accounts can't be deleted here")
 	}
-	err = r.Store.DeleteUser(ctx, u.ID)
+	err = r.Store.DeleteUser(ctx, u.ID, c.TokenVersion) // see changePassword (#888)
 	switch {
 	case errors.Is(err, store.ErrOwnsShop):
 		return false, errForbidden("accounts that own a shop can't be deleted")
-	case errors.Is(err, store.ErrNotFound):
+	case errors.Is(err, store.ErrNotFound), errors.Is(err, store.ErrStaleSession):
 		return false, errUnauthenticated()
 	case err != nil:
 		return false, err

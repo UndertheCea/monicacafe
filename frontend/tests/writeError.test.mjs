@@ -33,6 +33,13 @@ test("reorderError: shared refusals first, else the reorder message (#489)", () 
   assert.deepEqual(reorderError("UNAVAILABLE"), { key: "dash.error.reorder" });
 });
 
+test("reorderError: an outdated list says it was reloaded (#883)", () => {
+  assert.deepEqual(reorderError("BAD_USER_INPUT", undefined, "coffeeIds"), { key: "dash.error.reorderStale" });
+  assert.deepEqual(reorderError("BAD_USER_INPUT", undefined, "shopId"), { key: "dash.error.reorder" });
+  assert.deepEqual(reorderError("INTERNAL_SERVER_ERROR", undefined, "coffeeIds"), { key: "dash.error.reorder" });
+  assert.deepEqual(reorderError("SHOP_SUSPENDED", undefined, "coffeeIds"), { key: "dash.error.shopSuspended" });
+});
+
 test("coffeeSaveErrorKey: a coffee gone or not yours reads the same; anything else is generic (#706)", () => {
   assert.equal(coffeeSaveErrorKey("NOT_FOUND"), "cf.notYours");
   assert.equal(coffeeSaveErrorKey("FORBIDDEN"), "cf.notYours");

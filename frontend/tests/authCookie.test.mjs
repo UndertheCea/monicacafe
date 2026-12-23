@@ -20,10 +20,12 @@ test("refreshCookie: __Host- and Secure only on an https SITE_URL", () => {
   ]) assert.deepEqual(refreshCookie(url), want, String(url));
 });
 
-test("readRefreshToken: new name first, legacy name as fallback", () => {
+test("readRefreshToken: only the current name; a plain mc_rt is ignored on https (#882)", () => {
   const jar = (o) => (n) => o[n];
   assert.equal(readRefreshToken(jar({ "__Host-mc_rt": "new", mc_rt: "old" }), "https://a.example"), "new");
-  assert.equal(readRefreshToken(jar({ mc_rt: "old" }), "https://a.example"), "old");
+  // A sibling subdomain can plant mc_rt with Domain=<parent>; it must not sign anyone in.
+  assert.equal(readRefreshToken(jar({ mc_rt: "planted" }), "https://a.example"), undefined);
+  assert.equal(readRefreshToken(jar({ "__Host-mc_rt": "", mc_rt: "planted" }), "https://a.example"), undefined);
   assert.equal(readRefreshToken(jar({ mc_rt: "old" }), "http://localhost"), "old");
   assert.equal(readRefreshToken(jar({ "__Host-mc_rt": "new" }), "http://localhost"), undefined);
   assert.equal(readRefreshToken(jar({}), "https://a.example"), undefined);

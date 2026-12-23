@@ -3,7 +3,10 @@
 // loads this file directly.
 import { siteBase } from "../sitemap.ts";
 
-/** Pre-#215 cookie (plain name, scoped to /api/auth). Read and cleared for one release. */
+/**
+ * Plain cookie name, scoped to /api/auth: the current cookie on an HTTP site, and the
+ * pre-#215 one on an HTTPS site, where it is only cleared, never read (#882).
+ */
 export const LEGACY_REFRESH_COOKIE = "mc_rt";
 export const LEGACY_REFRESH_COOKIE_PATH = "/api/auth";
 /** Cookie on an HTTPS site: the `__Host-` prefix needs Secure, Path=/ and no Domain. */
@@ -26,12 +29,16 @@ export function refreshCookie(siteUrl: string | undefined): RefreshCookie {
     : { name: LEGACY_REFRESH_COOKIE, path: LEGACY_REFRESH_COOKIE_PATH, secure: false };
 }
 
-/** The refresh token from a cookie reader: the current name first, then the legacy one. */
+/**
+ * The refresh token from a cookie reader, under the current name only. On an HTTPS
+ * site a plain `mc_rt` is ignored: a sibling subdomain can plant one with
+ * `Domain=<parent>`, which the `__Host-` prefix exists to rule out (#882).
+ */
 export function readRefreshToken(
   get: (name: string) => string | undefined,
   siteUrl: string | undefined,
 ): string | undefined {
-  return get(refreshCookie(siteUrl).name) || get(LEGACY_REFRESH_COOKIE) || undefined;
+  return get(refreshCookie(siteUrl).name) || undefined;
 }
 
 export interface OriginCheck {

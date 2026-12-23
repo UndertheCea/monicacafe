@@ -332,3 +332,40 @@ func TestLimiterReserveRefundConcurrent(t *testing.T) {
 		})
 	}
 }
+
+// TestWaitingRetryAfterIsEnough: after exactly the wait it was given, a client
+// gets its token even where the float refill lands a hair under 1 (#886).
+func TestWaitingRetryAfterIsEnough(t *testing.T) {
+	cases := []struct {
+		rule  string
+		delay time.Duration
+	}{
+		{"10/1h", 5 * time.Second},
+		{"5/15m", 8 * time.Second},
+		{"50/10m", 2 * time.Second},
+		{"10/1m", time.Second},
+		{"25/1m", 0},
+	}
+	for _, c := range cases {
+		rule, err := ParseRule(c.rule)
+		if err != nil {
+			t.Fatal(err)
+		}
+		clk := &fakeClock{t: time.Date(2026, 11, 5, 0, 0, 0, 0, time.UTC)}
+		l := newWithClock(rule, clk.now)
+		for range rule.Burst {
+			if ok, _ := l.Allow("k"); !ok {
+				t.Fatalf("%s: refused inside the burst", c.rule)
+			}
+		}
+		clk.advance(c.delay)
+		ok, wait := l.Allow("k")
+		if ok {
+			continue // the delay alone refilled a token
+		}
+		clk.advance(wait)
+		if ok, again := l.Allow("k"); !ok {
+			t.Errorf("%s +%v: refused after waiting the given %v (again %v)", c.rule, c.delay, wait, again)
+		}
+	}
+}

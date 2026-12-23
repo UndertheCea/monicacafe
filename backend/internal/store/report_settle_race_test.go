@@ -56,7 +56,7 @@ func TestDeleteUserSettlesRacingReport(t *testing.T) {
 		author, reporter, id := commentFixture(t, s, "delrep")
 		err := raceInTx(t, s,
 			func(tx *store.Store) error { return tx.CreateReport(ctx, reporter, "COMMENT", id, "SPAM", "") },
-			func() error { return s.DeleteUser(ctx, author) })
+			func() error { return s.DeleteUser(ctx, author, tokenVersionOf(t, s, author)) })
 		if err != nil {
 			t.Fatalf("DeleteUser: %v", err)
 		}
@@ -67,7 +67,7 @@ func TestDeleteUserSettlesRacingReport(t *testing.T) {
 	t.Run("delete first", func(t *testing.T) {
 		author, reporter, id := commentFixture(t, s, "repdel")
 		err := raceInTx(t, s,
-			func(tx *store.Store) error { return tx.DeleteUser(ctx, author) },
+			func(tx *store.Store) error { return tx.DeleteUser(ctx, author, tokenVersionOf(t, s, author)) },
 			func() error { return s.CreateReport(ctx, reporter, "COMMENT", id, "SPAM", "") })
 		if !errors.Is(err, store.ErrNotFound) {
 			t.Fatalf("CreateReport after the delete: %v, want ErrNotFound", err)

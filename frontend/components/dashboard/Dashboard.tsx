@@ -151,7 +151,10 @@ export function Dashboard({ locale }: { locale: Locale }) {
       // Put the old order back on whatever the list is now (rows may have changed meanwhile).
       editCoffees((c) => restoreOrder(c, before.nodes.map((n) => n.id)));
       const e = toApiError(err);
-      setOrderError(reorderError(e.code, e.retryAfter));
+      const failure = reorderError(e.code, e.retryAfter, e.field);
+      // Every retry with the old list would be refused too (#883). Awaited, so the arrows wait for the new one.
+      if (failure.key === "dash.error.reorderStale") await fetchShop();
+      setOrderError(failure);
       setMoved(null); // the failure alert says what happened
     } finally {
       setOrdering(false);

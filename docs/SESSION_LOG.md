@@ -15,6 +15,46 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 144 — 2026-12-23 — audit: auth races, legacy cookie, stale dashboard / cart lists, ECPay raw replies, rate-limit float, health cache (eight slices)
+PR: #890
+
+No session PR was open (only dependabot's #252: TypeScript 7); no question has a new owner answer; #219, #223, #226 stay blocked.
+Nothing was pickable; direct Go / npm dependencies are current (TypeScript 7 left to #252), `npm audit` 0. Seven Sonnet audits (cart end
+to end; ECPay; BFF auth + CSP; error contract + i18n; SEO + listing URLs (nothing found); server middleware / ratelimit / config; the
+auth package + sessions) gave the slices below.
+
+### Shipped (one line per slice: area — what — key files)
+- #882 frontend — on an HTTPS `SITE_URL`, `readRefreshToken` reads only `__Host-mc_rt`: a plain `mc_rt` planted with `Domain=<parent>`
+  from a sibling subdomain (plus an `mc_s` hint) no longer signs a visitor into the planter's account (`lib/auth/cookie.ts`).
+- #883 frontend — a reorder refused for an outdated list (`BAD_USER_INPUT` on `coffeeIds`) refetches the shop and says
+  `dash.error.reorderStale`, not "try again" (`reorderError` in `lib/dashboard/writeError.ts`, `Dashboard.tsx`). Sonnet sub-agent.
+- #884 frontend — a refused add on the coffee page re-reads the cart (`reloadCartAfterRefusal` in `lib/cart.ts`, `AddToCart.tsx`), so
+  "every bag is in your cart" shows instead of "Sold out" and the header count updates. Sonnet sub-agent.
+- #885 backend — `QueryTrade` verifies the reply's raw `k=v` values first and the form-decoded ones second (both need the MAC):
+  ItemName `A+B` / `100% Arabica` no longer fail (`ecpay/query.go`).
+- #886 backend — the token bucket allows for float error (`tokenEpsilon`): `10/1h` exhausted, +5 s, then exactly the given wait was
+  refused again (`internal/ratelimit`).
+- #887 backend — the cached `/health` storage probe keeps Run's deadline but not the request's cancellation (`internal/health`).
+- #888 backend — `store.ChangePassword` / `DeleteUser` take the session's token version (claims, checked by `tokenGate` before the
+  bcrypt work) and refuse with `ErrStaleSession` → UNAUTHENTICATED if it moved; the new session uses the bumped version from the same
+  transaction, not a reload (`graph/schema.resolvers.go`, `store/session_version_race_test.go`).
+- #889 backend — `RevokeRefreshToken` (logout) locks the user row first like #525, so a rotation committing while it waits has its
+  successor revoked (same commit and test file as #888; the logout test fails on the old code).
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, build, vet, `go test ./...` with integration tests (`TEST_DATABASE_URL`, DB from `test_db.sh`) on a local **PostgreSQL 16**;
+  new tests for #885, #886, #887, #889 fail on the old code; frontend `tsc`, lint, `npm test` (641 pass), `npm run build`;
+  `docker compose config`; check_brief.
+- Not run: `go test -race`, Docker stack / smoke / e2e (no Docker daemon; CI's `stack` job runs them). #885's raw-reply format comes
+  from a third-party report, not a captured ECPay stage reply; #883 / #884 weren't exercised in a browser.
+
+### Decisions / deferred (anything the next session or the owner should know)
+- #885 accepts both reply encodings until a stage capture settles it. Unconfirmed aside: a never-sent trade reportedly answers
+  `TradeStatus=10200047`; if it carries `TradeAmt=0`, `parseAmount` (#808) reports `ErrQuery` instead of "failed".
+- #888: the later of two racing password changes is now refused instead of winning; whoever commits first keeps the account.
+- Audit asides not filed: the proxy matcher skips `purpose: prefetch` documents (Next's recommended matcher, so no CSP on a prefetched
+  document); filtered listing links set `og:url` to the bare list.
+
 ## Session 143 — 2026-12-22 — audit: Maps link parsing, upload "gone" messages, sweep by image, email format characters, map cost (seven slices)
 PR: #881
 

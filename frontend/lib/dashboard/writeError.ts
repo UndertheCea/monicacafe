@@ -40,9 +40,16 @@ export function coffeeSaveErrorKey(code: string): "cf.notYours" | "cf.error.gene
   return code === "FORBIDDEN" || code === "NOT_FOUND" ? "cf.notYours" : "cf.error.generic";
 }
 
-/** Saving the shop's order with ↑ / ↓ (#489). */
-export function reorderError(code: string, retryAfter?: number): DashWriteError {
-  return dashWriteError(code, retryAfter) ?? { key: "dash.error.reorder" };
+/**
+ * Saving the shop's order with ↑ / ↓ (#489). BAD_USER_INPUT on `coffeeIds` means the shop's coffees changed
+ * elsewhere (#883): "try again" can't help with the old list, so the dashboard reloads it and says so.
+ */
+export function reorderError(code: string, retryAfter?: number, field?: string): DashWriteError {
+  return (
+    dashWriteError(code, retryAfter) ?? {
+      key: code === "BAD_USER_INPUT" && field === "coffeeIds" ? "dash.error.reorderStale" : "dash.error.reorder",
+    }
+  );
 }
 
 /**

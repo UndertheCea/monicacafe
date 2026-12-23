@@ -64,7 +64,7 @@ function clearCookie(res: NextResponse) {
   return res;
 }
 
-/** Drop the pre-#215 cookie (one release of migration) when the current one has another name. */
+/** Drop the pre-#215 host-only cookie on an HTTPS site; it is never read there (#882). */
 function clearLegacyCookie(res: NextResponse, currentName: string) {
   if (currentName === LEGACY_REFRESH_COOKIE) return;
   res.cookies.set(LEGACY_REFRESH_COOKIE, "", {

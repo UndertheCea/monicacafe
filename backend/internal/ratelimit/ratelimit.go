@@ -152,6 +152,9 @@ func (l *Limiter) take(key string, spend bool) (bool, time.Duration) {
 	return ok, wait
 }
 
+// tokenEpsilon absorbs float error in the refill arithmetic (#886).
+const tokenEpsilon = 1e-9
+
 func (l *Limiter) consume(key string, spend bool) (bool, time.Duration) {
 	now := l.now()
 	rate := float64(l.rule.Burst) / float64(l.rule.Per) // tokens per nanosecond
@@ -173,9 +176,11 @@ func (l *Limiter) consume(key string, spend bool) (bool, time.Duration) {
 		b.tokens = min(float64(l.rule.Burst), b.tokens+float64(elapsed)*rate)
 	}
 	b.last = now
-	if b.tokens >= 1 {
+	// The float refill can land a hair under a whole token after exactly the wait
+	// ceilSecond promised (10/1h: 0.9999999999999999), so allow for that (#886).
+	if b.tokens >= 1-tokenEpsilon {
 		if spend {
-			b.tokens--
+			b.tokens = max(0, b.tokens-1)
 		}
 		return true, 0
 	}

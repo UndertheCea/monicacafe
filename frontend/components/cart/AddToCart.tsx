@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
-import { bagsLeft, canAddToCart, cartLoginHref, cartProblem, inCartFor, noneLeftKey, parseCartChoice, type CartProblem } from "@/lib/cart";
+import { bagsLeft, canAddToCart, cartLoginHref, cartProblem, inCartFor, noneLeftKey, parseCartChoice, reloadCartAfterRefusal, type CartProblem } from "@/lib/cart";
 import { addToCartMode } from "@/lib/cartUi";
 import { ADD_TO_CART, CART } from "@/lib/cartQueries";
 import { getCartSnapshot, getCartVersion, getServerCartSnapshot, setCartSnapshot, setCartSnapshotIfCurrent, subscribeCart } from "@/lib/cartStore";
@@ -105,6 +105,8 @@ export function AddToCart({ variants, locale }: { variants: BuyableVariant[]; lo
       setNote({ kind: "added" });
     } catch (err) {
       const e2 = toApiError(err);
+      // Before the notes below: "none left" reads differently once the cart is known to hold every bag (#884).
+      await reloadCartAfterRefusal(e2.code, () => request(CART, {}).then((r) => r.cart), { getCartVersion, setCartSnapshotIfCurrent });
       const quantityRefused = e2.code === "BAD_USER_INPUT" && e2.field === "quantity";
       if (quantityRefused && e2.available !== undefined) {
         const n = e2.available;

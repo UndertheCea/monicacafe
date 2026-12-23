@@ -65,20 +65,45 @@ func (s *Store) UpdateDisplayName(ctx context.Context, userID, displayName strin
 
 // ChangePassword stores a new password hash and revokes every refresh token
 // of the user in one transaction, so no session outlives the old password.
-func (s *Store) ChangePassword(ctx context.Context, userID, passwordHash string) error {
-	return s.InTx(ctx, func(tx *Store) error {
-		tag, err := tx.db.Exec(ctx, `UPDATE users SET password_hash = $2 WHERE id = $1`, userID, passwordHash)
-		if err != nil {
-			return mapErr(err)
+// tokenVersion is the version the caller's session was checked at, before the
+// slow bcrypt work: if it moved since (another password change, sign out
+// everywhere, a suspension), nothing is saved and ErrStaleSession is returned,
+// so a change authorised by the old password can't land after one that was
+// meant to end that session (#888). Returns the bumped version, for the new
+// session's tokens.
+func (s *Store) ChangePassword(ctx context.Context, userID string, tokenVersion int, passwordHash string) (int, error) {
+	var version int
+	err := s.InTx(ctx, func(tx *Store) error {
+		if err := tx.lockAtVersion(ctx, userID, tokenVersion); err != nil {
+			return err
 		}
-		if tag.RowsAffected() == 0 {
-			return ErrNotFound
+		if _, err := tx.db.Exec(ctx, `UPDATE users SET password_hash = $2 WHERE id = $1`, userID, passwordHash); err != nil {
+			return mapErr(err)
 		}
 		if err := tx.RevokeUserRefreshTokens(ctx, userID); err != nil {
 			return err
 		}
+		if err := tx.db.QueryRow(ctx, `SELECT token_version FROM users WHERE id = $1`, userID).Scan(&version); err != nil {
+			return mapErr(err)
+		}
 		return tx.Audit(ctx, AuditEntry{ActorID: &userID, Action: AuditChangePassword, TargetType: AuditUser, TargetID: userID})
 	})
+	return version, err
+}
+
+// lockAtVersion locks the user row FOR UPDATE and returns ErrStaleSession
+// unless it is still at tokenVersion (#888); a suspension bumps the version
+// too. ErrNotFound for an unknown user.
+func (s *Store) lockAtVersion(ctx context.Context, userID string, tokenVersion int) error {
+	var current int
+	err := s.db.QueryRow(ctx, `SELECT token_version FROM users WHERE id = $1 FOR UPDATE`, userID).Scan(&current)
+	if err != nil {
+		return mapErr(err)
+	}
+	if current != tokenVersion {
+		return ErrStaleSession
+	}
+	return nil
 }
 
 // RehashPassword replaces a password hash with a stronger hash of the same
@@ -95,12 +120,14 @@ func (s *Store) RehashPassword(ctx context.Context, userID, oldHash, newHash str
 // account that owns a shop is refused with ErrOwnsShop, since its coffees and
 // public links depend on it. The user row is locked first, so a shop created
 // concurrently (its foreign key check waits on the lock) can't slip in
-// between the check and the delete. Returns ErrNotFound for unknown users.
-func (s *Store) DeleteUser(ctx context.Context, userID string) error {
+// between the check and the delete. Returns ErrNotFound for unknown users, and
+// ErrStaleSession when the account moved past tokenVersion (the version the
+// caller's session was checked at, before its password check): a password
+// change, sign out everywhere or suspension in between wins (#888).
+func (s *Store) DeleteUser(ctx context.Context, userID string, tokenVersion int) error {
 	return s.InTx(ctx, func(tx *Store) error {
-		var id string
-		if err := tx.db.QueryRow(ctx, `SELECT id FROM users WHERE id = $1 FOR UPDATE`, userID).Scan(&id); err != nil {
-			return mapErr(err)
+		if err := tx.lockAtVersion(ctx, userID, tokenVersion); err != nil {
+			return err
 		}
 		var owns bool
 		if err := tx.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM shops WHERE owner_id = $1)`, userID).Scan(&owns); err != nil {
@@ -312,9 +339,23 @@ func (s *Store) RotateRefreshToken(ctx context.Context, oldHash, userID, newHash
 // successor is no longer active and be treated as theft, ending every other
 // session; detached, it is just a revoked token and is refused. Returns how
 // many tokens were revoked (0 for unknown, foreign or already-ended sessions).
+//
+// The user row is locked first, as in RevokeUserRefreshTokens (#525): a
+// rotation holds it FOR SHARE until it commits, so the chain query (a fresh
+// snapshot once the lock is granted) sees the successor it added and revokes
+// it too; otherwise a refresh committing while the logout waited left its new
+// token alive for seven days (#889).
 func (s *Store) RevokeRefreshToken(ctx context.Context, tokenHash, userID string) (int, error) {
 	var n int
 	err := s.InTx(ctx, func(tx *Store) error {
+		var one int
+		err := tx.db.QueryRow(ctx, `SELECT 1 FROM users WHERE id = $1 FOR NO KEY UPDATE`, userID).Scan(&one)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil // unknown user: nothing to end
+		}
+		if err != nil {
+			return mapErr(err)
+		}
 		rows, err := tx.db.Query(ctx, `
 			WITH RECURSIVE chain AS (
 				SELECT id, replaced_by FROM refresh_tokens WHERE token_hash = $1 AND user_id = $2

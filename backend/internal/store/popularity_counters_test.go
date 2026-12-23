@@ -97,12 +97,12 @@ func TestPopularityCounters(t *testing.T) {
 			{"unsuspend", func() { suspend(1, false) }, 3},
 			{"suspend, then delete the account", func() {
 				suspend(1, true)
-				if err := tx.DeleteUser(ctx, users[1]); err != nil {
+				if err := tx.DeleteUser(ctx, users[1], tokenVersionOf(t, tx, users[1])); err != nil {
 					t.Fatal(err)
 				}
 			}, 2},
 			{"delete an active account", func() {
-				if err := tx.DeleteUser(ctx, users[2]); err != nil {
+				if err := tx.DeleteUser(ctx, users[2], tokenVersionOf(t, tx, users[2])); err != nil {
 					t.Fatal(err)
 				}
 			}, 1},

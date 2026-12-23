@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
-import { bagCountKey, cartLineName, cartProblem, cartRemoveDone, groupByShop, lineQuantityChoices, orphanProblem, shouldReloadCart, type CartData, type CartLine, type CartProblem } from "@/lib/cart";
+import { bagCountKey, cartLineName, cartProblem, cartRemoveDone, groupByShop, lineQuantityChoices, orphanProblem, shouldReloadCart, shownCart, type CartData, type CartLine, type CartProblem } from "@/lib/cart";
 import { cartStatus, chosenQuantity, focusAfterReload, focusTargetAfterRemove, quantityChanged } from "@/lib/cartUi";
 import { ACCEPT_CART_PRICE, CART, REMOVE_FROM_CART, UPDATE_CART_ITEM } from "@/lib/cartQueries";
-import { setCartSnapshot } from "@/lib/cartStore";
+import { getCartSnapshot, getServerCartSnapshot, setCartSnapshot, subscribeCart } from "@/lib/cartStore";
 import { rateLimitMessage } from "@/lib/errors";
 import { nextLoadKey } from "@/lib/retry";
 import { toApiError } from "@/lib/graphql";
@@ -31,6 +31,8 @@ export function CartView({ locale }: { locale: Locale }) {
   const [drafts, setDrafts] = useState<Record<string, number>>({});
   // Where focus goes once the cart re-renders after a remove (#374).
   const focusAfter = useRef<ReturnType<typeof focusTargetAfterRemove> | null>(null);
+  // The shared snapshot, which the header reads again when the tab comes back (#896, #898).
+  const shared = useSyncExternalStore(subscribeCart, getCartSnapshot, getServerCartSnapshot);
 
   useEffect(() => {
     if (status !== "authenticated") return;
@@ -88,7 +90,7 @@ export function CartView({ locale }: { locale: Locale }) {
     );
   }
 
-  const cart = load.cart;
+  const cart = shownCart(load.cart, shared, busy !== null);
   const orphan = orphanProblem(problem, cart.items);
   const empty = (
     <div className="space-y-4">

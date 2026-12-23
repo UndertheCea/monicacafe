@@ -275,3 +275,11 @@ export function parseCartChoice(
   }
   return out;
 }
+
+/**
+ * The cart /cart shows (#898): the shared snapshot once it holds one (the header re-reads it when the tab comes back,
+ * #896), but the page's own copy while a write is in flight, so a line being changed doesn't jump.
+ */
+export function shownCart<T>(local: T, shared: T | null, writing: boolean): T {
+  return !writing && shared ? shared : local;
+}

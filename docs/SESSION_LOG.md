@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 144 — 2026-12-23 — audit: auth races, legacy cookie, stale dashboard / cart lists, ECPay raw replies, rate-limit float, health cache (eight slices)
-PR: #TBD
+PR: #890
 
 No session PR was open (only dependabot's #252: TypeScript 7); no question has a new owner answer; #219, #223, #226 stay blocked.
 Nothing was pickable; direct Go / npm dependencies are current (TypeScript 7 left to #252), `npm audit` 0. Seven Sonnet audits (cart end

@@ -78,9 +78,8 @@ in the seller's case (#111, #294); on the coffee page it is plain. Rules for any
 
 ## Last session
 
-**Session 144**: seven Sonnet audits. Password change / account deletion need the session's token version, logout locks the user row
-(#888, #889); HTTPS ignores the legacy `mc_rt` cookie (#882); stale reorder / add-to-cart reload (#883, #884); raw ECPay query replies
-(#885); rate-limit float edge (#886); cancelled `/health` doesn't cache storage fail (#887).
+**Session 144**: seven Sonnet audits. Password change / deletion need the session's token version, logout locks the user (#888, #889);
+HTTPS ignores legacy `mc_rt` (#882); stale reorder / cart reload (#883, #884); raw ECPay replies (#885); rate-limit (#886); health (#887).
 
 ## Current focus
 

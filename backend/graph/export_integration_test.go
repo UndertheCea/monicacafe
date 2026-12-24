@@ -111,6 +111,9 @@ func TestMyDataExport(t *testing.T) {
 			}
 		}
 	}
+	if ev, present := sh["events"].([]any); !present || len(ev) != 0 {
+		t.Errorf("a fresh shop's events: %v, want []", sh["events"])
+	}
 	if strings.Contains(raw, "買家留言") || strings.Contains(raw, "exb+") {
 		t.Errorf("seller export contains the buyer's data:\n%s", raw)
 	}
@@ -145,7 +148,27 @@ func TestMyDataExport(t *testing.T) {
 	if _, err := pool.Exec(t.Context(), `UPDATE coffees SET removed_at = now() WHERE id = $1`, coffeeID); err != nil {
 		t.Fatal(err)
 	}
-	doc, _ = export(seller)
+	// Moderation of the shop and its coffees is in the shop's events, with the reason but not the admin (#924);
+	// actions on other shops are not.
+	var adminID string
+	if err := pool.QueryRow(t.Context(), `SELECT id FROM users WHERE email = $1`, "exb+"+run+"@example.com").Scan(&adminID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(t.Context(), `INSERT INTO audit_log (actor_id, action, target_type, target_id, reason) VALUES
+		($1, 'SUSPEND_SHOP', 'SHOP', $2, 'shop reason '||$4::text),
+		($1, 'UNPUBLISH_COFFEE', 'COFFEE', $3, 'coffee reason '||$4::text),
+		($1, 'SUSPEND_SHOP', 'SHOP', gen_random_uuid(), 'other shop '||$4::text)`, adminID, shop.CreateShop.ID, coffeeID, run); err != nil {
+		t.Fatal(err)
+	}
+	doc, raw = export(seller)
+	ev := doc["shop"].(map[string]any)["events"].([]any)
+	if len(ev) != 2 || ev[0].(map[string]any)["reason"] != "shop reason "+run || ev[1].(map[string]any)["targetId"] != coffeeID ||
+		ev[1].(map[string]any)["action"] != "UNPUBLISH_COFFEE" {
+		t.Errorf("shop events: %v", ev)
+	}
+	if strings.Contains(raw, adminID) || strings.Contains(raw, "other shop") {
+		t.Errorf("seller export names the acting admin or another shop's event:\n%s", raw)
+	}
 	sc := doc["shop"].(map[string]any)["coffees"].([]any)[0].(map[string]any)
 	if sc["takenDownAt"] == nil || sc["archivedAt"] != nil {
 		t.Errorf("taken-down coffee stamps: takenDownAt=%v archivedAt=%v", sc["takenDownAt"], sc["archivedAt"])

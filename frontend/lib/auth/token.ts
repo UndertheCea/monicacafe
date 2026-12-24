@@ -97,10 +97,11 @@ export function refreshDelayMs(expiresAt: number, now: number): number {
 
 /**
  * Whether a path or URL (query and hash ignored) is the login, register or
- * menu page: never a place to return to after signing in (#463).
+ * menu page: never a place to return to after signing in (#463). Next redirects
+ * "/login/" to "/login", so trailing slashes count as the same page.
  */
 export function isAuthPath(pathOrUrl: string): boolean {
-  const path = pathOrUrl.split(/[?#]/, 1)[0];
+  const path = pathOrUrl.split(/[?#]/, 1)[0].replace(/(.)\/+$/, "$1");
   return path === "/login" || path === "/register" || path === "/menu";
 }
 

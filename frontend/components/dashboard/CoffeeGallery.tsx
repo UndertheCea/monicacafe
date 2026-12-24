@@ -9,7 +9,7 @@ import { MAX_COFFEE_IMAGES, appendImage, galleryLocked, moveItem, removeAt } fro
 import { photoMoveStatus, type MoveStatus } from "@/lib/dashboard/moveStatus";
 import { pickFields } from "@/lib/dashboard/editorState";
 import { t, type Locale } from "@/lib/i18n/core";
-import { focusAfterRemoval, focusRowToggle } from "@/components/focusAfterRemoval";
+import { focusAfterRemoval, focusIfLost, focusRowToggle } from "@/components/focusAfterRemoval";
 import { ImageUploader } from "./ImageUploader";
 import { Badge, Button, Card, ConfirmButton, Picture } from "@/components/ui";
 
@@ -38,6 +38,15 @@ export function CoffeeGallery({
   const list = useRef<HTMLOListElement>(null);
   const rowOf = (src: string) =>
     Array.from(list.current?.children ?? []).find((r) => r.getAttribute("data-row") === src);
+
+  // The last allowed photo takes the uploader (and the focused button) away: focus goes to the heading (#920).
+  const heading = useRef<HTMLHeadingElement>(null);
+  const count = useRef(urls.length);
+  useEffect(() => {
+    const filled = count.current < MAX_COFFEE_IMAGES && urls.length >= MAX_COFFEE_IMAGES;
+    count.current = urls.length;
+    if (filled) focusIfLost(heading.current);
+  }, [urls.length]);
 
   async function save(next: string[], row?: Element | null) {
     const r = await request(UPDATE_COFFEE, { id: coffee.id, input: { imageUrls: next } });
@@ -73,7 +82,7 @@ export function CoffeeGallery({
 
   return (
     <Card as="section" aria-labelledby={`gallery-${coffee.id}`} className="p-4 sm:p-6">
-      <h3 id={`gallery-${coffee.id}`} className="font-bold text-ink">{t(locale, "img.galleryTitle")}</h3>
+      <h3 ref={heading} id={`gallery-${coffee.id}`} tabIndex={-1} className="font-bold text-ink">{t(locale, "img.galleryTitle")}</h3>
       <p role="status" className="sr-only">
         {moved && t(locale, moved.key, moved.vars)}
       </p>

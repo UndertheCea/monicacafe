@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { REPORTING_ENDPOINTS, buildCsp, buildPermissionsPolicy } from "@/lib/csp";
+import { BAD_PATH, badPathEncoding } from "@/lib/badPath";
 import { DEV_GRAPHQL_URL } from "@/lib/endpoint";
 import { REQUEST_SEARCH_HEADER } from "@/lib/navMenu";
 
@@ -29,7 +30,10 @@ export function proxy(request: NextRequest) {
   headers.set("Content-Security-Policy", csp);
   // Always overwritten, never taken from the browser (#719).
   headers.set(REQUEST_SEARCH_HEADER, request.nextUrl.search);
-  const response = NextResponse.next({ request: { headers } });
+  // A malformed %-escape would be a bare 500 from Next: show the 404 page, with the headers below (#926).
+  const response = badPathEncoding(request.nextUrl.pathname)
+    ? NextResponse.rewrite(new URL(BAD_PATH, request.url), { request: { headers } })
+    : NextResponse.next({ request: { headers } });
   response.headers.set("Content-Security-Policy", csp);
   response.headers.set("Reporting-Endpoints", REPORTING_ENDPOINTS);
   response.headers.set("X-Content-Type-Options", "nosniff");

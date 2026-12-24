@@ -34,6 +34,14 @@ function focusLost(): boolean {
   return !a || a === document.body || !a.isConnected;
 }
 
+/**
+ * After an action replaced the control that was used (#920): focus `el`, once the update that removed the control
+ * has rendered (call it from an effect). A visitor who moved focus elsewhere keeps their place.
+ */
+export function focusIfLost(el: HTMLElement | null | undefined): void {
+  if (el && focusLost()) el.focus();
+}
+
 export function focusAfterRemoval(row: Element | null | undefined): void {
   if (!row || typeof window === "undefined") return;
   const list = row.parentElement;

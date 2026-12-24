@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { type FormEvent } from "react";
+import { type FormEvent, type Ref, useLayoutEffect, useRef } from "react";
 import { headerSearchValue, searchHref } from "@/lib/coffeeQuery";
 import { t, type Locale } from "@/lib/i18n/core";
 import { Input } from "@/components/ui";
@@ -24,6 +24,13 @@ export function HeaderSearch({
   const params = useSearchParams();
   const router = useRouter();
   const current = headerSearchValue(pathname, params);
+  // Back / Forward that changes only ?q= updates the field in place: remounting it (a `key`) dropped
+  // focus while the panel stayed open (Session 148).
+  const form = useRef<HTMLFormElement>(null);
+  useLayoutEffect(() => {
+    const q = form.current?.elements.namedItem("q");
+    if (q instanceof HTMLInputElement && q.value !== current) q.value = current;
+  }, [current]);
 
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -33,7 +40,7 @@ export function HeaderSearch({
   }
 
   return (
-    <HeaderSearchForm locale={locale} defaultValue={current} onSubmit={submit} key={current} />
+    <HeaderSearchForm locale={locale} defaultValue={current} onSubmit={submit} formRef={form} />
   );
 }
 
@@ -42,13 +49,15 @@ export function HeaderSearchForm({
   locale,
   defaultValue = "",
   onSubmit,
+  formRef,
 }: {
   locale: Locale;
   defaultValue?: string;
   onSubmit?: (e: FormEvent<HTMLFormElement>) => void;
+  formRef?: Ref<HTMLFormElement>;
 }) {
   return (
-    <form role="search" method="get" action="/coffees" onSubmit={onSubmit} className="block w-full">
+    <form ref={formRef} role="search" method="get" action="/coffees" onSubmit={onSubmit} className="block w-full">
       <div className="relative">
         <label className="block">
           <span className="sr-only">{t(locale, "nav.search")}</span>

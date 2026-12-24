@@ -12,7 +12,9 @@ import (
 // version) and other people's data (who handled a report, who acted in the
 // audit log, other users' comments) are left out on purpose; a test checks
 // the keys. Coffees and options carry archivedAt, coffees also takenDownAt
-// (an admin takedown), so the export shows why a listing is gone (#536).
+// (an admin takedown), so the export shows why a listing is gone (#536); the
+// shop's events list the moderation actions on the shop and its coffees, with
+// the reason given but never who acted (#924).
 // One statement, so the document is one consistent snapshot.
 //
 // Names of things the user can no longer see (another shop's draft, archived
@@ -58,6 +60,12 @@ SELECT jsonb_build_object(
       'id', s.id, 'slug', s.slug, 'name', s.name, 'description', s.description, 'city', s.city,
       'lat', s.lat, 'lng', s.lng, 'logoUrl', s.logo_url, 'bannerUrl', s.banner_url,
       'suspended', s.suspended_at IS NOT NULL, 'createdAt', s.created_at, 'updatedAt', s.updated_at,
+      'events', COALESCE((SELECT jsonb_agg(jsonb_build_object(
+          'targetType', a.target_type, 'targetId', a.target_id, 'action', a.action, 'reason', a.reason,
+          'at', a.created_at) ORDER BY a.created_at, a.id)
+        FROM audit_log a
+        WHERE (a.target_type = 'SHOP' AND a.target_id = s.id)
+           OR (a.target_type = 'COFFEE' AND a.target_id IN (SELECT id FROM coffees WHERE shop_id = s.id))), '[]'::jsonb),
       'coffees', COALESCE((SELECT jsonb_agg(jsonb_build_object(
           'id', c.id, 'name', c.name, 'slug', c.slug, 'description', c.description,
           'origin', o.name_en, 'variety', cv.name, 'process', pm.name_en, 'roastLevel', c.roast_level,

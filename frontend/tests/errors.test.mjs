@@ -7,6 +7,7 @@ import {
   authErrorMessage,
   authErrorStatus,
   loadErrorKey,
+  loadErrorMessage,
   parseGraphQLErrors,
   rateLimitMessage,
   toggleErrorMessage,
@@ -200,4 +201,12 @@ test("every save / follow write names a rate limit's wait, the /account lists' r
     assert.ok(src.includes(mutation), `${f} sends ${mutation}`);
     assert.match(src, /toggleErrorMessage\("(save|follow)", \w+\.code, \w+\.retryAfter\)/, `${f} maps its error with toggleErrorMessage`);
   }
+});
+
+test("loadErrorMessage: rate-limited page loads say how long to wait (#925)", () => {
+  assert.deepEqual(loadErrorMessage("RATE_LIMITED", 30), { key: "error.rateLimitedSec.other", vars: { n: 30 } });
+  assert.deepEqual(loadErrorMessage("RATE_LIMITED", 90), { key: "error.rateLimitedMin.other", vars: { n: 2 } });
+  assert.deepEqual(loadErrorMessage("RATE_LIMITED"), { key: "error.rateLimitedMin.one", vars: { n: 1 } });
+  assert.deepEqual(loadErrorMessage("UNAVAILABLE", 30), { key: "error.unavailable" });
+  assert.deepEqual(loadErrorMessage("NOT_FOUND"), { key: "error.notFound" });
 });

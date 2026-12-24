@@ -354,6 +354,7 @@ export const en: Messages = {
   "shops.coffeesCount.other": "{n} coffees",
   "shops.noCoffees": "This shop hasn't published any coffees yet",
   "shops.archive": "Sold out · Archive",
+  "shops.archivePages": "Sold-out coffees pages",
   "shops.allSoldOut": "Nothing in stock right now. Sold-out coffees are in the archive below.",
   "shops.back": "← Back to shops",
   "shops.openInMaps": "Open in Google Maps",

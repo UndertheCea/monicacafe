@@ -12,6 +12,7 @@ export function Pagination({
   pages,
   base,
   hrefFor,
+  label,
 }: {
   locale: Locale;
   sp: SearchParams;
@@ -20,12 +21,14 @@ export function Pagination({
   base: string;
   /** Builds a page's link instead of `pageHref(sp, page, base)` (pages with two paged lists). */
   hrefFor?: (page: number) => string;
+  /** The landmark's name, when a page has more than one pager (#909). */
+  label?: string;
 }) {
   const href = (p: number) => (hrefFor ? hrefFor(p) : pageHref(sp, p, base));
   if (!showPager(page, pages)) return null;
   const { first, last } = pagerShortcuts(page, pages);
   return (
-    <nav className="mt-8 flex flex-wrap items-center justify-center gap-3 text-sm" aria-label={t(locale, "page.nav")}>
+    <nav className="mt-8 flex flex-wrap items-center justify-center gap-3 text-sm" aria-label={label ?? t(locale, "page.nav")}>
       {first ? (
         <Button href={href(first)} variant="quiet">
           {t(locale, "page.first")}

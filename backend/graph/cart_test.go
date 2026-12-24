@@ -3,6 +3,7 @@ package graph
 import (
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/underthecea/monicacafe/backend/internal/store"
 )
@@ -112,6 +113,17 @@ func TestBuildCart(t *testing.T) {
 		if it.Available != w.avail || it.PriceChanged != w.changed || int64(it.LineTotalTwd) != w.total {
 			t.Errorf("line %s: %+v, want %+v", it.ID, it, w)
 		}
+	}
+	// A hidden coffee's line keeps the price it was added at and shows no
+	// stock, sale state or edit time of the draft (#913).
+	hidden := line("h", 2, 300, 999, 9, true, true, false)
+	hidden.UpdatedAt = time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	hidden.Variant.UpdatedAt = time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC)
+	h := buildCart([]*store.CartLine{hidden}).Items[0]
+	if h.PriceTwd != 300 || h.LineTotalTwd != 600 || h.PriceChanged || h.Available ||
+		h.Variant.PriceTwd != 300 || h.Variant.Stock != 0 || h.Variant.OnSale || h.Variant.IsAvailable ||
+		!h.Variant.UpdatedAt.Equal(hidden.UpdatedAt) {
+		t.Errorf("hidden line = %+v, variant %+v", h, h.Variant)
 	}
 	if empty := buildCart(nil); empty.Items == nil || len(empty.Items) != 0 || empty.SubtotalTwd != 0 {
 		t.Fatalf("empty cart = %+v", empty)

@@ -78,16 +78,23 @@ func buildCart(lines []*store.CartLine) *model.Cart {
 	cart := &model.Cart{Items: make([]*model.CartItem, 0, len(lines))}
 	for _, l := range lines {
 		ok := lineBuyable(l)
-		price := money.TWD(l.Variant.PriceTWD)
+		v := l.Variant
+		if !l.CoffeePublic {
+			// The coffee is hidden from the buyer (draft, taken down, shop
+			// suspended): show the line as they added it, not the option's
+			// live price, stock or edits (#913).
+			v.PriceTWD, v.Stock, v.IsAvailable, v.UpdatedAt = l.AddedPriceTWD, 0, false, l.UpdatedAt
+		}
+		price := money.TWD(v.PriceTWD)
 		total := price * money.TWD(l.Quantity)
 		cart.Items = append(cart.Items, &model.CartItem{
 			ID:            l.ID,
 			Quantity:      l.Quantity,
-			Variant:       toVariant(&l.Variant),
-			CoffeeID:      l.Variant.CoffeeID,
+			Variant:       toVariant(&v),
+			CoffeeID:      v.CoffeeID,
 			AddedPriceTwd: money.TWD(l.AddedPriceTWD),
 			PriceTwd:      price,
-			PriceChanged:  l.AddedPriceTWD != l.Variant.PriceTWD,
+			PriceChanged:  l.AddedPriceTWD != v.PriceTWD,
 			Available:     ok,
 			LineTotalTwd:  total,
 		})

@@ -383,6 +383,11 @@ func isUUID(s string) bool {
 	if len(s) >= 4 && strings.EqualFold(s[:4], "urn:") {
 		return false
 	}
+	// uuid.Parse ignores the first and last byte of a 38-character ID;
+	// Postgres reads only "{…}" (#908).
+	if len(s) == 38 && (s[0] != '{' || s[37] != '}') {
+		return false
+	}
 	_, err := uuid.Parse(s)
 	return err == nil
 }

@@ -108,6 +108,14 @@ export function isStaleRefusal(code: string, field?: string): boolean {
   return code === "NOT_FOUND" || (code === "BAD_USER_INPUT" && field !== "reason") || (code === "FORBIDDEN" && field === "role");
 }
 
+/**
+ * Whether the row whose action was refused as stale is no longer on screen, taking its prompt and message with it
+ * (#920): the reloaded list lacks it, or the reload failed. `rows` is null while the list is in its error state.
+ */
+export function staleRowGone(refusedId: string, rows: readonly { id: string }[] | null): boolean {
+  return rows === null || !rows.some((r) => r.id === refusedId);
+}
+
 /** Message for a failed admin action, with the wait when the admin acted too often (#533). */
 export function adminError(
   code: string,

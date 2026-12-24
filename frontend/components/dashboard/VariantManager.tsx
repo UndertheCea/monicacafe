@@ -20,7 +20,7 @@ import { toApiError } from "@/lib/graphql";
 import { dashWriteError } from "@/lib/dashboard/writeError";
 import { t, type Locale, type MessageKey } from "@/lib/i18n/core";
 import { nextLoadKey } from "@/lib/retry";
-import { focusAfterRemoval } from "@/components/focusAfterRemoval";
+import { focusAfterRemoval, focusIfLost } from "@/components/focusAfterRemoval";
 import { CoffeeDetailsForm } from "./CoffeeDetailsForm";
 import { CoffeeGallery } from "./CoffeeGallery";
 import { DeleteCoffeeButton } from "./DeleteCoffeeButton";
@@ -95,6 +95,23 @@ export function VariantManager({ coffeeId, locale }: { coffeeId: string; locale:
     };
   }, [status, loadCoffee, attempt]);
 
+  // The 10th option swaps the add form for a note: focus follows it there (#920).
+  const optionCount = load.state === "ready" ? load.coffee.variants.length : 0;
+  const addedOption = useRef(false);
+  const capNote = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (!addedOption.current || optionCount < LIMITS.variants) return;
+    addedOption.current = false;
+    focusIfLost(capNote.current);
+  }, [optionCount]);
+  // A successful retry removes the reload alert and its button (#920). After the note above, which wins.
+  const retriedReload = useRef(false);
+  useEffect(() => {
+    if (reloadFailed || !retriedReload.current) return;
+    retriedReload.current = false;
+    focusIfLost(document.getElementById("variants-heading"));
+  }, [reloadFailed]);
+
   if (view === "loading") return <Notice>{t(locale, "dash.loading")}</Notice>;
   if (view === "login") return <LoginNeeded locale={locale} next={`/dashboard/coffees/${coffeeId}`} />;
   if (load.state === "loading") return <Notice>{t(locale, "dash.loading")}</Notice>;
@@ -145,7 +162,10 @@ export function VariantManager({ coffeeId, locale }: { coffeeId: string; locale:
         {reloadFailed && (
           <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-danger">
             <span>{t(locale, "cf.reloadFailed")}</span>
-            <Button type="button" size="sm" variant="secondary" onClick={() => void fetchCoffee()}>
+            <Button type="button" size="sm" variant="secondary" onClick={() => {
+              retriedReload.current = true;
+              void fetchCoffee();
+            }}>
               {t(locale, "cf.reloadRetry")}
             </Button>
           </div>
@@ -164,7 +184,7 @@ export function VariantManager({ coffeeId, locale }: { coffeeId: string; locale:
         />
 
         <Card as="section" aria-labelledby="variants-heading" className="p-4 sm:p-6">
-          <h3 id="variants-heading" className="font-bold text-ink">{t(locale, "cf.variants")}</h3>
+          <h3 id="variants-heading" tabIndex={-1} className="font-bold text-ink">{t(locale, "cf.variants")}</h3>
           <p className="mt-1 text-sm text-muted">{t(locale, "cf.variantsHint")}</p>
           {coffee.variants.length === 0 ? (
             <p className="mt-4 text-sm text-muted">{t(locale, "dash.noVariants")}</p>
@@ -197,13 +217,14 @@ export function VariantManager({ coffeeId, locale }: { coffeeId: string; locale:
             locale={locale}
             request={request}
             onAdded={() => {
+              addedOption.current = true;
               reloads.wrote();
               void fetchCoffee();
             }}
           />
         ) : (
           // At the limit the add form goes away; say why instead of leaving a gap (#196).
-          <Card as="p" role="note" className="p-4 text-sm text-muted sm:p-6">
+          <Card as="p" ref={capNote} tabIndex={-1} role="note" className="p-4 text-sm text-muted sm:p-6">
             {t(locale, "cf.error.tooManyVariants", { max: LIMITS.variants })}
           </Card>
         )}

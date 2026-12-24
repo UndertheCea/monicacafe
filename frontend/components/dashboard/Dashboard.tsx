@@ -28,7 +28,7 @@ import { toApiError } from "@/lib/graphql";
 import { t, type Locale } from "@/lib/i18n/core";
 import { nextLoadKey } from "@/lib/retry";
 import { formatTWD } from "@/lib/utils";
-import { focusLoadedRow, focusRowToggle } from "@/components/focusAfterRemoval";
+import { focusIfLost, focusLoadedRow, focusRowToggle } from "@/components/focusAfterRemoval";
 import { firstNewRow } from "@/lib/loadMore";
 import { CoffeeTile } from "@/components/coffees/CoffeeTile";
 import { withoutCoffee } from "@/lib/dashboard/deleteCoffee";
@@ -114,6 +114,15 @@ export function Dashboard({ locale }: { locale: Locale }) {
     };
   }, [status, loadShop, attempt]);
 
+  // Opening a shop replaces the form with the shop: focus goes to its name (#920).
+  const shopHeading = useRef<HTMLHeadingElement>(null);
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!opened.current || load.state !== "ready" || !load.shop) return;
+    opened.current = false;
+    focusIfLost(shopHeading.current);
+  }, [load]);
+
   if (status === "loading") return <Notice>{t(locale, "dash.loading")}</Notice>;
   if (status === "anonymous") return <LoginNeeded locale={locale} next="/dashboard" />;
   if (load.state === "loading") return <Notice>{t(locale, "dash.loading")}</Notice>;
@@ -124,7 +133,13 @@ export function Dashboard({ locale }: { locale: Locale }) {
     };
     return <LoadFailed locale={locale} onRetry={retry} />;
   }
-  if (!load.shop) return <CreateShopForm locale={locale} onCreated={() => void fetchShop()} />;
+  if (!load.shop) {
+    const onCreated = () => {
+      opened.current = true;
+      void fetchShop();
+    };
+    return <CreateShopForm locale={locale} onCreated={onCreated} />;
+  }
 
   const shop = load.shop;
   const lastPage = load.lastPage;
@@ -207,7 +222,9 @@ export function Dashboard({ locale }: { locale: Locale }) {
       )}
       <Card as="section" className="flex flex-wrap items-center justify-between gap-4 p-6">
         <div className="min-w-0">
-          <SectionTitle className="truncate">{shop.name}</SectionTitle>
+          <SectionTitle ref={shopHeading} tabIndex={-1} className="truncate">
+            {shop.name}
+          </SectionTitle>
           <p className="text-sm text-muted">
             {shop.city} · <span className="font-mono">/shops/{shop.slug}</span> ·{" "}
             {t(locale, followers.key, { n: followers.n })}

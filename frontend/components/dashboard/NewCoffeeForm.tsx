@@ -170,6 +170,8 @@ export function NewCoffeeForm({ locale }: { locale: Locale }) {
   function discardDraft() {
     if (key) writeDraft(key, null);
     formRef.current?.reset();
+    // The button goes with the "restored" line: carry on from the first field (#920).
+    (formRef.current?.elements.namedItem("name") as HTMLInputElement | null)?.focus();
     setRows([emptyRow()]);
     setRowKeys(newKeys(1));
     setFilled(0);

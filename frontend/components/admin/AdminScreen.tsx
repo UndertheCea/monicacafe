@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
-import { focusAfterRemoval, focusLoadedRow } from "@/components/focusAfterRemoval";
+import { focusAfterRemoval, focusIfLost, focusLoadedRow } from "@/components/focusAfterRemoval";
 import { reloadChunks } from "@/lib/adminReload";
 import { parseSearchParam } from "@/lib/coffeeQuery";
 import { firstNewRow } from "@/lib/loadMore";
-import { ReasonPrompt, ReloadOnStale } from "@/components/admin/ReasonPrompt";
+import { ReasonPrompt, ReloadOnStale, type ReasonError } from "@/components/admin/ReasonPrompt";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { nextLoadKey, submitSearch } from "@/lib/retry";
 import { FormError, Notice } from "@/components/dashboard/ui";
@@ -22,6 +22,7 @@ import {
   auditTargetKey,
   isAdminViewer,
   reportTargetHref,
+  staleRowGone,
   withUpdatedRow,
   withoutRow,
   withoutTarget,
@@ -159,14 +160,49 @@ function useAdminList<T extends { id: string }>(fetchPage: (offset: number, limi
   return { list, setList, loadMore, loadingMore, moreFailed, update, retry };
 }
 
-function Section({ title, count, locale, children }: { title: string; count?: number; locale: Locale; children: ReactNode }) {
+/** A stale refusal whose row has left the list: its section shows the message the prompt can no longer (#920). */
+function useStaleNotice<T extends { id: string }>(list: ListState<T>) {
+  const [refused, setRefused] = useState<{ id: string; message: ReasonError } | null>(null);
+  const gone = refused !== null && list.state !== "loading" && staleRowGone(refused.id, list.state === "ready" ? list.nodes : null);
+  return {
+    notice: gone ? refused.message : null,
+    refuse: (id: string, message: ReasonError) => setRefused({ id, message }),
+    clear: () => setRefused(null),
+  };
+}
+
+function Section({
+  title,
+  count,
+  notice,
+  locale,
+  children,
+}: {
+  title: string;
+  count?: number;
+  notice?: ReasonError | null;
+  locale: Locale;
+  children: ReactNode;
+}) {
   const id = useId();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const noticed = notice != null;
+  useEffect(() => {
+    if (noticed) focusIfLost(heading.current); // the row and its prompt are gone
+  }, [noticed]);
   return (
     <Card as="section" aria-labelledby={id} className="p-4 sm:p-6">
       <div className="mb-4 flex flex-wrap items-baseline gap-3">
-        <SectionTitle id={id}>{title}</SectionTitle>
+        <SectionTitle ref={heading} id={id} tabIndex={-1}>
+          {title}
+        </SectionTitle>
         {count !== undefined && <span className="text-sm text-muted">{t(locale, "admin.count", { n: count })}</span>}
       </div>
+      {notice && (
+        <div role="alert" className="mb-3">
+          <FormError>{t(locale, notice.key, notice.vars)}</FormError>
+        </div>
+      )}
       {children}
     </Card>
   );
@@ -302,9 +338,10 @@ function ReportsSection({ locale, onModerated, version }: { locale: Locale; onMo
   const { list, loadMore, loadingMore, moreFailed, update, retry } = useAdminList(fetchPage, version);
   const [acting, setActing] = useState<{ id: string; action: ReportResolution } | null>(null);
   const { busy, run } = useListBusy();
+  const stale = useStaleNotice(list);
 
   return (
-    <Section title={t(locale, "admin.reports")} count={list.state === "ready" ? list.total : undefined} locale={locale}>
+    <Section title={t(locale, "admin.reports")} count={list.state === "ready" ? list.total : undefined} notice={stale.notice} locale={locale}>
       <ListBody list={list} empty="admin.reportsEmpty" locale={locale} onMore={loadMore} onRetry={retry} loadingMore={loadingMore} moreFailed={moreFailed}>
         {(nodes) => (
           <table className="w-full min-w-[40rem] border-collapse text-sm">
@@ -324,8 +361,9 @@ function ReportsSection({ locale, onModerated, version }: { locale: Locale; onMo
                   locale={locale}
                   busy={busy}
                   acting={acting?.id === r.id ? acting.action : null}
-                  onAct={(action) => setActing({ id: r.id, action })}
-                  onCancel={() => setActing(null)}
+                  onAct={(action) => (stale.clear(), setActing({ id: r.id, action }))}
+                  onCancel={() => (stale.clear(), setActing(null))}
+                  onStale={(message) => stale.refuse(r.id, message)}
                   onResolve={async (action, reason, row) => {
                     const res = await run(() => request(RESOLVE_REPORT, { id: r.id, action, ...(reason ? { reason } : {}) }));
                     focusAfterRemoval(row); // the row goes: keep the admin's place (#405)
@@ -387,6 +425,7 @@ function ReportRow({
   busy,
   onAct,
   onCancel,
+  onStale,
   onResolve,
 }: {
   report: AdminReport;
@@ -395,6 +434,7 @@ function ReportRow({
   busy: boolean;
   onAct: (a: ReportResolution) => void;
   onCancel: () => void;
+  onStale: (message: ReasonError) => void;
   onResolve: (a: ReportResolution, reason: string, row: HTMLTableRowElement | null) => Promise<void>;
 }) {
   const row = useRef<HTMLTableRowElement>(null);
@@ -443,6 +483,7 @@ function ReportRow({
               required={acting === "REMOVE"}
               onConfirm={(reason) => onResolve(acting, reason, row.current)}
               onCancel={() => (back(), onCancel())}
+              onStale={onStale}
             />
           </td>
         </tr>
@@ -464,14 +505,16 @@ function UsersSection({ locale, onModerated, version }: { locale: Locale; onMode
   const { list, setList, loadMore, loadingMore, moreFailed, update, retry } = useAdminList(fetchPage, adminListKey(searchKey, version));
   const [acting, setActing] = useState<string | null>(null);
   const { busy, run } = useListBusy();
+  const stale = useStaleNotice(list);
 
   return (
-    <Section title={t(locale, "admin.users")} count={list.state === "ready" ? list.total : undefined} locale={locale}>
+    <Section title={t(locale, "admin.users")} count={list.state === "ready" ? list.total : undefined} notice={stale.notice} locale={locale}>
       <p className="mb-3 text-sm text-muted">{t(locale, "admin.suspendUserNote")}</p>
       <SearchForm
         locale={locale}
         placeholder="admin.searchUsers"
         onSearch={(q) => {
+          stale.clear();
           setList({ state: "loading" });
           setSearchState((cur) => submitSearch(cur, q)); // the same query again refetches too (#437)
         }}
@@ -497,8 +540,9 @@ function UsersSection({ locale, onModerated, version }: { locale: Locale; onMode
                   canAct={u.role !== "ADMIN"}
                   acting={acting === u.id}
                   busy={busy}
-                  onAct={() => setActing(u.id)}
-                  onCancel={() => setActing(null)}
+                  onAct={() => (stale.clear(), setActing(u.id))}
+                  onCancel={() => (stale.clear(), setActing(null))}
+                  onStale={(message) => stale.refuse(u.id, message)}
                   onConfirm={async (reason, suspend) => {
                     const r = await run(async () =>
                       !suspend
@@ -539,13 +583,15 @@ function ShopsSection({ locale, onModerated, version }: { locale: Locale; onMode
   const { list, setList, loadMore, loadingMore, moreFailed, update, retry } = useAdminList(fetchPage, adminListKey(searchKey, version));
   const [acting, setActing] = useState<string | null>(null);
   const { busy, run } = useListBusy();
+  const stale = useStaleNotice(list);
 
   return (
-    <Section title={t(locale, "admin.shops")} count={list.state === "ready" ? list.total : undefined} locale={locale}>
+    <Section title={t(locale, "admin.shops")} count={list.state === "ready" ? list.total : undefined} notice={stale.notice} locale={locale}>
       <SearchForm
         locale={locale}
         placeholder="admin.searchShops"
         onSearch={(q) => {
+          stale.clear();
           setList({ state: "loading" });
           setSearchState((cur) => submitSearch(cur, q)); // the same query again refetches too (#437)
         }}
@@ -571,8 +617,9 @@ function ShopsSection({ locale, onModerated, version }: { locale: Locale; onMode
                   canAct
                   acting={acting === s.id}
                   busy={busy}
-                  onAct={() => setActing(s.id)}
-                  onCancel={() => setActing(null)}
+                  onAct={() => (stale.clear(), setActing(s.id))}
+                  onCancel={() => (stale.clear(), setActing(null))}
+                  onStale={(message) => stale.refuse(s.id, message)}
                   onConfirm={async (reason, suspend) => {
                     const r = await run(async () =>
                       !suspend
@@ -619,6 +666,7 @@ function SuspendRow({
   busy,
   onAct,
   onCancel,
+  onStale,
   onConfirm,
 }: {
   /** `data-row`, so "load more" can focus the first row it added (#510). */
@@ -632,6 +680,7 @@ function SuspendRow({
   busy: boolean;
   onAct: () => void;
   onCancel: () => void;
+  onStale: (message: ReasonError) => void;
   /** `suspend` is the action the prompt was opened for, not the row's state now: after a stale refusal reloads
    * the row (another admin acted), a second Confirm must not send the opposite action (#652). */
   onConfirm: (reason: string, suspend: boolean) => Promise<void>;
@@ -665,6 +714,7 @@ function SuspendRow({
                 return onConfirm(reason, suspend);
               }}
               onCancel={() => (back(), onCancel())}
+              onStale={onStale}
             />
           </td>
         </tr>
@@ -685,9 +735,10 @@ function TakenDownSection({ locale, onModerated, version }: { locale: Locale; on
   const { list, loadMore, loadingMore, moreFailed, update, retry } = useAdminList<TakenDownCoffee>(fetchPage, version);
   const [acting, setActing] = useState<string | null>(null);
   const { busy, run } = useListBusy();
+  const stale = useStaleNotice(list);
 
   return (
-    <Section title={t(locale, "admin.takenDown")} count={list.state === "ready" ? list.total : undefined} locale={locale}>
+    <Section title={t(locale, "admin.takenDown")} count={list.state === "ready" ? list.total : undefined} notice={stale.notice} locale={locale}>
       <p className="mb-4 text-sm text-muted">{t(locale, "admin.takenDownNote")}</p>
       <ListBody list={list} empty="admin.takenDownEmpty" locale={locale} onMore={loadMore} onRetry={retry} loadingMore={loadingMore} moreFailed={moreFailed}>
         {(nodes) => (
@@ -708,8 +759,9 @@ function TakenDownSection({ locale, onModerated, version }: { locale: Locale; on
                   locale={locale}
                   acting={acting === c.id}
                   busy={busy}
-                  onAct={() => setActing(c.id)}
-                  onCancel={() => setActing(null)}
+                  onAct={() => (stale.clear(), setActing(c.id))}
+                  onCancel={() => (stale.clear(), setActing(null))}
+                  onStale={(message) => stale.refuse(c.id, message)}
                   onConfirm={async (reason, row) => {
                     await run(() => request(RESTORE_COFFEE, { id: c.id, reason }));
                     focusAfterRemoval(row); // the row goes: keep the admin's place (#405)
@@ -734,6 +786,7 @@ function TakenDownRow({
   busy,
   onAct,
   onCancel,
+  onStale,
   onConfirm,
 }: {
   coffee: TakenDownCoffee;
@@ -742,6 +795,7 @@ function TakenDownRow({
   busy: boolean;
   onAct: () => void;
   onCancel: () => void;
+  onStale: (message: ReasonError) => void;
   onConfirm: (reason: string, row: HTMLTableRowElement | null) => Promise<void>;
 }) {
   const row = useRef<HTMLTableRowElement>(null);
@@ -774,6 +828,7 @@ function TakenDownRow({
               required
               onConfirm={(reason) => onConfirm(reason, row.current)}
               onCancel={() => (back(), onCancel())}
+              onStale={onStale}
             />
           </td>
         </tr>

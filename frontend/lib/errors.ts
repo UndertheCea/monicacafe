@@ -101,6 +101,15 @@ export function rateLimitMessage(retryAfter?: number): RateLimitMessage {
   return { key: m === 1 ? "error.rateLimitedMin.one" : "error.rateLimitedMin.other", vars: { n: m } };
 }
 
+/** Message for a failed page load: a rate-limited one says how long to wait (#925), the rest as `loadErrorKey`. */
+export function loadErrorMessage(
+  code: string,
+  retryAfter?: number,
+): RateLimitMessage | { key: ReturnType<typeof loadErrorKey>; vars?: undefined } {
+  if (code === "RATE_LIMITED") return rateLimitMessage(retryAfter);
+  return { key: loadErrorKey(code) };
+}
+
 /**
  * Message for a failed save / follow toggle (#779). NOT_FOUND means the coffee was
  * unpublished or the shop suspended since the page loaded, so "try again" can't help.

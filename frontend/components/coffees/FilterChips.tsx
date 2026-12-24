@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ChipNav } from "./ChipNav";
 import { priceChipLabel, type FilterChip } from "@/lib/filterChips";
 import { t, type Locale } from "@/lib/i18n/dict";
 
@@ -41,11 +42,11 @@ export function chipLabel(locale: Locale, c: FilterChip, names?: Map<string, str
   }
 }
 
-// Plain links (no JavaScript): each drops one filter and returns to page 1.
+// Plain links (no JavaScript needed): each drops one filter and returns to page 1.
 export function FilterChips({ locale, chips, names, clearHref }: Props) {
   if (chips.length === 0) return null;
   return (
-    <nav aria-label={t(locale, "chip.active")} className="mb-4">
+    <ChipNav label={t(locale, "chip.active")}>
       <ul className="flex flex-wrap items-center gap-2">
         {chips.map((c) => {
           const label = chipLabel(locale, c, names);
@@ -53,6 +54,7 @@ export function FilterChips({ locale, chips, names, clearHref }: Props) {
             <li key={c.kind}>
               <Link
                 href={c.href}
+                data-chip
                 aria-label={t(locale, "chip.remove", { label })}
                 className="inline-flex items-center min-h-11 gap-1.5 rounded-full border border-line bg-white px-3 text-sm text-ink motion-safe:transition-colors hover:border-ink"
               >
@@ -72,6 +74,6 @@ export function FilterChips({ locale, chips, names, clearHref }: Props) {
           </li>
         )}
       </ul>
-    </nav>
+    </ChipNav>
   );
 }

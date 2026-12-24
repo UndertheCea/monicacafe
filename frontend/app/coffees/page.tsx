@@ -139,9 +139,9 @@ export default async function CoffeesPage({ searchParams }: { searchParams: Prom
         <section>
           {/* Always an h2 before the h3 cards: below md the "Filters" h2 is hidden (#715). */}
           {q ? (
-            <SectionTitle className="mb-1">{t(locale, "coffees.results", { q })}</SectionTitle>
+            <SectionTitle className="mb-1" data-results-heading tabIndex={-1}>{t(locale, "coffees.results", { q })}</SectionTitle>
           ) : (
-            <SectionTitle className="sr-only">{t(locale, "coffees.resultsAll")}</SectionTitle>
+            <SectionTitle className="sr-only" data-results-heading tabIndex={-1}>{t(locale, "coffees.resultsAll")}</SectionTitle>
           )}
           <p aria-live="polite" className="mb-4 text-sm text-muted">{t(locale, pluralKey("coffees.count", list.total), { n: list.total })}</p>
           <FilterChips locale={locale} chips={chips} names={names} clearHref={clearFiltersHref(q, sort)} />

@@ -103,8 +103,13 @@ export default async function ShopsPage({ searchParams }: { searchParams: Promis
       )}
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div aria-live="polite">
-          {q && <SectionTitle>{t(locale, "shops.results", { q })}</SectionTitle>}
-          <p className="text-sm text-muted">{t(locale, pluralKey("shops.count", shops.total), { n: shops.total })}</p>
+          {q && (
+            <SectionTitle data-results-heading tabIndex={-1}>
+              {t(locale, "shops.results", { q })}
+            </SectionTitle>
+          )}
+          {/* Without a search there is no heading: the count takes focus after the city chip (#918). */}
+          <p {...(q ? {} : { "data-results-heading": true, tabIndex: -1 })} className="text-sm text-muted">{t(locale, pluralKey("shops.count", shops.total), { n: shops.total })}</p>
         </div>
         {/* Hidden only while the platform has a single shop and nobody searched. */}
         {/* Keyed so a soft navigation (e.g. the drawer's Shops link) shows the URL's values (#862). */}

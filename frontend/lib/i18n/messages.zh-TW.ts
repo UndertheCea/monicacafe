@@ -352,6 +352,7 @@ export const zhTW = {
   "shops.coffeesCount.other": "{n} 款咖啡",
   "shops.noCoffees": "這間店家尚未上架咖啡",
   "shops.archive": "已售完 · 封存",
+  "shops.archivePages": "售完咖啡分頁",
   "shops.allSoldOut": "目前沒有現貨，售完的咖啡在下方封存區",
   "shops.back": "← 返回店家列表",
   "shops.openInMaps": "在 Google 地圖開啟",

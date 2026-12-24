@@ -98,6 +98,8 @@ func TestAbusiveQueriesAreRefused(t *testing.T) {
 	}
 	anon.expectCode(graph.CodeBadInput, `{ shops(city: "`+strings.Repeat("台", 41)+`") { total } }`, nil)
 	anon.expectCode(graph.CodeBadInput, `{ coffees(filter: {flavorNote: "`+strings.Repeat("x", 31)+`"}) { total } }`, nil)
+	// A wrapped ID other than {…} never reaches SQL as a 22P02 (#908).
+	anon.expectCode(graph.CodeBadInput, `{ coffees(filter: {originCountryId: "x00000000-0000-0000-0000-000000000000y"}) { total } }`, nil)
 }
 
 func TestIPRateLimit(t *testing.T) {

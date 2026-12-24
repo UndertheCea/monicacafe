@@ -628,8 +628,8 @@ if [[ "${SMOKE_UPLOAD:-1}" != "0" ]]; then
     thumb_payload="smoke-thumb-$run"
     tsize=${#thumb_payload}
     tup=$(gql "$token" "$(printf '{"query":"mutation($in: ImageUploadInput!) { createImageUpload(input: $in) { publicUrl thumbnail { uploadUrl publicUrl } } }","variables":{"in":{"kind":"SHOP_LOGO","targetId":"%s","contentType":"image/png","byteSize":%d,"thumbnailByteSize":%d}}}' "$shop_id" "$size" "$tsize")")
-    thumb_put=$(grep -o '"uploadUrl":"[^"]*"' <<<"$tup" | head -1 | cut -d'"' -f4 | sed 's/\\u0026/\&/g')
-    thumb_pub=$(grep -o '"publicUrl":"[^"]*"' <<<"$tup" | sed -n 2p | cut -d'"' -f4)
+    thumb_put=$(grep -o '"uploadUrl":"[^"]*"' <<<"$tup" | head -1 | cut -d'"' -f4 | sed 's/\\u0026/\&/g' || true)
+    thumb_pub=$(grep -o '"publicUrl":"[^"]*"' <<<"$tup" | sed -n 2p | cut -d'"' -f4 || true)
     orig_pub=$(field publicUrl <<<"$tup")
     tcode=$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 -X PUT -H 'Content-Type: image/webp' --data-binary "$thumb_payload" "$thumb_put") || tcode="000"
     tgot=$(curl -s --max-time 15 "$thumb_pub") || tgot=""
@@ -643,8 +643,8 @@ if [[ "${SMOKE_UPLOAD:-1}" != "0" ]]; then
     mid_payload="smoke-mid-$run"
     msize=${#mid_payload}
     mup=$(gql "$token" "$(printf '{"query":"mutation($in: ImageUploadInput!) { createImageUpload(input: $in) { publicUrl mid { uploadUrl publicUrl } } }","variables":{"in":{"kind":"SHOP_LOGO","targetId":"%s","contentType":"image/png","byteSize":%d,"midByteSize":%d}}}' "$shop_id" "$size" "$msize")")
-    mid_put=$(grep -o '"uploadUrl":"[^"]*"' <<<"$mup" | head -1 | cut -d'"' -f4 | sed 's/\\u0026/\&/g')
-    mid_pub=$(grep -o '"publicUrl":"[^"]*"' <<<"$mup" | sed -n 2p | cut -d'"' -f4)
+    mid_put=$(grep -o '"uploadUrl":"[^"]*"' <<<"$mup" | head -1 | cut -d'"' -f4 | sed 's/\\u0026/\&/g' || true)
+    mid_pub=$(grep -o '"publicUrl":"[^"]*"' <<<"$mup" | sed -n 2p | cut -d'"' -f4 || true)
     mid_orig=$(field publicUrl <<<"$mup")
     mcode=$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 -X PUT -H 'Content-Type: image/webp' --data-binary "$mid_payload" "$mid_put") || mcode="000"
     mgot=$(curl -s --max-time 15 "$mid_pub") || mgot=""

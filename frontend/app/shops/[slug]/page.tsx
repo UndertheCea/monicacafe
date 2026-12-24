@@ -207,6 +207,7 @@ export default async function ShopPage({
                 pages={pageCount(archive.total)}
                 base={`/shops/${shop.slug}`}
                 hrefFor={(p) => shopPageHref(shop.slug, { ...at, archive: p }, "archive")}
+                label={t(locale, "shops.archivePages")}
               />
             </section>
           )}

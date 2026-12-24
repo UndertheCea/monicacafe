@@ -96,9 +96,10 @@ export function CoffeeDetailView({
         {actions}
         {/* Not on the seller's draft preview: only published coffees can be reported (#225). */}
         {coffee.isPublished && (
-          <p className="mt-2">
+          // A <div>, not a <p>: the button brings its <dialog> (div, h2, form) with it (#911).
+          <div className="mt-2">
             <ReportButton targetType="COFFEE" targetId={coffee.id} shopId={coffee.shop.id} locale={locale} />
-          </p>
+          </div>
         )}
 
         <Card as="dl" className="mt-6 grid grid-cols-2 gap-4 p-6">

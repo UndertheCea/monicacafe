@@ -15,6 +15,34 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 147 — 2026-12-24 — audit: GET-query UTF-8, wrapped UUIDs, smoke pipefail, pager landmarks, picker language (seven slices)
+PR: #912
+
+No session PR was open (dependabot's #891 / #892 only); no question has a new owner answer; #219, #223, #226 stay blocked.
+Nothing was pickable. Four Sonnet audits: GraphQL validation vs DB constraints (two INTERNAL errors on anonymous reads); shell scripts
+(one smoke.sh exit); worker / sweeps / stock holds (clean); frontend pages outside recent audits (two small findings + one nesting nit).
+
+### Shipped (one line per slice: area — what — key files)
+- #905 cross-cutting — backup image on `alpine:3.25.1`, as the backend image (`scripts/backup.Dockerfile`; dependabot's #891).
+- #906 cross-cutting — `smoke.sh`'s thumbnail / mid presign extractions end in `|| true`, so a failed presign prints its FAIL line
+  instead of ending the script under pipefail.
+- #907 backend — `badString` refuses invalid UTF-8: a raw `%FF` in a GET query literal reached SQL (22021) as INTERNAL (`graph/server.go`).
+- #908 backend — `isUUID` takes a 38-character ID only as `{…}`; `x…y` passed `uuid.Parse` and coffee list filters returned INTERNAL
+  (`graph/helpers.go`, integration case in `query_limits_integration_test.go`).
+- #909 frontend — the sold-out archive pager on /shops/[slug] has its own landmark name (`Pagination` `label`, `shops.archivePages`). Sonnet sub-agent.
+- #910 frontend — the dashboard location picker relabels its zoom buttons and pin after a language switch (`LocationPicker.tsx`). Sonnet sub-agent.
+- #911 frontend — the coffee page's report button sits in a `<div>`, not a `<p>` (its dialog holds div / h2 / form).
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, build, vet, `go test ./...` with integration tests (`TEST_DATABASE_URL`, DB from `test_db.sh`) on a local **PostgreSQL 16**;
+  #907's and #908's cases fail on the old code; frontend `tsc`, lint, `npm test` (651 pass), `npm run build`; `docker compose config`; check_brief.
+- Not run: `go test -race`, Docker stack / smoke / e2e (no Docker daemon; CI's `stack` runs them, incl. #905's image and #906).
+  #909–#911 weren't exercised in a browser; #909 / #910 have source-level tests.
+
+### Decisions / deferred (anything the next session or the owner should know)
+- When orders release several holds in one transaction, release them in `ReserveLines`' coffee-then-option order (worker audit note).
+- `mapErr` has no case for 22021 / 23514; no input reaches them now that `badString` checks UTF-8.
+
 ## Session 146 — 2026-12-23 — audit of sessions 141–145's fixes: /cart freeze, dashboard "Saved", reorder refetch, admin full-width search (four slices)
 PR: #904
 

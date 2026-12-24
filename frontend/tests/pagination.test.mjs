@@ -1,6 +1,8 @@
 // Pager shortcuts (lib/pagination.ts) and the post-register greeting (lib/welcome.ts). Run with `npm test`.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { DICTS, LOCALES } from "../lib/i18n/dict.ts";
 import { beyondEnd, clampPage, MAX_PAGE, pagerShortcuts, pastLastPage, showPager } from "../lib/pagination.ts";
 import { WELCOME_KEY, rememberWelcome, sessionStore, takeWelcome } from "../lib/welcome.ts";
 
@@ -115,4 +117,17 @@ test("showPager hides the pager on single pages and past the last page (#399)", 
     [50, 3, false],
   ];
   for (const [page, pages, want] of cases) assert.equal(showPager(page, pages), want, `${page} of ${pages}`);
+});
+
+test("a shop page's two pagers are differently named landmarks (#909)", () => {
+  const read = (f) => readFileSync(new URL(f, import.meta.url), "utf8");
+  assert.match(read("../components/Pagination.tsx"), /aria-label=\{label \?\? t\(locale, "page\.nav"\)\}/);
+  const pagers = read("../app/shops/[slug]/page.tsx").match(/<Pagination\b[\s\S]*?\n\s*\/>/g);
+  assert.equal(pagers.length, 2);
+  assert.doesNotMatch(pagers[0], /label=/);
+  assert.match(pagers[1], /label=\{t\(locale, "shops\.archivePages"\)\}/);
+  for (const l of LOCALES) {
+    assert.ok(DICTS[l]["shops.archivePages"]?.trim(), l);
+    assert.notEqual(DICTS[l]["shops.archivePages"], DICTS[l]["page.nav"], l);
+  }
 });

@@ -308,6 +308,11 @@ func checkStringArgs(set ast.SelectionSet, vars map[string]any) *gqlerror.Error 
 func badString(v any) string {
 	switch x := v.(type) {
 	case string:
+		// A GET query string is not JSON-decoded, so raw invalid UTF-8
+		// (%FF) reached SQL as 22021 → INTERNAL (#907).
+		if !utf8.ValidString(x) {
+			return "is not valid text"
+		}
 		if utf8.RuneCountInString(x) > MaxStringArg {
 			return fmt.Sprintf("must be at most %d characters", MaxStringArg)
 		}

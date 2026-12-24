@@ -152,20 +152,23 @@ var ErrPriceMoved = errors.New("store: price changed again")
 
 // AcceptCartPrice sets a line's price snapshot to the option's price today,
 // only while that price equals expected (what the buyer was shown, #371).
-// ErrNotFound if the line isn't the buyer's; ErrPriceMoved if the price
+// ErrNotFound if the line isn't the buyer's or its coffee is hidden (the
+// buyer may not learn a draft's price, #913); ErrPriceMoved if the price
 // changed since.
 func (s *Store) AcceptCartPrice(ctx context.Context, userID, id string, expected int64) error {
 	var current int64
 	err := s.db.QueryRow(ctx, `
 		WITH upd AS (
 			UPDATE cart_items ci SET price_twd = v.price_twd, updated_at = now()
-			FROM variants v
+			FROM variants v JOIN coffees c ON c.id = v.coffee_id
 			WHERE v.id = ci.variant_id AND ci.user_id = $1 AND ci.id = $2 AND v.price_twd = $3
+				AND `+publicCoffee+`
 			RETURNING ci.price_twd)
 		SELECT price_twd FROM upd
 		UNION ALL
 		SELECT v.price_twd FROM cart_items ci JOIN variants v ON v.id = ci.variant_id
-		WHERE ci.user_id = $1 AND ci.id = $2 AND NOT EXISTS (SELECT 1 FROM upd)`,
+		JOIN coffees c ON c.id = v.coffee_id
+		WHERE ci.user_id = $1 AND ci.id = $2 AND `+publicCoffee+` AND NOT EXISTS (SELECT 1 FROM upd)`,
 		userID, id, expected).Scan(&current)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrNotFound

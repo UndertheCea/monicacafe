@@ -1,6 +1,7 @@
 package graph_test
 
 import (
+	"context"
 	"fmt"
 	"testing"
 	"time"
@@ -81,4 +82,79 @@ func TestSellerCannotTouchOtherShop(t *testing.T) {
 	if len(co.Variants) != 1 || co.Variants[0].ID != variantID || co.Variants[0].PriceTwd != 450 || co.Variants[0].Stock != 7 {
 		t.Fatalf("options changed: %+v", co.Variants)
 	}
+}
+
+// TestOtherShopDraftIsNotFound (#914): another shop's draft answers seller
+// mutations NOT_FOUND, like an id that doesn't exist, so its existence can't
+// be probed. Requires TEST_DATABASE_URL.
+func TestOtherShopDraftIsNotFound(t *testing.T) {
+	url, pool := newTestServer(t)
+	run := fmt.Sprintf("%d", time.Now().UnixNano())
+	a, _ := register(t, url, "drafta+"+run+"@example.com")
+	b, _ := register(t, url, "draftb+"+run+"@example.com")
+	anon := &gqlClient{t: t, url: url}
+	a.mustDo(`mutation($in: CreateShopInput!) { createShop(input: $in) { id } }`,
+		map[string]any{"in": map[string]any{"slug": "drafta-" + run, "name": "草稿測試", "description": "", "city": "高雄市"}}, nil)
+	var refs struct {
+		OriginCountries   []struct{ ID string }
+		ProcessingMethods []struct{ ID string }
+	}
+	anon.mustDo(`{ originCountries { id } processingMethods { id } }`, nil, &refs)
+	var created struct {
+		CreateCoffee struct {
+			ID       string
+			Variants []struct{ ID string }
+		}
+	}
+	a.mustDo(`mutation($in: CreateCoffeeInput!) { createCoffee(input: $in) { id variants { id } } }`,
+		map[string]any{"in": withEssentials(t, map[string]any{
+			"name": "Draft Of A", "description": "", "roastLevel": "MEDIUM", "flavorNotes": []string{"Citrus"},
+			"originCountryId": refs.OriginCountries[0].ID, "processingMethodId": refs.ProcessingMethods[0].ID,
+			"variants": []map[string]any{{"grind": "WHOLE_BEAN", "weightG": 200, "priceTwd": 450, "stock": 7}},
+		})}, &created)
+	coffeeID, variantID := created.CreateCoffee.ID, created.CreateCoffee.Variants[0].ID
+
+	for name, tc := range map[string]struct {
+		query string
+		vars  map[string]any
+	}{
+		"publishCoffee": {`mutation($id: ID!) { publishCoffee(id: $id) { id } }`, map[string]any{"id": coffeeID}},
+		"updateVariant": {`mutation($id: ID!) { updateVariant(id: $id, input: {priceTwd: 1, stock: 0}) { id } }`, map[string]any{"id": variantID}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			b.t = t
+			defer func() { b.t = nil }()
+			b.expectCode(graph.CodeNotFound, tc.query, tc.vars)
+		})
+	}
+	b.t = t
+	// The answer is the same, message and all, as for ids that don't exist (#915).
+	const missing = "00000000-0000-0000-0000-000000000000"
+	same := func(query string, hidden, random map[string]any) {
+		t.Helper()
+		h, r := b.do(query, hidden, nil), b.do(query, random, nil)
+		if len(h.Errors) == 0 || len(r.Errors) == 0 || h.Errors[0].Message != r.Errors[0].Message ||
+			h.Errors[0].Extensions["code"] != r.Errors[0].Extensions["code"] {
+			t.Fatalf("hidden %+v vs missing %+v", h.Errors, r.Errors)
+		}
+	}
+	same(`mutation($id: ID!) { deleteVariant(id: $id) }`, map[string]any{"id": variantID}, map[string]any{"id": missing})
+	same(`mutation($id: ID!) { updateVariant(id: $id, input: {stock: 1}) { id } }`, map[string]any{"id": variantID}, map[string]any{"id": missing})
+	same(`mutation($id: ID!) { unpublishCoffee(id: $id) { id } }`, map[string]any{"id": coffeeID}, map[string]any{"id": missing})
+
+	// A suspended shop reads as missing to others too (#916); its owner is
+	// still told it is suspended.
+	var shopID string
+	if err := pool.QueryRow(context.Background(), `UPDATE shops SET suspended_at = now()
+		WHERE slug = $1 RETURNING id`, "drafta-"+run).Scan(&shopID); err != nil {
+		t.Fatal(err)
+	}
+	same(`mutation($id: ID!) { updateShop(id: $id, input: {name: "x"}) { id } }`, map[string]any{"id": shopID}, map[string]any{"id": missing})
+	same(`mutation($id: ID!) { reorderShopCoffees(shopId: $id, coffeeIds: []) { id } }`, map[string]any{"id": shopID}, map[string]any{"id": missing})
+	a.expectCode(graph.CodeShopSuspended, `mutation($id: ID!) { updateShop(id: $id, input: {name: "x"}) { id } }`, map[string]any{"id": shopID})
+	if _, err := pool.Exec(context.Background(), `UPDATE shops SET suspended_at = NULL WHERE id = $1`, shopID); err != nil {
+		t.Fatal(err)
+	}
+	// The owner still reaches the draft.
+	a.mustDo(`mutation($id: ID!) { publishCoffee(id: $id) { id } }`, map[string]any{"id": coffeeID}, nil)
 }

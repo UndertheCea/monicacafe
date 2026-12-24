@@ -51,7 +51,7 @@ func TestCart(t *testing.T) {
 		return co.CreateCoffee.ID, co.CreateCoffee.Variants[0].ID
 	}
 	_, few := newCoffee("Few", true, 3)
-	_, many := newCoffee("Many", true, 100)
+	manyCoffee, many := newCoffee("Many", true, 100)
 	_, draft := newCoffee("Draft", false, 5)
 
 	const cartFields = `items { id quantity priceTwd addedPriceTwd priceChanged available lineTotalTwd variant { id } coffee { name } } subtotalTwd itemCount`
@@ -158,6 +158,34 @@ func TestCart(t *testing.T) {
 		t.Fatalf("after remove: %+v", r.RemoveFromCart)
 	}
 	buyer.expectCode(graph.CodeNotFound, remove, map[string]any{"id": fewLine})
+
+	// The seller hides the coffee and edits the draft: the buyer's line keeps
+	// the price it was added at, with no stock, and accepting the draft's
+	// price is refused, so the cart doesn't reveal it (#913).
+	seller.mustDo(`mutation($id: ID!) { unpublishCoffee(id: $id) { id } }`, map[string]any{"id": manyCoffee}, nil)
+	seller.mustDo(`mutation($id: ID!) { updateVariant(id: $id, input: { priceTwd: 777, stock: 42 }) { id } }`, map[string]any{"id": many}, nil)
+	var hid struct {
+		Cart struct {
+			Items []struct {
+				PriceTwd     int
+				PriceChanged bool
+				Available    bool
+				Coffee       *struct{ ID string }
+				Variant      struct {
+					PriceTwd int
+					Stock    int
+					OnSale   bool
+				}
+			}
+		}
+	}
+	buyer.mustDo(`{ cart { items { priceTwd priceChanged available coffee { id } variant { priceTwd stock onSale } } } }`, nil, &hid)
+	if l := hid.Cart.Items[0]; l.PriceTwd != 500 || l.PriceChanged || l.Available || l.Coffee != nil ||
+		l.Variant.PriceTwd != 500 || l.Variant.Stock != 0 || l.Variant.OnSale {
+		t.Fatalf("hidden coffee's line: %+v", l)
+	}
+	buyer.expectCode(graph.CodeNotFound, accept, map[string]any{"id": manyLine, "p": 777})
+	buyer.expectCode(graph.CodeNotFound, accept, map[string]any{"id": manyLine, "p": 500})
 
 	// The other buyer's cart is their own.
 	var o struct{ Cart cart }

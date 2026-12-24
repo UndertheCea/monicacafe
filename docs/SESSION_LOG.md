@@ -15,6 +15,38 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 148 — 2026-12-24 — audit: hidden coffees in carts and seller errors, focus after search / chips / lost session (seven slices)
+PR: #921
+
+No session PR was open (dependabot's #892 only: TypeScript 7 still fails the frontend job); no question has a new owner answer; #219,
+#223, #226 stay blocked. Nothing was pickable; direct Go / npm dependencies current, `npm audit` 0. Five Sonnet audits: dataloaders +
+field privacy (one cart leak, one oracle), SEO / JSON-LD (clean), `lib/` helpers (clean), existence oracles across the API (two more),
+keyboard focus after actions (ten cases: three fixed here, the rest in #920).
+
+### Shipped (one line per slice: area — what — key files)
+- #913 backend — a cart line whose coffee is hidden (draft, taken down, shop suspended) shows the price it was added at, no stock, not
+  on sale, the line's own time; `acceptCartPrice` on it is NOT_FOUND, so a guessed draft price isn't confirmed (`graph/cart.go`, `store/cart.go`).
+- #914 backend — `ownedCoffee`: another shop's non-public coffee is NOT_FOUND, not FORBIDDEN (`mayManageShop` shares the shop checks).
+- #915 backend — `ownedVariant` says "variant not found" for an option of such a coffee, exactly as for a random id.
+- #916 backend — `mayManageShop`: another owner's suspended shop is NOT_FOUND "shop not found"; its owner still gets SHOP_SUSPENDED.
+- #917 frontend — header search: a submit or navigation that closes the panel puts focus on the search icon (`SearchToggle.tsx`, `lib/searchPanel.ts`). Sonnet sub-agent.
+- #918 frontend — following a filter chip / "Clear all" focuses the chip now in its place, else the results heading (`ChipNav.tsx`, `lib/chipFocus.ts`). Sonnet sub-agent.
+- #919 frontend — inline sign-in: when a form locks, focus moves to the sign-in; after signing in it returns (`SignInAgain.tsx`, `lib/dashboard/sessionFocus.ts`). Sonnet sub-agent.
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, build, vet, `go test ./...` and `go test -race` with integration tests (`TEST_DATABASE_URL`, `test_db.sh`) on a local
+  **PostgreSQL 16**; #913's and #915's cases fail on the old code. Existing tests that expected FORBIDDEN on another shop's draft now expect
+  NOT_FOUND (delete, publish, upload, variant tests). Frontend `tsc`, lint, `npm test` (656 pass), `npm run build`; check_brief.
+- #917–#919 were driven in Chromium by the sub-agent against a local stack (coffee edit page's option editor not driven); no Firefox /
+  Safari. Not run: Docker stack / smoke / e2e (no Docker daemon; CI's `stack` runs them).
+
+### Decisions / deferred (anything the next session or the owner should know)
+- Rule now applied in all seller paths: what a viewer can't see through queries answers exactly like a missing id (code and message).
+  Public coffees and visible shops of others stay FORBIDDEN.
+- A hidden line's grind / weight are still the option's current ones (no snapshot of them); only price, stock, sale state and time are frozen.
+- On /coffees, Back that changes only the query while the search panel is open still drops focus (field remounts, panel stays open).
+- `/login/` with a trailing slash isn't treated as an auth page by `isAuthPath` (needs a hand-made `?next=`); left as is.
+
 ## Session 147 — 2026-12-24 — audit: GET-query UTF-8, wrapped UUIDs, smoke pipefail, pager landmarks, picker language (seven slices)
 PR: #912
 

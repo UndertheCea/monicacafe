@@ -70,7 +70,7 @@ func TestImageUploads(t *testing.T) {
 	// ── Validation & authorisation ──────────────────────────────────────────
 	anon.expectCode(graph.CodeUnauthenticated, uploadQ, in("SHOP_LOGO", shopID, "image/png", 100))
 	other.expectCode(graph.CodeForbidden, uploadQ, in("SHOP_LOGO", shopID, "image/png", 100))
-	other.expectCode(graph.CodeForbidden, uploadQ, in("COFFEE_PHOTO", coffeeID, "image/png", 100))
+	other.expectCode(graph.CodeNotFound, uploadQ, in("COFFEE_PHOTO", coffeeID, "image/png", 100))
 	seller.expectCode(graph.CodeNotFound, uploadQ, in("COFFEE_PHOTO", shopID, "image/png", 100))
 	seller.expectCode(graph.CodeBadInput, uploadQ, in("SHOP_LOGO", shopID, "image/gif", 100))
 	seller.expectCode(graph.CodeBadInput, uploadQ, in("SHOP_LOGO", shopID, "image/svg+xml", 100))

@@ -1,11 +1,12 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { Suspense, useRef, useState } from "react";
+import { Suspense, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { t, type Locale } from "@/lib/i18n/core";
 import { HeaderSearch, HeaderSearchForm } from "./HeaderSearch";
 import { ICON_BUTTON } from "@/lib/ui";
 import { headerSearchValue } from "@/lib/coffeeQuery";
+import { returnToSearchIcon } from "@/lib/searchPanel";
 
 /**
  * The header's search icon (#175; every width since #185): it unfolds the
@@ -23,6 +24,22 @@ export function SearchToggle({ locale, requestSearch }: { locale: Locale; /** Th
     setShownFor(pathname);
     setOpen(false);
   }
+
+  // A search or a navigation closes the panel: focus that was in it goes to the icon, as after Esc (#917).
+  const panel = useRef<HTMLDivElement>(null);
+  // Remembered too, because a remounted or hidden field drops focus before this can look.
+  const hadFocus = useRef(false);
+  const keepFocus = useCallback(() => {
+    const a = document.activeElement;
+    const back = returnToSearchIcon({
+      inPanel: !!panel.current?.contains(a),
+      lost: !a || a === document.body || !a.isConnected,
+      hadFocus: hadFocus.current,
+    });
+    hadFocus.current = false;
+    if (back) summary.current?.focus();
+  }, []);
+  useLayoutEffect(() => keepFocus(), [pathname, keepFocus]);
 
   return (
     <details
@@ -53,11 +70,24 @@ export function SearchToggle({ locale, requestSearch }: { locale: Locale; /** Th
           <path d="M12.5 12.5 17 17" strokeLinecap="round" />
         </svg>
       </summary>
-      <div className="absolute inset-x-0 top-full border-b border-line bg-white px-4 py-3">
+      <div
+        ref={panel}
+        onFocus={() => (hadFocus.current = true)}
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget)) hadFocus.current = false;
+        }}
+        className="absolute inset-x-0 top-full border-b border-line bg-white px-4 py-3"
+      >
         <div className="mx-auto max-w-xl">
         {/* Without JavaScript a streamed boundary stays on its fallback, so it is prefilled from the request (#719). */}
         <Suspense fallback={<HeaderSearchForm locale={locale} defaultValue={headerSearchValue(pathname, requestSearch)} />}>
-          <HeaderSearch locale={locale} onDone={() => setOpen(false)} />
+          <HeaderSearch
+            locale={locale}
+            onDone={() => {
+              keepFocus();
+              setOpen(false);
+            }}
+          />
         </Suspense>
         </div>
       </div>

@@ -343,7 +343,7 @@ func TestMarketplaceFlow(t *testing.T) {
 	if got.Coffee == nil {
 		t.Fatal("draft hidden from its owner")
 	}
-	buyer.expectCode(graph.CodeForbidden, `mutation($id: ID!) { publishCoffee(id: $id) { id } }`, map[string]any{"id": co.ID})
+	buyer.expectCode(graph.CodeNotFound, `mutation($id: ID!) { publishCoffee(id: $id) { id } }`, map[string]any{"id": co.ID}) // a draft reads as missing (#914)
 	seller.mustDo(`mutation($id: ID!) { publishCoffee(id: $id) { isPublished } }`, map[string]any{"id": co.ID}, nil)
 	if found, exact := mapPin(); !found || !exact {
 		t.Fatalf("shopsForMap: pin for %s found=%v exact=%v after publishing", slug, found, exact)

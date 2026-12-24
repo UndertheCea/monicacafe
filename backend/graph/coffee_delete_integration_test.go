@@ -48,7 +48,7 @@ func TestDeleteCoffee(t *testing.T) {
 		code   string
 	}{
 		{"anonymous", anon, draft, graph.CodeUnauthenticated},
-		{"another seller", other, draft, graph.CodeForbidden},
+		{"another seller", other, draft, graph.CodeNotFound}, // a hidden draft reads as missing (#914)
 		{"malformed id", seller, "not-a-uuid", graph.CodeNotFound},
 		{"unknown id", seller, "00000000-0000-0000-0000-000000000000", graph.CodeNotFound},
 	}

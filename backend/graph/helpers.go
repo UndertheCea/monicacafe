@@ -68,6 +68,11 @@ func (r *Resolver) ownedShop(ctx context.Context, c *auth.Claims, shopID string)
 // mayManageShop checks the viewer may change a loaded shop.
 func mayManageShop(c *auth.Claims, sh *store.Shop) error {
 	if sh.OwnerID != c.UserID && !isAdmin(c) {
+		// A suspended shop is hidden from shop(slug:), so to others it
+		// reads as an id that doesn't exist (#916).
+		if sh.SuspendedAt != nil {
+			return errNotFound("shop")
+		}
 		return errForbidden("you do not manage this shop")
 	}
 	// A suspended shop is read-only for its owner (#282); admins may still

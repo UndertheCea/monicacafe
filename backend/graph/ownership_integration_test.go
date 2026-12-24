@@ -1,6 +1,7 @@
 package graph_test
 
 import (
+	"context"
 	"fmt"
 	"testing"
 	"time"
@@ -87,7 +88,7 @@ func TestSellerCannotTouchOtherShop(t *testing.T) {
 // mutations NOT_FOUND, like an id that doesn't exist, so its existence can't
 // be probed. Requires TEST_DATABASE_URL.
 func TestOtherShopDraftIsNotFound(t *testing.T) {
-	url, _ := newTestServer(t)
+	url, pool := newTestServer(t)
 	run := fmt.Sprintf("%d", time.Now().UnixNano())
 	a, _ := register(t, url, "drafta+"+run+"@example.com")
 	b, _ := register(t, url, "draftb+"+run+"@example.com")
@@ -141,6 +142,19 @@ func TestOtherShopDraftIsNotFound(t *testing.T) {
 	same(`mutation($id: ID!) { updateVariant(id: $id, input: {stock: 1}) { id } }`, map[string]any{"id": variantID}, map[string]any{"id": missing})
 	same(`mutation($id: ID!) { unpublishCoffee(id: $id) { id } }`, map[string]any{"id": coffeeID}, map[string]any{"id": missing})
 
+	// A suspended shop reads as missing to others too (#916); its owner is
+	// still told it is suspended.
+	var shopID string
+	if err := pool.QueryRow(context.Background(), `UPDATE shops SET suspended_at = now()
+		WHERE slug = $1 RETURNING id`, "drafta-"+run).Scan(&shopID); err != nil {
+		t.Fatal(err)
+	}
+	same(`mutation($id: ID!) { updateShop(id: $id, input: {name: "x"}) { id } }`, map[string]any{"id": shopID}, map[string]any{"id": missing})
+	same(`mutation($id: ID!) { reorderShopCoffees(shopId: $id, coffeeIds: []) { id } }`, map[string]any{"id": shopID}, map[string]any{"id": missing})
+	a.expectCode(graph.CodeShopSuspended, `mutation($id: ID!) { updateShop(id: $id, input: {name: "x"}) { id } }`, map[string]any{"id": shopID})
+	if _, err := pool.Exec(context.Background(), `UPDATE shops SET suspended_at = NULL WHERE id = $1`, shopID); err != nil {
+		t.Fatal(err)
+	}
 	// The owner still reaches the draft.
 	a.mustDo(`mutation($id: ID!) { publishCoffee(id: $id) { id } }`, map[string]any{"id": coffeeID}, nil)
 }

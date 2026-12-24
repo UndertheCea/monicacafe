@@ -127,6 +127,20 @@ func TestOtherShopDraftIsNotFound(t *testing.T) {
 		})
 	}
 	b.t = t
-	// The owner still reaches it.
+	// The answer is the same, message and all, as for ids that don't exist (#915).
+	const missing = "00000000-0000-0000-0000-000000000000"
+	same := func(query string, hidden, random map[string]any) {
+		t.Helper()
+		h, r := b.do(query, hidden, nil), b.do(query, random, nil)
+		if len(h.Errors) == 0 || len(r.Errors) == 0 || h.Errors[0].Message != r.Errors[0].Message ||
+			h.Errors[0].Extensions["code"] != r.Errors[0].Extensions["code"] {
+			t.Fatalf("hidden %+v vs missing %+v", h.Errors, r.Errors)
+		}
+	}
+	same(`mutation($id: ID!) { deleteVariant(id: $id) }`, map[string]any{"id": variantID}, map[string]any{"id": missing})
+	same(`mutation($id: ID!) { updateVariant(id: $id, input: {stock: 1}) { id } }`, map[string]any{"id": variantID}, map[string]any{"id": missing})
+	same(`mutation($id: ID!) { unpublishCoffee(id: $id) { id } }`, map[string]any{"id": coffeeID}, map[string]any{"id": missing})
+
+	// The owner still reaches the draft.
 	a.mustDo(`mutation($id: ID!) { publishCoffee(id: $id) { id } }`, map[string]any{"id": coffeeID}, nil)
 }

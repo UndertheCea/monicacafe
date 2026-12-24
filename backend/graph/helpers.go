@@ -1055,6 +1055,12 @@ func (r *Resolver) ownedVariant(ctx context.Context, c *auth.Claims, variantID s
 	}
 	co, err := r.ownedCoffee(ctx, c, v.CoffeeID)
 	if err != nil {
+		// Another shop's hidden coffee is NOT_FOUND; say "variant", as for
+		// an id that doesn't exist (#915).
+		var ae *apiError
+		if errors.As(err, &ae) && ae.code == CodeNotFound {
+			return nil, "", errNotFound("variant")
+		}
 		return nil, "", err
 	}
 	return v, co.ShopID, nil

@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 147 — 2026-12-24 — audit: GET-query UTF-8, wrapped UUIDs, smoke pipefail, pager landmarks, picker language (seven slices)
-PR: #PR
+PR: #912
 
 No session PR was open (dependabot's #891 / #892 only); no question has a new owner answer; #219, #223, #226 stay blocked.
 Nothing was pickable. Four Sonnet audits: GraphQL validation vs DB constraints (two INTERNAL errors on anonymous reads); shell scripts

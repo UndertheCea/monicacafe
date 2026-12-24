@@ -46,7 +46,7 @@ test("refreshDelayMs", () => {
 });
 
 test("safeNext refuses the auth pages as a return target (#463)", () => {
-  for (const n of ["/login", "/login?next=%2Fcart", "/register#a", "/menu?from=%2Fx"]) assert.equal(safeNext(n), "/", n);
+  for (const n of ["/login", "/login?next=%2Fcart", "/register#a", "/menu?from=%2Fx", "/login/", "/register/?x=1"]) assert.equal(safeNext(n), "/", n);
   assert.equal(safeNext("/login?next=%2Fcart", "/dashboard"), "/dashboard");
 });
 

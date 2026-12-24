@@ -15,6 +15,34 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 149 — 2026-12-24 — #920 dashboard / admin focus; audit: auth return paths, export events, page errors (six slices)
+PR: #PRNUM
+
+No session PR was open (dependabot's #892 only); no question has a new owner answer; #219, #223, #226 stay blocked. Only #920 was
+pickable. Direct Go / npm dependencies and image pins current. Two Sonnet audits: data export / deletion / paging (one export gap,
+deletion and paging clean) and server-rendered page errors (two bugs); two of Session 148's deferrals became slices.
+
+### Shipped (one line per slice: area — what — key files)
+- #920 frontend — focus after a control unmounts: draft discard → name, shop created → its heading, reload retry → options heading, last
+  photo → gallery heading, 10th option → limit note, stale admin action whose row left → section heading with the message
+  (`focusIfLost`, `staleRowGone`, `tests/actionFocus.test.mjs`). Sonnet sub-agent.
+- #922 frontend — `isAuthPath` ignores trailing slashes, so `?next=/login/` isn't a return target (`lib/auth/token.ts`).
+- #923 frontend — header search updates its field in place on a query-only Back / Forward instead of remounting it (`HeaderSearch.tsx`).
+- #924 backend — the seller's export has `shop.events`: moderation of the shop and its coffees (action, reason, time; no actor) (`store/export.go`).
+- #925 frontend — a rate-limited page load says how long to wait (`loadErrorMessage`, `ErrorState.tsx`).
+- #926 cross-cutting — the proxy rewrites paths with malformed %-escapes (`/shops/%E0`) to the 404 page, with its headers; Next answered a
+  bare 500 (`proxy.ts`, `lib/badPath.ts`).
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, build, vet, `go test -race ./...` with integration tests (`test_db.sh`) on a local **PostgreSQL 16**; #924's case fails on the old
+  code. Frontend `tsc`, lint, `npm test` (668 pass), `npm run build`; #926 checked with `next start` (404 + CSP on four bad paths); check_brief.
+- #920, #923 and #925 weren't driven in a browser (source-level / helper tests only). Not run: Docker stack / smoke / e2e (no Docker
+  daemon; CI's `stack` runs them).
+
+### Decisions / deferred (anything the next session or the owner should know)
+- The export still leaves out `upload_grants` (≤ 24 h of upload sizes) and admin deletions of the user's comments (the comment row is gone).
+- During an outage or a 429, pages answer 200 + `noindex` with the error panel (#426); a 503 would need another mechanism.
+
 ## Session 148 — 2026-12-24 — audit: hidden coffees in carts and seller errors, focus after search / chips / lost session (seven slices)
 PR: #921
 

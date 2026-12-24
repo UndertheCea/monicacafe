@@ -59,15 +59,23 @@ func (r *Resolver) ownedShop(ctx context.Context, c *auth.Claims, shopID string)
 	if err != nil {
 		return nil, err
 	}
+	if err := mayManageShop(c, sh); err != nil {
+		return nil, err
+	}
+	return sh, nil
+}
+
+// mayManageShop checks the viewer may change a loaded shop.
+func mayManageShop(c *auth.Claims, sh *store.Shop) error {
 	if sh.OwnerID != c.UserID && !isAdmin(c) {
-		return nil, errForbidden("you do not manage this shop")
+		return errForbidden("you do not manage this shop")
 	}
 	// A suspended shop is read-only for its owner (#282); admins may still
 	// act on it. Every caller is a mutation.
 	if sh.SuspendedAt != nil && !isAdmin(c) {
-		return nil, errShopSuspended()
+		return errShopSuspended()
 	}
-	return sh, nil
+	return nil
 }
 
 // shopWrite runs fn in a transaction that first locks the shop and checks
@@ -120,7 +128,17 @@ func (r *Resolver) ownedCoffee(ctx context.Context, c *auth.Claims, coffeeID str
 	if err != nil {
 		return nil, err
 	}
-	if _, err := r.ownedShop(ctx, c, co.ShopID); err != nil {
+	sh, err := r.Store.ShopByID(ctx, co.ShopID)
+	if err != nil {
+		return nil, err
+	}
+	// Someone else's hidden coffee (draft, taken down, shop suspended) is
+	// NOT_FOUND, as coffee(id:) is null for it: FORBIDDEN would tell it apart
+	// from an id that doesn't exist (#914, as comments in #659).
+	if sh.OwnerID != c.UserID && !isAdmin(c) && !co.Public() {
+		return nil, errNotFound("coffee")
+	}
+	if err := mayManageShop(c, sh); err != nil {
 		return nil, err
 	}
 	return co, nil

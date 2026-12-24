@@ -53,10 +53,10 @@ func TestVariantManagement(t *testing.T) {
 
 	// ── Authorisation ───────────────────────────────────────────────────────
 	anon.expectCode(graph.CodeUnauthenticated, addQ, add("FINE", 250, 500, 1))
-	buyer.expectCode(graph.CodeForbidden, addQ, add("FINE", 250, 500, 1))
-	buyer.expectCode(graph.CodeForbidden, `mutation($id: ID!) { updateVariant(id: $id, input: {stock: 0}) { id } }`,
+	buyer.expectCode(graph.CodeNotFound, addQ, add("FINE", 250, 500, 1))
+	buyer.expectCode(graph.CodeNotFound, `mutation($id: ID!) { updateVariant(id: $id, input: {stock: 0}) { id } }`,
 		map[string]any{"id": firstVariant})
-	buyer.expectCode(graph.CodeForbidden, `mutation($id: ID!) { deleteVariant(id: $id) }`, map[string]any{"id": firstVariant})
+	buyer.expectCode(graph.CodeNotFound, `mutation($id: ID!) { deleteVariant(id: $id) }`, map[string]any{"id": firstVariant})
 	seller.expectCode(graph.CodeNotFound, `mutation($id: ID!) { deleteVariant(id: $id) }`,
 		map[string]any{"id": "00000000-0000-0000-0000-000000000000"})
 	seller.expectCode(graph.CodeNotFound, `mutation($id: ID!) { deleteVariant(id: $id) }`, map[string]any{"id": "not-a-uuid"})

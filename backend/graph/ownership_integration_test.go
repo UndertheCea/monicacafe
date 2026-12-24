@@ -82,3 +82,51 @@ func TestSellerCannotTouchOtherShop(t *testing.T) {
 		t.Fatalf("options changed: %+v", co.Variants)
 	}
 }
+
+// TestOtherShopDraftIsNotFound (#914): another shop's draft answers seller
+// mutations NOT_FOUND, like an id that doesn't exist, so its existence can't
+// be probed. Requires TEST_DATABASE_URL.
+func TestOtherShopDraftIsNotFound(t *testing.T) {
+	url, _ := newTestServer(t)
+	run := fmt.Sprintf("%d", time.Now().UnixNano())
+	a, _ := register(t, url, "drafta+"+run+"@example.com")
+	b, _ := register(t, url, "draftb+"+run+"@example.com")
+	anon := &gqlClient{t: t, url: url}
+	a.mustDo(`mutation($in: CreateShopInput!) { createShop(input: $in) { id } }`,
+		map[string]any{"in": map[string]any{"slug": "drafta-" + run, "name": "草稿測試", "description": "", "city": "高雄市"}}, nil)
+	var refs struct {
+		OriginCountries   []struct{ ID string }
+		ProcessingMethods []struct{ ID string }
+	}
+	anon.mustDo(`{ originCountries { id } processingMethods { id } }`, nil, &refs)
+	var created struct {
+		CreateCoffee struct {
+			ID       string
+			Variants []struct{ ID string }
+		}
+	}
+	a.mustDo(`mutation($in: CreateCoffeeInput!) { createCoffee(input: $in) { id variants { id } } }`,
+		map[string]any{"in": withEssentials(t, map[string]any{
+			"name": "Draft Of A", "description": "", "roastLevel": "MEDIUM", "flavorNotes": []string{"Citrus"},
+			"originCountryId": refs.OriginCountries[0].ID, "processingMethodId": refs.ProcessingMethods[0].ID,
+			"variants": []map[string]any{{"grind": "WHOLE_BEAN", "weightG": 200, "priceTwd": 450, "stock": 7}},
+		})}, &created)
+	coffeeID, variantID := created.CreateCoffee.ID, created.CreateCoffee.Variants[0].ID
+
+	for name, tc := range map[string]struct {
+		query string
+		vars  map[string]any
+	}{
+		"publishCoffee": {`mutation($id: ID!) { publishCoffee(id: $id) { id } }`, map[string]any{"id": coffeeID}},
+		"updateVariant": {`mutation($id: ID!) { updateVariant(id: $id, input: {priceTwd: 1, stock: 0}) { id } }`, map[string]any{"id": variantID}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			b.t = t
+			defer func() { b.t = nil }()
+			b.expectCode(graph.CodeNotFound, tc.query, tc.vars)
+		})
+	}
+	b.t = t
+	// The owner still reaches it.
+	a.mustDo(`mutation($id: ID!) { publishCoffee(id: $id) { id } }`, map[string]any{"id": coffeeID}, nil)
+}

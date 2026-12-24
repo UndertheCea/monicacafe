@@ -78,9 +78,8 @@ in the seller's case (#111, #294); on the coffee page it is plain. Rules for any
 
 ## Last session
 
-**Session 147**: audits of validation vs the DB, scripts, worker and pages. GET-query invalid UTF-8 and `x…y` UUIDs are BAD_USER_INPUT, not
-INTERNAL (#907, #908); smoke.sh reports a failed thumbnail presign (#906); backup image alpine 3.25.1 (#905); distinct archive pager
-landmark (#909), location picker follows a language switch (#910), report dialog out of a `<p>` (#911).
+**Session 147**: audits. GET-query invalid UTF-8 / `x…y` UUIDs are BAD_USER_INPUT (#907, #908); smoke.sh reports a failed thumbnail
+presign (#906); backup image alpine 3.25.1 (#905); archive pager landmark (#909), picker language (#910), report dialog not in a `<p>` (#911).
 
 ## Current focus
 

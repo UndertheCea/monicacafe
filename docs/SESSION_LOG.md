@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 148 — 2026-12-24 — audit: hidden coffees in carts and seller errors, focus after search / chips / lost session (seven slices)
-PR: #TBD
+PR: #921
 
 No session PR was open (dependabot's #892 only: TypeScript 7 still fails the frontend job); no question has a new owner answer; #219,
 #223, #226 stay blocked. Nothing was pickable; direct Go / npm dependencies current, `npm audit` 0. Five Sonnet audits: dataloaders +

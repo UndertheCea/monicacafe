@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 149 — 2026-12-24 — #920 dashboard / admin focus; audit: auth return paths, export events, page errors (six slices)
-PR: #PRNUM
+PR: #927
 
 No session PR was open (dependabot's #892 only); no question has a new owner answer; #219, #223, #226 stay blocked. Only #920 was
 pickable. Direct Go / npm dependencies and image pins current. Two Sonnet audits: data export / deletion / paging (one export gap,

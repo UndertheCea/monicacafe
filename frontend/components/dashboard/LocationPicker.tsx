@@ -40,8 +40,6 @@ export function LocationPicker({
     onPickRef.current = onPick;
   }, [onPick]);
   const initial = useRef(value);
-  // The map is built once; the locale doesn't change while it's on screen.
-  const zoomTitles = useRef({ zoomInTitle: zoomIn, zoomOutTitle: zoomOut });
   const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
 
   useEffect(() => {
@@ -56,7 +54,6 @@ export function LocationPicker({
           start ? [start.lat, start.lng] : TAIWAN_CENTER,
           start ? 15 : 7,
         );
-        L.control.zoom(zoomTitles.current).addTo(map);
         // The default prefix carries a blue/yellow flag; keep it plain (static text, not seller-supplied).
         map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
         mapRef.current = map;
@@ -77,6 +74,26 @@ export function LocationPicker({
       markerRef.current = null;
     };
   }, []);
+
+  // The map is built once, but a language switch keeps it mounted: relabel the zoom buttons and the pin (#910).
+  useEffect(() => {
+    const L = LRef.current;
+    const map = mapRef.current;
+    if (!L || !map || status !== "ready") return;
+    const zoom = L.control.zoom({ zoomInTitle: zoomIn, zoomOutTitle: zoomOut }).addTo(map);
+    return () => {
+      zoom.remove();
+    };
+  }, [zoomIn, zoomOut, status]);
+
+  useEffect(() => {
+    const marker = markerRef.current;
+    if (!marker) return;
+    // Leaflet reads the options only when it builds the icon, so set the element too.
+    marker.options.title = marker.options.alt = pinLabel;
+    const icon = marker.getElement();
+    if (icon) icon.title = pinLabel;
+  }, [pinLabel]);
 
   // Keep the marker in sync with `value`.
   useEffect(() => {

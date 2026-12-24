@@ -42,3 +42,10 @@ test("map copy doesn't promise a nearby view", () => {
     }
   }
 });
+
+// #910: a language switch keeps the picker mounted, so its labels are applied from effects keyed on them.
+test("the location picker relabels its zoom buttons and pin", () => {
+  const src = readFileSync(new URL("../components/dashboard/LocationPicker.tsx", import.meta.url), "utf8");
+  assert.match(src, /zoom\.remove\(\);\s*\};\s*\}, \[zoomIn, zoomOut, status\]\);/);
+  assert.match(src, /icon\.title = pinLabel;\s*\}, \[pinLabel\]\);/);
+});

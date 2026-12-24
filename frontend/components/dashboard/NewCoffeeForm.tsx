@@ -324,7 +324,7 @@ export function NewCoffeeForm({ locale }: { locale: Locale }) {
   const locked = view === "locked";
   return (
     <div className="space-y-6">
-      {locked && <SignInAgain locale={locale} email={user.email} />}
+      <SignInAgain locked={locked} locale={locale} email={user.email} />
       <form
         ref={mountForm}
         onSubmit={onSubmit}

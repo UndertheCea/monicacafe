@@ -126,7 +126,7 @@ export function ShopProfileForm({ locale }: { locale: Locale }) {
   const locked = view === "locked";
   return (
     <div className="space-y-6">
-      {locked && <SignInAgain locale={locale} email={user?.email} />}
+      <SignInAgain locked={locked} locale={locale} email={user?.email} />
       <fieldset disabled={locked} className="m-0 min-w-0 space-y-6 border-0 p-0">
         <ShopImages shop={load.shop} locale={locale} onSaved={onSaved} />
         <ProfileEditor key={load.shop.id} shop={load.shop} locale={locale} onSaved={onSaved} />

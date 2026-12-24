@@ -121,7 +121,7 @@ export function VariantManager({ coffeeId, locale }: { coffeeId: string; locale:
 
   return (
     <div className="space-y-6">
-      {view === "locked" && <SignInAgain locale={locale} email={user?.email} />}
+      <SignInAgain locked={view === "locked"} locale={locale} email={user?.email} />
       {/* Session ended with the page open (#228): everything stays mounted, disabled, until signed in again. */}
       <fieldset disabled={view === "locked"} className="m-0 min-w-0 space-y-6 border-0 p-0">
         <div className="flex flex-wrap items-center gap-3">

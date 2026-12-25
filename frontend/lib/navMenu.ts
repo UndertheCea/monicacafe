@@ -152,6 +152,14 @@ export function menuFrom(raw: string | string[] | undefined): string | null {
 }
 
 /**
+ * Where /menu's language switch returns (#941): the page it was opened from, else the home page, whose
+ * menu link is a plain `/menu` (menuHref), as is a direct visit.
+ */
+export function menuReturnTo(raw: string | string[] | undefined): string {
+  return menuFrom(raw) ?? "/";
+}
+
+/**
  * Whether a "log in to comment / save" prompt shows (#424): until the visitor is
  * known to be signed in. Without JavaScript the auth status never leaves
  * "loading", so loading shows the link too, like "anonymous".

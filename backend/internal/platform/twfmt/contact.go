@@ -127,9 +127,10 @@ var (
 // needs an "id", a colon or an @ after the network's name, or a Chinese "add
 // me on …" before it.
 var (
-	socialNets  = `line|ig|fb|instagram|facebook|wechat|telegram|whatsapp|threads|賴`
-	handleIDRe  = regexp.MustCompile(`(?:^|[^a-z0-9])(?:` + socialNets + `)\s*(?:id|帳號|帳戶|號)\s*[:=]?\s*@?[a-z0-9._-]{2,}`)
-	handleSepRe = regexp.MustCompile(`(?:^|[^a-z0-9])(?:` + socialNets + `)\s*[:=]\s*@?[a-z0-9._-]{2,}`)
+	socialNets = `line|ig|fb|instagram|facebook|wechat|telegram|whatsapp|threads|賴`
+	handleIDRe = regexp.MustCompile(`(?:^|[^a-z0-9])(?:` + socialNets + `)\s*(?:id|帳號|帳戶|號)\s*[:=]?\s*@?[a-z0-9._-]{2,}`)
+	// "line" and "threads" are English words, so their colon form is wordNetSepRe.
+	handleSepRe = regexp.MustCompile(`(?:^|[^a-z0-9])(?:ig|fb|instagram|facebook|wechat|telegram|whatsapp|賴)\s*[:=]\s*@?[a-z0-9._-]{2,}`)
 	handleAtRe  = regexp.MustCompile(`(?:^|[^a-z0-9])(?:` + socialNets + `)\s*@\s?[a-z0-9._-]{2,}`)
 	addMeRe     = regexp.MustCompile(`(?:加|私訊|私|密|聯絡|聯繫)\s*(?:我|好友)?\s*的?\s*(?:line|ig|fb|instagram|facebook|wechat|微信|臉書|賴)`)
 )
@@ -147,7 +148,8 @@ var (
 	measurementRe = regexp.MustCompile(`^\d+(?:\.\d+)?(?:m|masl|c|g|ml|s|cc|k)?\.?$`)
 	// "ig coffee.lab", "line moni_123": a platform then a token with a dot,
 	// underscore or digit in it.
-	nameThenHandleRe = regexp.MustCompile(`(?:^|[^a-z0-9])(?:` + platforms + `)\s*[:=@]?\s*[a-z][a-z0-9]*[._0-9][a-z0-9._]*`)
+	// "line" and "threads" are English words, so they go through wordNetNameRe.
+	nameThenHandleRe = regexp.MustCompile(`(?:^|[^a-z0-9])(?:` + strings.NewReplacer("|threads", "", "|line", "").Replace(platforms) + `)\s*[:=@]?\s*[a-z][a-z0-9]*[._0-9][a-z0-9._]*`)
 	// "FB 粉專：好咖啡", "臉書粉絲專頁", "粉專：…"
 	pageRe = regexp.MustCompile(`(?:fb|facebook|臉書|ig|instagram)\s*(?:粉專|粉絲專頁|粉絲團|專頁)|粉專\s*[:=]\s*\S`)
 	// "微信 wx12345", "wechat: abc123", or a bare "wx12345".
@@ -156,9 +158,101 @@ var (
 	providerRe = regexp.MustCompile(`[a-z0-9._%+-]+\s*@\s*(?:gmail|yahoo|hotmail|outlook|icloud|msn|proton(?:mail)?|qq|163|pchome|livemail)\b`)
 )
 
+// "line" and "threads" are English words as well as networks: "bottom line:
+// great", "Red Line SL34", "Flavour threads v60" are prose (#942). After them a
+// value counts only when it looks like an ID; the "id" and "@" forms above
+// still catch "line id abc" and "line @abc".
+var (
+	wordNetSepRe  = regexp.MustCompile(`(?:line|threads)\s*[:=]\s*(@?[a-z0-9._-]{2,})`)
+	wordNetNameRe = regexp.MustCompile(`(?:line|threads)\s+([a-z][a-z0-9._]*)`)
+)
+
+// Words that, just before "line:", still mean a handle: "my line: moni".
+var handleLeadWords = map[string]bool{"my": true, "our": true, "official": true, "add": true, "contact": true, "via": true, "on": true, "at": true}
+
+// hasWordNetHandle reports "line: monicacafe" or "line moni_123", but not
+// "clean line: citrus" or "finish line no.1".
+func hasWordNetHandle(s string) bool {
+	for _, m := range wordNetSepRe.FindAllStringSubmatchIndex(s, -1) {
+		if !wordBoundaryBefore(s, m[0]) {
+			continue
+		}
+		v := s[m[2]:m[3]]
+		if strings.HasPrefix(v, "@") || isHandleToken(v) {
+			return true
+		}
+		// A plain word after "line:" is a handle unless an English word comes
+		// first ("bottom line: great", "Product line: single origin").
+		if prev := wordBefore(s, m[0]); prev == "" || handleLeadWords[prev] {
+			return true
+		}
+	}
+	for _, m := range wordNetNameRe.FindAllStringSubmatchIndex(s, -1) {
+		if wordBoundaryBefore(s, m[0]) && isHandleToken(s[m[2]:m[3]]) {
+			return true
+		}
+	}
+	return false
+}
+
+func wordBoundaryBefore(s string, i int) bool {
+	if i == 0 {
+		return true
+	}
+	c := s[i-1]
+	return !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9')
+}
+
+// wordBefore returns the ASCII word just before index i, skipping spaces, or
+// "" when something else (start of text, CJK, punctuation) comes first.
+func wordBefore(s string, i int) string {
+	j := i
+	for j > 0 && (s[j-1] == ' ' || s[j-1] == '\t') {
+		j--
+	}
+	if j == i {
+		return ""
+	}
+	k := j
+	for k > 0 && s[k-1] >= 'a' && s[k-1] <= 'z' {
+		k--
+	}
+	return s[k:j]
+}
+
+// isHandleToken reports whether a word looks like an account ID rather than
+// prose or a variety / brewer name: an underscore ("moni_cafe"), a dotted name
+// with a part of three or more characters ("coffee.lab", not "e.g." or
+// "no.1"), or digits with three or more letters ("moni123", not "SL34" or
+// "V60").
+func isHandleToken(v string) bool {
+	v = strings.TrimLeft(strings.TrimRight(v, ".-_"), "@")
+	if strings.Contains(v, "_") {
+		return true
+	}
+	if parts := strings.Split(v, "."); len(parts) > 1 {
+		for _, p := range parts {
+			if len(p) >= 3 {
+				return true
+			}
+		}
+		return false
+	}
+	letters, digits := 0, 0
+	for _, c := range v {
+		switch {
+		case c >= 'a' && c <= 'z':
+			letters++
+		case c >= '0' && c <= '9':
+			digits++
+		}
+	}
+	return letters >= 3 && digits >= 1
+}
+
 func hasSocialHandle(s string) bool {
 	return handleIDRe.MatchString(s) || handleSepRe.MatchString(s) || handleAtRe.MatchString(s) || addMeRe.MatchString(s) ||
-		searchRe.MatchString(s) || hasBareHandle(s) || nameThenHandleRe.MatchString(s) ||
+		searchRe.MatchString(s) || hasBareHandle(s) || nameThenHandleRe.MatchString(s) || hasWordNetHandle(s) ||
 		pageRe.MatchString(s) || wechatRe.MatchString(s) || providerRe.MatchString(s)
 }
 
@@ -186,7 +280,36 @@ var digitGroup = regexp.MustCompile(`\d+`)
 // groups of each run: "0912-345-678", "+886 912 345 678", "(02) 2345-6789".
 // Every window of whole groups is tried, so a price or year written just
 // before the number ("NT$450 0912…") doesn't hide it.
+// A calendar date, "2025.03.01" / "2025-3-8" / "2025/03/01". Two of them in a
+// row ("2025.03.01 - 2025.04.30") would otherwise join into one digit run that
+// holds a landline-shaped window ("03 01 2025 04", #945).
+var calendarDateRe = regexp.MustCompile(`(?:19|20)\d\d[./-](?:0?[1-9]|1[0-2])[./-](?:0?[1-9]|[12]\d|3[01])`)
+
+// breakDates replaces each calendar date that stands on its own (no digit
+// right before or after it) with a mark that ends a digit run.
+func breakDates(s string) string {
+	idx := calendarDateRe.FindAllStringIndex(s, -1)
+	if idx == nil {
+		return s
+	}
+	var b strings.Builder
+	last := 0
+	for _, m := range idx {
+		if (m[0] > 0 && isASCIIDigit(s[m[0]-1])) || (m[1] < len(s) && isASCIIDigit(s[m[1]])) {
+			continue
+		}
+		b.WriteString(s[last:m[0]])
+		b.WriteString("|")
+		last = m[1]
+	}
+	b.WriteString(s[last:])
+	return b.String()
+}
+
+func isASCIIDigit(c byte) bool { return c >= '0' && c <= '9' }
+
 func hasPhoneNumber(s string) bool {
+	s = breakDates(s)
 	for _, run := range digitRun.FindAllString(s, -1) {
 		groups := digitGroup.FindAllString(run, -1)
 		for i := range groups {

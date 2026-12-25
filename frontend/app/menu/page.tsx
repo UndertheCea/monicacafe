@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { t } from "@/lib/i18n/dict";
 import { getLocale } from "@/lib/i18n/server";
 import { NavMenuList } from "@/components/NavMenuList";
-import { menuFrom } from "@/lib/navMenu";
+import { menuReturnTo } from "@/lib/navMenu";
 import { Page } from "@/components/Page";
 import { PageTitle } from "@/components/ui";
 
@@ -15,8 +15,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function MenuPage({ searchParams }: { searchParams: Promise<{ from?: string | string[] }> }) {
   const [sp, locale] = await Promise.all([searchParams, getLocale()]);
-  // The page the menu was opened from (#416): the language switch and sign-in go back there.
-  const returnTo = menuFrom(sp.from);
+  // The page the menu was opened from (#416), else home (#941): the language switch and sign-in go back there.
+  const returnTo = menuReturnTo(sp.from);
   return (
     <Page className="py-10">
     <div className="mx-auto max-w-md">

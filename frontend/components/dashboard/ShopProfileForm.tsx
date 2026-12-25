@@ -6,6 +6,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { MY_SHOP_PROFILE, UPDATE_SHOP, type EditableShop } from "@/lib/dashboard/queries";
 import { keepShopOnFailedReload, omitFields } from "@/lib/dashboard/editorState";
+import { mergeSavedDraft } from "@/lib/dashboard/draftMerge";
+import { followShop, shopBoxes } from "@/lib/dashboard/shopDraft";
 import {
   LIMITS,
   inTaiwan,
@@ -181,8 +183,21 @@ function ProfileEditor({
   const [name, setName] = useState(shop.name);
   const [description, setDescription] = useState(shop.description);
   const [city, setCity] = useState(shop.city);
-  const [lat, setLat] = useState(shop.lat === null ? "" : String(shop.lat));
-  const [lng, setLng] = useState(shop.lng === null ? "" : String(shop.lng));
+  const [lat, setLat] = useState(() => shopBoxes(shop).lat);
+  const [lng, setLng] = useState(() => shopBoxes(shop).lng);
+  // The stored values the boxes were last synced with. When a reload brings new ones, untouched boxes follow
+  // them and edited ones stay (#947), so Save can't undo a change made on another device.
+  const [synced, setSynced] = useState(() => profileOf(shop));
+  const stored = profileOf(shop);
+  if ((Object.keys(stored) as (keyof ShopProfile)[]).some((k) => stored[k] !== synced[k])) {
+    const next = followShop({ name, description, city, lat, lng }, synced, stored);
+    setSynced(stored);
+    setName(next.name);
+    setDescription(next.description);
+    setCity(next.city);
+    setLat(next.lat);
+    setLng(next.lng);
+  }
   // A pasted Google Maps link fills lat / lng (#566); only the point is kept, the link itself is never sent.
   const [mapsLink, setMapsLink] = useState("");
   const [busy, setBusy] = useState(false);
@@ -200,7 +215,7 @@ function ProfileEditor({
     lat: picked?.lat ?? null,
     lng: picked?.lng ?? null,
   };
-  const patch = shopProfilePatch(profileOf(shop), draft);
+  const patch = shopProfilePatch(stored, draft);
   const dirty = Object.keys(patch).length > 0;
   useUnsavedChanges(dirty && !busy, t(locale, "dash.unsavedConfirm"));
   const outsideTaiwan = picked !== null && !inTaiwan(picked);
@@ -237,6 +252,15 @@ function ProfileEditor({
     fe.clear();
     try {
       const r = await request(UPDATE_SHOP, { id: shop.id, input: patch });
+      // Show the server's copy, except in boxes typed into while saving (#617).
+      const server = profileOf(r.updateShop);
+      const shown = mergeSavedDraft(latest.current, sent, shopBoxes(server));
+      setSynced(server);
+      setName(shown.name);
+      setDescription(shown.description);
+      setCity(shown.city);
+      setLat(shown.lat);
+      setLng(shown.lng);
       onSaved(omitFields(r.updateShop, ["logoUrl", "bannerUrl"])); // the image slots own those (#665)
       setSaved(unchangedSinceSend(latest.current, sent)); // not beside text typed while saving (#901)
     } catch (err) {

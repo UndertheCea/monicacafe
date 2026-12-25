@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { authHref, loginHrefFrom, menuFrom, menuHref, NAV_HOME, pageWithQuery, showSignInLink, NAV_LANGUAGE_LABEL, navMenu, isCurrentPage, isPlainLeftClick } from "../lib/navMenu.ts";
+import { authHref, loginHrefFrom, menuFrom, menuHref, menuReturnTo, NAV_HOME, pageWithQuery, showSignInLink, NAV_LANGUAGE_LABEL, navMenu, isCurrentPage, isPlainLeftClick } from "../lib/navMenu.ts";
 import { t } from "../lib/i18n/dict.ts";
 
 const flat = (sections) =>
@@ -182,4 +182,19 @@ test("isPlainLeftClick: only an unmodified primary-button click counts (#776)", 
   for (const patch of [{ button: 1 }, { button: 2 }, { ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { altKey: true }]) {
     assert.equal(isPlainLeftClick({ ...base, ...patch }), false, JSON.stringify(patch));
   }
+});
+
+test("menuReturnTo: /menu without a valid return target goes back to the home page (#941)", () => {
+  const cases = [
+    [undefined, "/"],
+    ["", "/"],
+    ["//evil.example", "/"],
+    ["https://evil.example", "/"],
+    ["/menu", "/"],
+    ["/api/auth/logout", "/"],
+    ["/coffees?q=a", "/coffees?q=a"],
+    ["/login", "/login"],
+    [["/shops", "/map"], "/shops"],
+  ];
+  for (const [raw, want] of cases) assert.equal(menuReturnTo(raw), want, String(raw));
 });

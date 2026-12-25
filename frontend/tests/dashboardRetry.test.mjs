@@ -15,3 +15,16 @@ test("#452 dashboard first-load failures offer a retry, not a bare notice", () =
     assert.match(s, /nextLoadKey/, `${f} uses nextLoadKey`);
   }
 });
+
+test("#946 every form-level error message passes its vars ({n} seconds after a rate limit)", () => {
+  const files = readdirSync(new URL("../components/", import.meta.url), { recursive: true }).filter((f) => f.endsWith(".tsx"));
+  let seen = 0;
+  for (const f of files) {
+    const src = readFileSync(new URL(`../components/${f}`, import.meta.url), "utf8");
+    for (const m of src.matchAll(/t\(locale, (\w+\.)?errors\.form\.key as MessageKey([^)]*)\)/g)) {
+      seen++;
+      assert.match(m[2], /errors\.form\.vars/, `${f} renders a form error without its vars`);
+    }
+  }
+  assert.ok(seen >= 3);
+});

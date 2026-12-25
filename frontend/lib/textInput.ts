@@ -9,11 +9,13 @@ export function textLength(value: string): number {
 /**
  * `value` cut to at most `max` characters (code points, like the API), for fields that have no
  * "too long" message of their own. Native `maxLength` counts UTF-16 units and would stop an
- * astral-character text (𠮷, emoji) at half the limit (#395).
+ * astral-character text (𠮷, emoji) at half the limit (#395). Leading whitespace doesn't count:
+ * the API trims before it counts, so a paste that starts with a newline keeps all of its text (#928).
  */
 export function capChars(value: string, max: number): string {
-  const chars = [...value];
-  return chars.length > max ? chars.slice(0, max).join("") : value;
+  const lead = /^\s*/u.exec(value)?.[0] ?? "";
+  const chars = [...value.slice(lead.length)];
+  return chars.length > max ? lead + chars.slice(0, max).join("") : value;
 }
 
 /** capChars applied to an uncontrolled input in place (only touches the value when it is over the limit). */

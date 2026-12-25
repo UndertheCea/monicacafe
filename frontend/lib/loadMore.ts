@@ -30,6 +30,61 @@ export function loadMoreStale(removalsBefore: number, removalsAfter: number, att
   return removalsAfter !== removalsBefore && attempt < LOAD_MORE_RETRIES;
 }
 
+/** Extra pages one "load more" may fetch when a full page holds only rows already shown (#931). */
+export const LOAD_MORE_SKIPS = 3;
+
+/**
+ * Whether a full page brought nothing to add (#931): a page's worth of new rows landed at the top meanwhile, so the
+ * rows at this offset are ones already shown (or removed here). A short page is the end, never skipped.
+ */
+export function pageAddsNothing(
+  shown: readonly { id: string }[],
+  page: readonly { id: string }[],
+  pageSize: number,
+  removed: ReadonlySet<string> = new Set(),
+): boolean {
+  if (page.length === 0 || page.length < pageSize) return false;
+  const seen = new Set(shown.map((r) => r.id));
+  return page.every((r) => seen.has(r.id) || removed.has(r.id));
+}
+
+/**
+ * Fetches the page after the `shown` rows: the offset allows for rows removed since the start (retrying if a
+ * removal overtook the fetch, #338), and skips on past full pages that add nothing (#931), a bounded number of
+ * times. Returns the last page fetched.
+ */
+export async function fetchNextPage<P>({
+  shown,
+  pageSize,
+  fetch,
+  rows,
+  removals,
+  removed,
+}: {
+  shown: readonly { id: string }[];
+  pageSize: number;
+  fetch: (offset: number) => Promise<P>;
+  rows: (page: P) => readonly { id: string }[];
+  /** Rows removed so far; read before and after each fetch. */
+  removals: () => number;
+  removed: ReadonlySet<string>;
+}): Promise<P> {
+  const start = removals();
+  let skipped = 0;
+  for (let attempt = 0, skips = 0; ; ) {
+    const before = removals();
+    const page = await fetch(loadMoreOffset(shown.length, start, before) + skipped);
+    if (loadMoreStale(before, removals(), attempt)) {
+      attempt++;
+    } else if (skips < LOAD_MORE_SKIPS && pageAddsNothing(shown, rows(page), pageSize, removed)) {
+      skips++;
+      skipped += rows(page).length;
+    } else {
+      return page;
+    }
+  }
+}
+
 /**
  * The current list with a fetched page appended: ids already shown or removed
  * meanwhile are skipped, and the total is the page's (the server's newest)

@@ -56,7 +56,9 @@ x-backend-env: &backend-env
     RATE_LIMIT_PROFILE_USER: ${RATE_LIMIT_PROFILE_USER:-10/1h}
     RATE_LIMIT_GRAPHQL_IP: ${RATE_LIMIT_GRAPHQL_IP:-600/1m}
     # Comma-separated. Browsers reach the API via nginx (http://localhost)
-    # or `next dev` on :3000.
+    # or `next dev` on :3000. Image uploads work only from nginx's origin:
+    # from :3000 the PUT to /media/ is cross-origin, and nginx refuses its
+    # OPTIONS preflight (GET / HEAD / PUT only, nginx/media.conf.template).
     CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost,http://localhost:3000}
     # Presigned upload URLs are signed for the host the browser uses (nginx),
     # which proxies /<bucket>/ to the S3 store.

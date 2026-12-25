@@ -53,9 +53,13 @@ Plaintext only exists in memory: an encrypted dump is streamed from `pg_dump` in
 Needs the dump file, the private key, and PostgreSQL 17 client tools (`pg_restore`, `psql`) and `age`. The easiest place is the compose `backup` image.
 
 ```bash
+# 0. your shell hasn't read .env: set the bucket and prefix the backups were written with
+#    (BACKUP_S3_PREFIX defaults to monicacafe/; keep its trailing slash)
+BACKUP_S3_BUCKET=…  BACKUP_S3_PREFIX=monicacafe/
+
 # 1. fetch the dump you want (newest, normally)
-aws s3 ls s3://$BACKUP_S3_BUCKET/monicacafe/                      # add --endpoint-url for non-AWS
-aws s3 cp s3://$BACKUP_S3_BUCKET/monicacafe/monicacafe_….dump.age .
+aws s3 ls "s3://$BACKUP_S3_BUCKET/$BACKUP_S3_PREFIX"                      # add --endpoint-url for non-AWS
+aws s3 cp "s3://$BACKUP_S3_BUCKET/${BACKUP_S3_PREFIX}monicacafe_….dump.age" .
 
 # 2. stop what writes to the database, and empty it
 docker compose stop nginx frontend backend        # and `docker compose --profile worker stop worker` if you run it
@@ -75,8 +79,10 @@ On a new server: `docker compose up -d postgres`, with `SEED_DEMO_DATA=false` (`
 ```bash
 # from a local backup directory
 docker compose --profile prod run --rm --no-deps backup sh /monicacafe/scripts/restore_media.sh /backups/media
-# or straight from the backup bucket (uses BACKUP_S3_* to read, S3_* to write)
-docker compose --profile prod run --rm --no-deps backup sh /monicacafe/scripts/restore_media.sh s3://$BACKUP_S3_BUCKET/monicacafe/media
+# or straight from the backup bucket (uses BACKUP_S3_* to read, S3_* to write); single quotes, so the
+# container expands the bucket and prefix from .env, not your shell
+docker compose --profile prod run --rm --no-deps backup sh -c \
+  'sh /monicacafe/scripts/restore_media.sh "s3://$BACKUP_S3_BUCKET/${BACKUP_S3_PREFIX-monicacafe/}media"'
 ```
 
 Do this before starting the API against a rebuilt database, or keep `MEDIA_CLEANUP_DRY_RUN=true` until it is done. Restore the database and the images from the same night where you can: an image uploaded after the dump is not referenced by it, and the sweep deletes it after `MEDIA_CLEANUP_MIN_AGE`.

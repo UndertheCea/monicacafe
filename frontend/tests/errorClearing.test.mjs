@@ -15,5 +15,5 @@ test("move, delete and load more clear the dashboard's rowError (#643)", () => {
   const body = (name) => src.slice(src.indexOf(`async function ${name}(`)).split(/\n  }\n/)[0];
   assert.match(body("move"), /setRowError\(null\)/);
   assert.match(body("loadMore"), /setRowError\(null\)/);
-  assert.match(src, /deletedIds\.current\.add\(c\.id\);\s*setRowError\(null\)/);
+  assert.match(src, /pages\.removed\(id\);\s*setRowError\(null\)/);
 });

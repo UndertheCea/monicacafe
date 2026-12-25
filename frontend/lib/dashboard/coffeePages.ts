@@ -11,19 +11,9 @@ type List<C> = { total: number; nodes: C[] };
  * there (pages are offset-based, so a change between fetches can shift rows),
  * and takes the newer total.
  */
-export function appendCoffeePage<C extends { id: string }>(
-  list: List<C>,
-  page: List<C>,
-  deleted: ReadonlySet<string> = new Set(),
-): List<C> {
+export function appendCoffeePage<C extends { id: string }>(list: List<C>, page: List<C>): List<C> {
   const seen = new Set(list.nodes.map((c) => c.id));
-  // A page fetched before a delete can still carry the deleted row: drop it
-  // and take it off the (stale) total as well.
-  const gone = page.nodes.filter((c) => deleted.has(c.id)).length;
-  return {
-    total: Math.max(0, page.total - gone),
-    nodes: [...list.nodes, ...page.nodes.filter((c) => !seen.has(c.id) && !deleted.has(c.id))],
-  };
+  return { total: page.total, nodes: [...list.nodes, ...page.nodes.filter((c) => !seen.has(c.id))] };
 }
 
 /**

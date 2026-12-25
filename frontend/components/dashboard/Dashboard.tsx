@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { fromPrice } from "@/lib/api";
 import {
+  DASH_COFFEES_PAGE,
   appendCoffeePage,
   canReorder,
   hasMoreCoffees,
@@ -29,7 +30,8 @@ import { t, type Locale } from "@/lib/i18n/core";
 import { nextLoadKey } from "@/lib/retry";
 import { formatTWD } from "@/lib/utils";
 import { focusIfLost, focusLoadedRow, focusRowToggle } from "@/components/focusAfterRemoval";
-import { firstNewRow } from "@/lib/loadMore";
+import { emptiedWithMore, firstNewRow } from "@/lib/loadMore";
+import { useLoadMore } from "@/components/useLoadMore";
 import { CoffeeTile } from "@/components/coffees/CoffeeTile";
 import { withoutCoffee } from "@/lib/dashboard/deleteCoffee";
 import { stockStatus } from "@/lib/dashboard/stockStatus";
@@ -57,12 +59,29 @@ export function Dashboard({ locale }: { locale: Locale }) {
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [rowError, setRowError] = useState<({ id: string } & DashWriteError) | null>(null);
   const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
-  // Ids deleted this session: a "load more" page fetched earlier must not bring them back.
-  const deletedIds = useRef<Set<string>>(new Set());
   const [more, setMore] = useState<"idle" | "loading" | "error">("idle");
   const [ordering, setOrdering] = useState(false);
   const [orderError, setOrderError] = useState<DashWriteError | null>(null);
   const [moved, setMoved] = useState<MoveStatus | null>(null); // screen-reader announcement of a reorder (#710)
+
+  // "Load more" counts the drafts deleted meanwhile, so none is skipped or brought back (#932).
+  const fetchCoffees = useCallback(
+    async (offset: number) => {
+      const r = await request(MY_SHOP_COFFEES, { offset });
+      const page = r.me?.shop?.coffees;
+      if (!page) throw new Error("shop gone");
+      return page;
+    },
+    [request],
+  );
+  const pages = useLoadMore(fetchCoffees, DASH_COFFEES_PAGE);
+  // The state as of the last delete or render, and whether a page is in flight: deletes overlap, so their
+  // callbacks can't trust what they captured.
+  const latest = useRef(load);
+  useEffect(() => {
+    latest.current = load;
+  }, [load]);
+  const loadingMore = useRef(false);
 
   const fetchComments = useCallback(
     async (offset: number) => {
@@ -194,20 +213,35 @@ export function Dashboard({ locale }: { locale: Locale }) {
     }
   }
 
-  async function loadMore() {
+  /** `shown`: the rows left after a delete, when it is called before that render. */
+  async function loadMore(shown: DashboardShop["coffees"]["nodes"] = shop.coffees.nodes) {
+    loadingMore.current = true;
     setMore("loading");
     setRowError(null);
     try {
-      const r = await request(MY_SHOP_COFFEES, { offset: shop.coffees.nodes.length });
-      const page = r.me?.shop?.coffees;
-      if (!page) throw new Error("shop gone");
-      editCoffees((c) => appendCoffeePage(c, page, deletedIds.current), page.nodes.length);
+      const page = await pages.fetchMore(shown);
+      // Merge into the list as it is now: coffees deleted meanwhile stay gone.
+      editCoffees((c) => pages.merge(c, page), page.nodes.length);
       setMore("idle");
       // The last page removes the button: focus goes to the first coffee it added (#510).
-      focusLoadedRow(firstNewRow(shop.coffees.nodes, page.nodes.filter((n) => !deletedIds.current.has(n.id))));
+      focusLoadedRow(firstNewRow(shown, pages.merge({ total: 0, nodes: [] }, page).nodes));
     } catch {
       setMore("error");
+    } finally {
+      loadingMore.current = false;
     }
+  }
+
+  function deleted(id: string) {
+    pages.removed(id);
+    setRowError(null);
+    editCoffees((list) => withoutCoffee(list, id));
+    const next = updateCoffees(latest.current, (list: DashboardShop["coffees"]) => withoutCoffee(list, id));
+    latest.current = next;
+    // Every listed draft is gone but the server has more: fetch them (#404).
+    if (next.state !== "ready" || !next.shop || loadingMore.current) return;
+    const { nodes, total } = next.shop.coffees;
+    if (emptiedWithMore(nodes.length, total, next.lastPage, DASH_COFFEES_PAGE)) void loadMore(nodes);
   }
 
   const followers = followerPart(shop.followerCount);
@@ -278,9 +312,12 @@ export function Dashboard({ locale }: { locale: Locale }) {
         )}
 
         {shop.coffees.nodes.length === 0 ? (
-          <div className="mt-4">
-            <Notice>{t(locale, "dash.noCoffees")}</Notice>
-          </div>
+          // With more on the server the next page is on its way (or "load more" below offers it).
+          shop.coffees.total === 0 && (
+            <div className="mt-4">
+              <Notice>{t(locale, "dash.noCoffees")}</Notice>
+            </div>
+          )
         ) : (
           <Card as="ul" className="mt-4 divide-y divide-line">
             {shop.coffees.nodes.map((c, i) => {
@@ -392,11 +429,7 @@ export function Dashboard({ locale }: { locale: Locale }) {
                       <DeleteCoffeeButton
                         coffeeId={c.id}
                         locale={locale}
-                        onDeleted={() => {
-                          deletedIds.current.add(c.id);
-                          setRowError(null);
-                          editCoffees((list) => withoutCoffee(list, c.id));
-                        }}
+                        onDeleted={() => deleted(c.id)}
                       />
                     )}
                   </div>

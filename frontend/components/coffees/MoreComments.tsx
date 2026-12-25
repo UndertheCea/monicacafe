@@ -8,7 +8,7 @@ import { t, type Locale } from "@/lib/i18n/core";
 import { CommentItem } from "./CommentItem";
 import { Button } from "@/components/ui";
 import { focusLoadedRow } from "@/components/focusAfterRemoval";
-import { firstNewRow, loadMoreOffset, loadMoreStale } from "@/lib/loadMore";
+import { fetchNextPage, firstNewRow } from "@/lib/loadMore";
 
 /**
  * Comments after the server-rendered first page. Fetches anonymously (comments
@@ -67,9 +67,10 @@ export function MoreComments({
           const limit = Math.min(COMMENTS_PAGE, want - offset);
           const r = await query(COFFEE_COMMENTS, { id: coffeeId, limit, offset });
           const page = r.coffee?.comments ?? [];
+          const known = rows.length;
           rows = appendComments(rows, page);
           last = fetchedPageSize(page.length, limit); // a smaller ask answered in full isn't the end (#668)
-          if (page.length === 0) break;
+          if (rows.length === known) break; // nothing new: the same offset again would loop (#931)
         }
         if (live && rows.length > 0) {
           setExtra((prev) => appendComments(prev, rows));
@@ -99,15 +100,15 @@ export function MoreComments({
     setBusy(true);
     setFailed(false);
     try {
-      const start = removals.current;
-      let page: CommentData[] = [];
-      for (let attempt = 0; ; attempt++) {
-        const before = removals.current;
-        const offset = loadMoreOffset(shown.length, start, before);
-        const r = await query(COFFEE_COMMENTS, { id: coffeeId, limit: COMMENTS_PAGE, offset });
-        page = r.coffee?.comments ?? [];
-        if (!loadMoreStale(before, removals.current, attempt)) break;
-      }
+      const page = await fetchNextPage<CommentData[]>({
+        shown,
+        pageSize: COMMENTS_PAGE,
+        fetch: async (offset) =>
+          (await query(COFFEE_COMMENTS, { id: coffeeId, limit: COMMENTS_PAGE, offset })).coffee?.comments ?? [],
+        rows: (p) => p,
+        removals: () => removals.current,
+        removed: removedIds.current,
+      });
       // A page read before a delete landed may still hold the deleted row: never bring it back.
       const fresh = withoutRemoved(page, removedIds.current);
       setExtra((prev) => appendComments(prev, fresh));

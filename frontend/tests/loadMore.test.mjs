@@ -1,7 +1,17 @@
 // "Load more" with removals in flight (lib/loadMore.ts, #338). Run with `npm test`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { LOAD_MORE_RETRIES, emptiedWithMore, firstNewRow, loadMoreOffset, loadMoreStale, mergeLoaded } from "../lib/loadMore.ts";
+import {
+  LOAD_MORE_RETRIES,
+  LOAD_MORE_SKIPS,
+  emptiedWithMore,
+  fetchNextPage,
+  firstNewRow,
+  loadMoreOffset,
+  loadMoreStale,
+  mergeLoaded,
+  pageAddsNothing,
+} from "../lib/loadMore.ts";
 
 const n = (...ids) => ids.map((id) => ({ id }));
 
@@ -84,4 +94,56 @@ test("firstNewRow: the first row a load added, or null (#510)", () => {
     [[], n("x"), "x"],
   ];
   for (const [before, after, want] of cases) assert.equal(firstNewRow(before, after), want);
+});
+
+test("pageAddsNothing: only a full page of rows already shown or removed (#931)", () => {
+  const cases = [
+    // name, shown, page, removed, want
+    ["all shown", ["a", "b"], ["a", "b"], [], true],
+    ["shown or removed", ["a"], ["a", "x"], ["x"], true],
+    ["one new row", ["a", "b"], ["b", "c"], [], false],
+    ["short page is the end", ["a", "b"], ["a"], [], false],
+    ["empty page", ["a"], [], [], false],
+  ];
+  for (const [name, shown, page, removed, want] of cases) {
+    assert.equal(pageAddsNothing(n(...shown), n(...page), 2, new Set(removed)), want, name);
+  }
+});
+
+// A server list read two rows at a time; `onFetch` may change the removal count mid-flight.
+async function next(server, shown, onFetch = () => {}) {
+  const offsets = [];
+  let removals = 0;
+  const page = await fetchNextPage({
+    shown: n(...shown),
+    pageSize: 2,
+    fetch: async (offset) => {
+      offsets.push(offset);
+      onFetch(offsets.length, () => removals++);
+      return server.slice(offset, offset + 2);
+    },
+    rows: (p) => n(...p),
+    removals: () => removals,
+    removed: new Set(),
+  });
+  return { offsets, page };
+}
+
+test("fetchNextPage skips past a page of rows already shown (#931)", async () => {
+  // Two new rows landed on top of the two shown.
+  assert.deepEqual(await next(["x", "y", "a", "b", "c", "d"], ["a", "b"]), { offsets: [2, 4], page: ["c", "d"] });
+  // The usual load asks once.
+  assert.deepEqual(await next(["a", "b", "c"], ["a", "b"]), { offsets: [2], page: ["c"] });
+});
+
+test("fetchNextPage gives up after a bounded number of extra fetches", async () => {
+  const same = { slice: () => ["a", "b"] };
+  const { offsets } = await next(same, ["a", "b"]);
+  assert.equal(offsets.length, 1 + LOAD_MORE_SKIPS);
+  assert.deepEqual(offsets, [2, 4, 6, 8]);
+});
+
+test("fetchNextPage keeps the skip when a removal overtakes a later fetch (#338)", async () => {
+  const { offsets } = await next(["x", "y", "a", "b", "c", "d"], ["a", "b"], (call, remove) => call === 2 && remove());
+  assert.deepEqual(offsets, [2, 4, 3]);
 });

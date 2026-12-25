@@ -488,6 +488,7 @@ export const zhTW = {
   "dash.movedTo": "「{name}」已移到第 {n} 個，共 {total} 個",
   "dash.error.reorder": "順序沒有儲存，請再試一次",
   "dash.error.reorderStale": "咖啡清單在別處有變動，已重新載入，請再移動一次",
+  "dash.error.listReload": "無法重新載入咖啡清單，畫面上的內容可能不是最新的。請重新整理頁面。",
   "dash.published": "已上架",
   "dash.draft": "草稿",
   "dash.publish": "上架",

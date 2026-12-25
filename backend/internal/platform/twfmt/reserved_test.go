@@ -44,6 +44,15 @@ func TestIsReservedDisplayName(t *testing.T) {
 		{"Наташа", false},
 		{"Γιώργος", false},
 		{"Иван Петров", false},
+		// #934: invisible joiners and marks don't split a word; simplified 管理员.
+		{"Ad\u200dmin", true},
+		{"Sta\u200dff", true},
+		{"Adm\u034fin", true},
+		{"Offi\ufe0fcial", true},
+		{"Mod\u20dderator", true},
+		{"管理员", true},
+		{"Badmi\u200dnton", false},
+		{"Staff\u0301ord", false},
 	}
 	for _, tc := range tests {
 		if got := IsReservedDisplayName(tc.in); got != tc.want {

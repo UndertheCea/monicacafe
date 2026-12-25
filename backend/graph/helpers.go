@@ -607,7 +607,9 @@ func normaliseNewEmail(s string) (string, error) {
 var slugRe = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
 func normaliseShopSlug(s string) (string, error) {
-	s = strings.ToLower(strings.TrimSpace(s))
+	// NFKC first: a slug typed in a zh-TW IME's full-width mode (ｍｙ－ｓｈｏｐ)
+	// is my-shop (#936).
+	s = strings.ToLower(strings.TrimSpace(norm.NFKC.String(s)))
 	if len(s) < 3 || len(s) > 48 || !slugRe.MatchString(s) {
 		return "", errBadInput("slug", "slug must be 3–48 lowercase letters, digits or single hyphens")
 	}

@@ -7,6 +7,7 @@ import { en } from "@/lib/i18n/messages.en";
 
 registerMessages("en", en);
 
-export function EnMessages({ children }: { children: React.ReactNode }) {
-  return children;
+// Renders nothing: rendering it is what loads this module (LocaleMessages puts it beside the page, #940).
+export function EnMessages() {
+  return null;
 }

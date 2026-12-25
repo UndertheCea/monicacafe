@@ -29,9 +29,13 @@ const SLUG_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 /** Rune length (matches Go's utf8.RuneCountInString). */
 export const runes = (s: string) => [...s].length;
 
-/** Normalised shop slug, or null when it can't be valid. */
+/**
+ * Normalised shop slug, or null when it can't be valid. NFKC first, so a slug
+ * typed in a zh-TW IME's full-width mode (ｍｙ－ｓｈｏｐ) becomes my-shop (#936),
+ * as the API does.
+ */
 export function normaliseShopSlug(s: string): string | null {
-  const v = s.trim().toLowerCase();
+  const v = s.normalize("NFKC").trim().toLowerCase();
   return v.length >= 3 && v.length <= 48 && SLUG_RE.test(v) ? v : null;
 }
 

@@ -94,6 +94,19 @@ export function shopPageHref(slug: string, p: ShopPagePages, anchor?: "archive")
   return `/shops/${encodeURIComponent(slug)}${qs ? `?${qs}` : ""}${anchor ? `#${anchor}` : ""}`;
 }
 
+const SHOP_SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/**
+ * The slug a shop URL should have been written with, when the one in the URL
+ * differs only by case or full-width forms (/shops/My-Shop → my-shop, #936);
+ * null when the URL is already canonical or no casing makes it a slug. Slugs
+ * are stored lower case, and the page looks them up exactly.
+ */
+export function canonicalShopSlug(slug: string): string | null {
+  const v = slug.normalize("NFKC").toLowerCase();
+  return v !== slug && v.length >= 3 && v.length <= 48 && SHOP_SLUG_RE.test(v) ? v : null;
+}
+
 /**
  * What an empty lineup says. The sold-out archive comes from a query of its
  * own that may fail (#729, `archiveTotal` null); then the shop's published

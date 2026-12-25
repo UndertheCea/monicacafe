@@ -2,10 +2,10 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { MY_SHOP_PROFILE, UPDATE_SHOP, type EditableShop } from "@/lib/dashboard/queries";
-import { omitFields } from "@/lib/dashboard/editorState";
+import { keepShopOnFailedReload, omitFields } from "@/lib/dashboard/editorState";
 import {
   LIMITS,
   inTaiwan,
@@ -25,6 +25,7 @@ import { useLatest } from "./useLatest";
 import { ShopImages } from "./ShopImages";
 import { SignInAgain } from "./SignInAgain";
 import { useSellerSession, useUnsavedChanges } from "./useSellerSession";
+import { focusIfLost } from "@/components/focusAfterRemoval";
 import { LoginNeeded, LoadFailed, Notice } from "./ui";
 import { Button, Card, Field, Input, SectionTitle, Textarea, useFormErrors } from "@/components/ui";
 import { FormSummary, fieldMessage } from "@/components/FormSummary";
@@ -88,16 +89,31 @@ export function ShopProfileForm({ locale }: { locale: Locale }) {
   }, [request]);
 
   // Fetch on sign-in; setState happens in the promise callback, and a stale
-  // response (status changed meanwhile) is dropped.
+  // response (status changed meanwhile) is dropped. It runs again after signing in
+  // inline: a failure then keeps the editor and what was typed (#938).
+  const [reloadFailed, setReloadFailed] = useState(false);
   const [attempt, setAttempt] = useState(0); // bumped by "Try again" (#452)
   useEffect(() => {
     if (status !== "authenticated") return;
     let live = true;
-    void loadShop().then((l) => live && setLoad(l));
+    void loadShop().then((l) => {
+      if (!live) return;
+      setReloadFailed(l.state === "error");
+      setLoad((cur) => keepShopOnFailedReload(cur, l));
+    });
     return () => {
       live = false;
     };
   }, [status, loadShop, attempt]);
+
+  // A successful retry removes the reload alert and its button: keep focus on the page (#920).
+  const editor = useRef<HTMLDivElement>(null);
+  const retriedReload = useRef(false);
+  useEffect(() => {
+    if (reloadFailed || !retriedReload.current) return;
+    retriedReload.current = false;
+    focusIfLost(editor.current);
+  }, [reloadFailed]);
 
   if (view === "loading") return <Notice>{t(locale, "dash.loading")}</Notice>;
   if (view === "login") return <LoginNeeded locale={locale} next="/dashboard/shop" />;
@@ -125,8 +141,25 @@ export function ShopProfileForm({ locale }: { locale: Locale }) {
   // typed) mounted but disabled under an inline sign-in.
   const locked = view === "locked";
   return (
-    <div className="space-y-6">
+    <div ref={editor} tabIndex={-1} className="space-y-6">
       <SignInAgain locked={locked} locale={locale} email={user?.email} />
+      {reloadFailed && (
+        <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-danger">
+          <span>{t(locale, "cf.reloadFailed")}</span>
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            disabled={locked}
+            onClick={() => {
+              retriedReload.current = true;
+              setAttempt(nextLoadKey);
+            }}
+          >
+            {t(locale, "cf.reloadRetry")}
+          </Button>
+        </div>
+      )}
       <fieldset disabled={locked} className="m-0 min-w-0 space-y-6 border-0 p-0">
         <ShopImages shop={load.shop} locale={locale} onSaved={onSaved} />
         <ProfileEditor key={load.shop.id} shop={load.shop} locale={locale} onSaved={onSaved} />

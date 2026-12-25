@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { copyName, duplicateCoffeeError } from "@/lib/dashboard/duplicateCoffee";
 import type { DashWriteError } from "@/lib/dashboard/writeError";
@@ -17,13 +17,21 @@ export function DuplicateCoffeeButton({ coffeeId, name, locale }: { coffeeId: st
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<DashWriteError | null>(null);
+  // A seller who has moved on isn't pulled away from what they are typing (#939); the copy is in the list anyway.
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   async function duplicate() {
     setBusy(true);
     setError(null);
     try {
       const r = await request(DUPLICATE_COFFEE, { id: coffeeId, name: copyName(name, t(locale, "dash.copySuffix")) });
-      router.push(`/dashboard/coffees/${r.duplicateCoffee.id}`);
+      if (mounted.current) router.push(`/dashboard/coffees/${r.duplicateCoffee.id}`);
     } catch (err) {
       const e = toApiError(err);
       setError(duplicateCoffeeError(e.code, e.retryAfter));

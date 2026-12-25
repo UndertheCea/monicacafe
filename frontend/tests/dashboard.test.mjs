@@ -26,6 +26,10 @@ test("normaliseShopSlug mirrors the backend rule", () => {
   const cases = [
     ["mountain-roast", "mountain-roast"],
     ["  Mountain-Roast ", "mountain-roast"],
+    // #936: full-width input from a zh-TW IME folds to ASCII.
+    ["ｍｙ－ｓｈｏｐ", "my-shop"],
+    ["ＭＹ－ＳＨＯＰ１", "my-shop1"],
+    ["\u3000my-shop\u3000", "my-shop"],
     ["ab", null],
     ["a".repeat(49), null],
     ["double--hyphen", null],

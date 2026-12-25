@@ -15,6 +15,7 @@ import {
   updateCoffees,
   withPublished,
 } from "@/lib/dashboard/coffeePages";
+import { keepShopOnFailedReload, latestReload, reloadGuard } from "@/lib/dashboard/editorState";
 import { COMMENT_LIST_PAGE } from "@/lib/comments";
 import {
   MY_SHOP,
@@ -61,6 +62,7 @@ export function Dashboard({ locale }: { locale: Locale }) {
   const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
   const [more, setMore] = useState<"idle" | "loading" | "error">("idle");
   const [ordering, setOrdering] = useState(false);
+  const [deleting, setDeleting] = useState<ReadonlySet<string>>(new Set());
   const [orderError, setOrderError] = useState<DashWriteError | null>(null);
   const [moved, setMoved] = useState<MoveStatus | null>(null); // screen-reader announcement of a reorder (#710)
 
@@ -116,9 +118,17 @@ export function Dashboard({ locale }: { locale: Locale }) {
       return { state: "error" };
     }
   }, [request]);
+  // Counts the deletes and publishes that settle, so a refetch they overtook is fetched again (#937).
+  const [listGuard] = useState(reloadGuard);
+  // False when the reload failed; a shop already showing stays.
   const fetchShop = useCallback(
-    (before?: { listed: number; total: number }) => loadShop(before).then(setLoad),
-    [loadShop],
+    async (before?: { listed: number; total: number }) => {
+      const next = await latestReload(listGuard, () => loadShop(before));
+      if (!next) return true;
+      setLoad((cur) => keepShopOnFailedReload(cur, next));
+      return next.state !== "error";
+    },
+    [listGuard, loadShop],
   );
 
   // Fetch on sign-in; setState happens in the promise callback, and a stale
@@ -127,7 +137,11 @@ export function Dashboard({ locale }: { locale: Locale }) {
   useEffect(() => {
     if (status !== "authenticated") return;
     let live = true;
-    void loadShop().then((l) => live && setLoad(l));
+    void loadShop().then((l) => {
+      if (!live) return;
+      setOrderError(l.state === "error" ? { key: "dash.error.listReload" } : null);
+      setLoad((cur) => keepShopOnFailedReload(cur, l));
+    });
     return () => {
       live = false;
     };
@@ -175,6 +189,7 @@ export function Dashboard({ locale }: { locale: Locale }) {
       const isPublished = publish
         ? (await request(PUBLISH_COFFEE, { id })).publishCoffee.isPublished
         : (await request(UNPUBLISH_COFFEE, { id })).unpublishCoffee.isPublished;
+      listGuard.wrote();
       editCoffees((c) => withPublished(c, id, isPublished));
     } catch (err) {
       const e = toApiError(err);
@@ -189,7 +204,8 @@ export function Dashboard({ locale }: { locale: Locale }) {
   async function move(index: number, delta: number) {
     const before = shop.coffees;
     const nodes = moveItem(before.nodes, index, delta);
-    if (nodes === before.nodes || ordering) return;
+    // A delete in flight may commit first, and the server would refuse a list that still holds that draft (#937).
+    if (nodes === before.nodes || ordering || deleting.size > 0) return;
     setOrdering(true);
     setOrderError(null);
     setMoved(coffeeMoveStatus(before.nodes[index].name, index, delta, nodes.length));
@@ -205,8 +221,9 @@ export function Dashboard({ locale }: { locale: Locale }) {
       const e = toApiError(err);
       const failure = reorderError(e.code, e.retryAfter, e.field);
       // Every retry with the old list would be refused too (#883). Awaited, so the arrows wait for the new one.
-      if (failure.key === "dash.error.reorderStale") await fetchShop({ listed: before.nodes.length, total: before.total });
-      setOrderError(failure);
+      const reloaded =
+        failure.key !== "dash.error.reorderStale" || (await fetchShop({ listed: before.nodes.length, total: before.total }));
+      setOrderError(reloaded ? failure : { key: "dash.error.listReload" });
       setMoved(null); // the failure alert says what happened
     } finally {
       setOrdering(false);
@@ -233,6 +250,7 @@ export function Dashboard({ locale }: { locale: Locale }) {
   }
 
   function deleted(id: string) {
+    listGuard.wrote();
     pages.removed(id);
     setRowError(null);
     editCoffees((list) => withoutCoffee(list, id));
@@ -331,7 +349,7 @@ export function Dashboard({ locale }: { locale: Locale }) {
                         className={ICON_BUTTON}
                         data-move
                         disabled={i === 0}
-                        aria-disabled={ordering || undefined}
+                        aria-disabled={ordering || deleting.size > 0 || undefined}
                         onClick={() => void move(i, -1)}
                         aria-label={t(locale, "dash.moveUp", { name: c.name })}
                         title={t(locale, "dash.moveUp", { name: c.name })}
@@ -343,7 +361,7 @@ export function Dashboard({ locale }: { locale: Locale }) {
                         className={ICON_BUTTON}
                         data-move
                         disabled={i === lastIndex}
-                        aria-disabled={ordering || undefined}
+                        aria-disabled={ordering || deleting.size > 0 || undefined}
                         onClick={() => void move(i, 1)}
                         aria-label={t(locale, "dash.moveDown", { name: c.name })}
                         title={t(locale, "dash.moveDown", { name: c.name })}
@@ -430,6 +448,7 @@ export function Dashboard({ locale }: { locale: Locale }) {
                         coffeeId={c.id}
                         locale={locale}
                         onDeleted={() => deleted(c.id)}
+                        onBusy={(busy) => setDeleting((d) => toggleId(d, c.id, busy))}
                       />
                     )}
                   </div>

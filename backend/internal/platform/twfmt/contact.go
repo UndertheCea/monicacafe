@@ -59,7 +59,7 @@ var obfuscatedAtRe = regexp.MustCompile(`\s*[\[\(\{<]\s*at\s*[\]\)\}>]\s*|\s*小
 
 // normalise prepares text for matching: NFKC (full-width forms, circled and
 // other compatibility digits), lower case, invisible and blank characters
-// dropped, 。 as a dot, and the usual obfuscations of "." and "@" undone.
+// dropped (format characters and combining marks too), 。 as a dot, and the usual obfuscations of "." and "@" undone.
 func normalise(s string) string {
 	s = norm.NFKC.String(s)
 	var b strings.Builder
@@ -74,7 +74,9 @@ func normalise(s string) string {
 			r = ' '
 		case r == 0x3002: // 。 as in "foo。com"
 			r = '.'
-		case unicode.Is(unicode.Cf, r) || isBlankLooking(r):
+		case unicode.In(r, unicode.Cf, unicode.Mn, unicode.Me) || isBlankLooking(r):
+			// Format characters and combining marks (U+034F, variation
+			// selectors) display as nothing between two digits (#935).
 			continue
 		}
 		b.WriteRune(unicode.ToLower(r))
@@ -171,10 +173,12 @@ func hasBareHandle(s string) bool {
 	return false
 }
 
-// digitRun is a run of digit groups joined by phone-style separators: a space,
-// dash, dot or bracket (at most two in a row). Commas, slashes and en dashes
-// are not separators, so "1,900–2,200" or "2024/25" stay apart.
-var digitRun = regexp.MustCompile(`\+?\d+(?:[ \-.()]{1,2}\d+)*`)
+// digitRun is a run of digit groups joined by phone-style separators: white
+// space (line breaks too), a dash (ASCII, Unicode hyphens ‐ ‑ and minus −), a
+// dot, a middle dot · ・ or a bracket, at most three in a row ("0912 - 345 - 678",
+// #935). Commas, slashes and en dashes are not separators, so "1,900–2,200" or
+// "2024/25" stay apart.
+var digitRun = regexp.MustCompile(`\+?\d+(?:[\s\-.()\x{2010}\x{2011}\x{2212}\x{00B7}\x{30FB}]{1,3}\d+)*`)
 
 var digitGroup = regexp.MustCompile(`\d+`)
 

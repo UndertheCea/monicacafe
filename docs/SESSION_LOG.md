@@ -15,6 +15,44 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 151 — 2026-12-25 — audit: Unicode tricks in filters, slugs, dashboard reload races, language switch remount (seven slices)
+PR: #944
+
+No session PR was open (dependabot's #892 only: typescript-eslint 8.77 still caps TypeScript at < 6.1); no question has a new owner answer;
+#219, #223, #226 stay blocked. Nothing was pickable. Four Sonnet audits: dashboard client races (Session 150's deferral confirmed + three
+more), text normalisation (reserved names, contact filter, slugs), locale vs caching (catalogue cache clean; app remounts on a switch),
+Go coverage gaps (phone separators, "line" false positives). Nine slices filed; seven shipped, #941 / #942 / #943 left open (p3).
+
+### Shipped (one line per slice: area — what — key files)
+- #934 backend — reserved display / shop names drop format characters and combining marks before the word split ("Ad\u200dmin"), and
+  simplified 管理员 is reserved (`twfmt/reserved.go`).
+- #935 backend — the contact filter drops combining marks (U+034F, variation selectors) and joins phone digit groups across up to three
+  separators, line breaks, Unicode hyphens / minus and middle dots ("0912 - 345 - 678") (`twfmt/contact.go`).
+- #936 cross-cutting — shop slugs NFKC-fold (full-width IME input) in Go and the frontend; `/shops/My-Shop` 308s to `/shops/my-shop`
+  (`graph/helpers.go`, `lib/dashboard/validate.ts`, `lib/shopQuery.ts` `canonicalShopSlug`).
+- #937 frontend — a stale-reorder refetch is fetched again when a delete / publish settles meanwhile (`latestReload`), a failed refetch keeps
+  the list with a message, and the arrows wait while a delete is pending (`Dashboard.tsx`, `DeleteCoffeeButton.tsx`). Sonnet sub-agent.
+- #938 frontend — a failed reload after an inline sign-in keeps the option / shop-profile forms (`keepShopOnFailedReload`, `VariantManager`
+  through the guarded reload, `ShopProfileForm` retry). Sonnet sub-agent.
+- #939 frontend — a slow Duplicate reply opens the copy only while its button is still mounted (`DuplicateCoffeeButton.tsx`). Sonnet sub-agent.
+- #940 frontend — switching language no longer remounts the app: the per-locale message chunks are childless siblings and `WhenRegistered`
+  holds the page until the locale is registered (`LocaleMessages.tsx`, `whenRegistered` in `lib/i18n/core.ts`). Sonnet sub-agent.
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, build, vet, `go test -race ./...` with integration tests (`test_db.sh`) on a local **PostgreSQL 16**: as in Session 150, the first
+  full run had one `graph` failure (run beside `npm run build`; `tail` lost the name, a recovered resolver panic was logged near it); a rerun
+  of `graph` on a fresh `test_db.sh` passed. Next time, save the whole log to find the flaky test. twfmt + slug fuzzers 10–15 s.
+  Frontend `tsc`, lint, `npm test` (687 pass), `npm run build`. #936 checked with `next start`: `/shops/My-Shop?page=2` → 308
+  `/shops/my-shop?page=2` (a percent-encoded full-width slug in the URL still 404s; typed slugs fold). #940 checked in Chromium on a production
+  build at 390 / 1440 px: a typed email on /login survives English ↔ zh-TW, same DOM nodes, no hydration errors on cold starts.
+- #937–#939 weren't driven in a browser (helper / source tests only); the new dashboard message wasn't screenshotted. `LocationPicker`'s relabel
+  (#910) after #940 untested in a browser. Not run: Docker stack / smoke / e2e (no Docker daemon; CI's `stack` runs them).
+
+### Decisions / deferred (anything the next session or the owner should know)
+- Open, pickable p3: #941 (no-JS language switch from the home menu stays on /menu), #942 ("line" prose refused as a LINE handle; needs an
+  ID-shaped rule), #943 (S3 list / delete / ping unit tests).
+- A successful reload after signing in again still replaces the ShopProfileForm shop wholesale and resets the dashboard list to page 1.
+
 ## Session 150 — 2026-12-25 — audit: catalogue cache age, stuck "load more", dashboard paging, cap whitespace, restore docs (five slices)
 PR: #933
 

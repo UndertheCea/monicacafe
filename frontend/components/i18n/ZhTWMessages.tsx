@@ -7,6 +7,7 @@ import { zhTW } from "@/lib/i18n/messages.zh-TW";
 
 registerMessages("zh-TW", zhTW);
 
-export function ZhTWMessages({ children }: { children: React.ReactNode }) {
-  return children;
+// Renders nothing: rendering it is what loads this module (LocaleMessages puts it beside the page, #940).
+export function ZhTWMessages() {
+  return null;
 }

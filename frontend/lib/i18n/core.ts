@@ -17,6 +17,21 @@ const registry: Partial<Record<Locale, Messages>> = {};
 /** Make `locale`'s messages available to `t()`. Called once per locale at module load. */
 export function registerMessages(locale: Locale, messages: Messages): void {
   registry[locale] = messages;
+  waiting[locale]?.resolve();
+}
+
+const waiting: Partial<Record<Locale, { promise: Promise<void>; resolve: () => void }>> = {};
+
+/** Resolves once `locale`'s messages are registered. The same promise each time, as React's `use()` needs. */
+export function whenRegistered(locale: Locale): Promise<void> {
+  let w = waiting[locale];
+  if (!w) {
+    let resolve!: () => void;
+    const promise = new Promise<void>((r) => (resolve = r));
+    w = waiting[locale] = { promise, resolve };
+    if (registry[locale]) resolve();
+  }
+  return w.promise;
 }
 
 /** The messages registered for `locale`, if any. */

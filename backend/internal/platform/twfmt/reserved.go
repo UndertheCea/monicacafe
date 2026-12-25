@@ -11,7 +11,8 @@ import (
 // nobody can comment as "Moni Cafe 客服" or "Admin" (#286). They match anywhere
 // in the NFKC-folded, lower-cased name with everything but letters and digits
 // removed ("M.o.n.i Cafe" too).
-var reservedNames = []string{"monicafe", "monicacafe", "客服", "管理員", "管理者", "官方"}
+// Simplified 管理员 is listed too (#934); the other words are written the same in both scripts.
+var reservedNames = []string{"monicafe", "monicacafe", "客服", "管理員", "管理员", "管理者", "官方"}
 
 // reservedWords are English staff words. They match only as whole words (#396):
 // as substrings they refused "Badminton Lover", "Stafford" and "Unofficial Joe".
@@ -23,7 +24,7 @@ var reservedWords = []string{"admin", "administrator", "moderator", "official", 
 // IsReservedDisplayName reports whether name contains a reserved platform or
 // staff word, ignoring case, spacing, punctuation and full-width forms.
 func IsReservedDisplayName(name string) bool {
-	nfkc := foldConfusables(norm.NFKC.String(name))
+	nfkc := dropInvisibleMarks(foldConfusables(norm.NFKC.String(name)))
 	var b strings.Builder
 	for _, r := range nfkc {
 		if unicode.IsLetter(r) || unicode.IsDigit(r) {
@@ -44,6 +45,19 @@ func IsReservedDisplayName(name string) bool {
 		}
 	}
 	return false
+}
+
+// dropInvisibleMarks removes format characters (zero-width joiner, …) and
+// combining marks (U+034F, variation selectors, …), which render as nothing
+// between two letters but would split "Ad\u200dmin" into two words (#934).
+// NFKC has already composed ordinary accented letters.
+func dropInvisibleMarks(s string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.In(r, unicode.Cf, unicode.Mn, unicode.Me) {
+			return -1
+		}
+		return r
+	}, s)
 }
 
 // asciiWords splits s into lower-cased words of ASCII letters (see reservedWords).

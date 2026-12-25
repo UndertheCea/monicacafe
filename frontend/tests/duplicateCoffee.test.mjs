@@ -1,5 +1,6 @@
 // Duplicate-coffee helpers (lib/dashboard/duplicateCoffee.ts). Run with `npm test`.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { MAX_COFFEE_NAME, MAX_COFFEES_PER_SHOP, copyName, duplicateCoffeeError, duplicateCoffeeErrorKey } from "../lib/dashboard/duplicateCoffee.ts";
 
@@ -35,4 +36,11 @@ test("duplicateCoffeeError keeps the wait when the seller duplicated too often (
 test("duplicateCoffeeErrorKey: a name with contact details asks for a rename (#871)", () => {
   assert.equal(duplicateCoffeeErrorKey("CONTACT_INFO_NOT_ALLOWED"), "dash.error.duplicateContact");
   assert.deepEqual(duplicateCoffeeError("CONTACT_INFO_NOT_ALLOWED"), { key: "dash.error.duplicateContact", vars: { max: 200 } });
+});
+
+test("the copy is opened only while the button is still mounted (#939)", () => {
+  const src = readFileSync(new URL("../components/dashboard/DuplicateCoffeeButton.tsx", import.meta.url), "utf8");
+  assert.match(src, /mounted\.current = true;\s*return \(\) => \{\s*mounted\.current = false;/);
+  assert.match(src, /if \(mounted\.current\) router\.push\(/);
+  assert.equal(src.match(/router\.push\(/g).length, 1);
 });

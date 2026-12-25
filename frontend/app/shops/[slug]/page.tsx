@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { cache } from "react";
 import { SHOP, SHOP_ARCHIVE } from "@/lib/api";
 import { PAGE_SIZE, type SearchParams } from "@/lib/coffeeFilters";
@@ -10,7 +10,7 @@ import { t } from "@/lib/i18n/dict";
 import { getLocale } from "@/lib/i18n/server";
 import { errorPageMetadata, listingRobots, serializeJsonLd, shareMetadata, shopCoffeesJsonLd, shopJsonLd } from "@/lib/seo";
 import { siteBase } from "@/lib/sitemap";
-import { emptyLineupKey, parseShopPagePages, shopPageHref } from "@/lib/shopQuery";
+import { canonicalShopSlug, emptyLineupKey, parseShopPagePages, shopPageHref } from "@/lib/shopQuery";
 import { CoffeeCard } from "@/components/coffees/CoffeeCard";
 import { FollowButton } from "@/components/shops/FollowButton";
 import { ReportButton } from "@/components/ReportButton";
@@ -90,6 +90,9 @@ export default async function ShopPage({
 }) {
   const [{ slug }, sp, locale] = await Promise.all([params, searchParams, getLocale()]);
   const at = parseShopPagePages(sp);
+  // /shops/My-Shop → /shops/my-shop (#936): slugs are stored lower case.
+  const canonical = canonicalShopSlug(slug);
+  if (canonical) permanentRedirect(shopPageHref(canonical, at));
 
   const archivePromise = loadArchive(slug, at.archive);
   let shop;

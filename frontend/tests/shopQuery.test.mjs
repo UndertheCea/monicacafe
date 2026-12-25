@@ -88,3 +88,19 @@ test("emptyLineupKey: archive total when loaded, else the published count (#729)
   ];
   for (const [name, archive, count, lineup, want] of cases) assert.equal(emptyLineupKey(archive, count, lineup), want, name);
 });
+
+test("canonicalShopSlug redirects only mis-cased or full-width slugs (#936)", async () => {
+  const { canonicalShopSlug } = await import("../lib/shopQuery.ts");
+  const cases = [
+    ["my-shop", null],
+    ["My-Shop", "my-shop"],
+    ["MY-SHOP", "my-shop"],
+    ["ｍｙ－ｓｈｏｐ", "my-shop"],
+    ["AB", null],
+    ["My--Shop", null],
+    ["My Shop", null],
+    ["%E0", null],
+    ["", null],
+  ];
+  for (const [in_, want] of cases) assert.equal(canonicalShopSlug(in_), want, in_);
+});

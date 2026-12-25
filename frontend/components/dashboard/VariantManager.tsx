@@ -420,7 +420,7 @@ function VariantRow({
         <div className="mt-2">
           <ErrorSummary
             formId={`variant-${v.id}`}
-            message={t(locale, fe.errors.form.key as MessageKey)}
+            message={t(locale, fe.errors.form.key as MessageKey, fe.errors.form.vars as Record<string, number> | undefined)}
             firstFieldId={fe.first && fe.id(fe.first)}
           />
         </div>

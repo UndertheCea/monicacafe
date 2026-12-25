@@ -78,9 +78,8 @@ in the seller's case (#111, #294); on the coffee page it is plain. Rules for any
 
 ## Last session
 
-**Session 152**: the contact filter lets "line" / "threads" prose (#942) and date ranges (#945) through; S3 calls have httptest
-tests (#943); the no-JS menu returns home (#941); a rate-limited option save shows its seconds (#946); shop-profile boxes follow
-a reloaded shop unless edited (#947).
+**Session 152**: contact filter passes "line" prose (#942) and date ranges (#945); S3 httptest tests (#943); no-JS menu
+returns home (#941); rate-limited option saves show seconds (#946); shop-profile boxes follow a reloaded shop (#947).
 
 ## Current focus
 

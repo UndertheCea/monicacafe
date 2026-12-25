@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 151 — 2026-12-25 — audit: Unicode tricks in filters, slugs, dashboard reload races, language switch remount (seven slices)
-PR: #PRNUM
+PR: #944
 
 No session PR was open (dependabot's #892 only: typescript-eslint 8.77 still caps TypeScript at < 6.1); no question has a new owner answer;
 #219, #223, #226 stay blocked. Nothing was pickable. Four Sonnet audits: dashboard client races (Session 150's deferral confirmed + three

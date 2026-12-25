@@ -12,6 +12,8 @@ import {
   withPublished,
 } from "../lib/dashboard/coffeePages.ts";
 import { withoutCoffee } from "../lib/dashboard/deleteCoffee.ts";
+import { emptiedWithMore, loadMoreOffset, mergeLoaded } from "../lib/loadMore.ts";
+import { readFileSync } from "node:fs";
 
 const ids = (xs) => xs.map((id) => ({ id }));
 
@@ -106,10 +108,12 @@ test("updateCoffees is a no-op unless ready with a shop", () => {
 
 test("a delete during load-more stays deleted", () => {
   const deleted = new Set(["b"]);
+  // Asked for after the delete, from one row earlier, so none is skipped (#932).
+  assert.equal(loadMoreOffset(2, 0, 1), 1);
   // The page was fetched before the delete, so it still carries b.
   const page = { total: 4, nodes: [{ id: "b", isPublished: false }, { id: "c", isPublished: true }] };
   const cur = updateCoffees(ready([{ id: "a", isPublished: true }], 4), (c) => withoutCoffee(c, "b"));
-  const next = updateCoffees(cur, (c) => appendCoffeePage(c, page, deleted), page.nodes.length);
+  const next = updateCoffees(cur, (c) => mergeLoaded(c, page, deleted), page.nodes.length);
   assert.deepEqual(rows(next), ["a:pub", "c:pub"]);
   assert.equal(next.shop.coffees.total, 3);
   assert.equal(next.lastPage, 2);
@@ -151,4 +155,21 @@ test("refetchNeedsPage: a refetch is as long as the list it replaces (#902)", ()
   for (const [name, before, listed, total, lastPage, want] of cases) {
     assert.equal(refetchNeedsPage(before, listed, total, lastPage), want, name);
   }
+});
+
+test("deleting every listed draft with more on the server refills, not empties (#932)", () => {
+  const drafts = Array.from({ length: DASH_COFFEES_PAGE }, (_, i) => ({ id: `d${i}`, isPublished: false }));
+  let state = ready(drafts, DASH_COFFEES_PAGE + 3);
+  for (const d of drafts) state = updateCoffees(state, (c) => withoutCoffee(c, d.id));
+  const { nodes, total } = state.shop.coffees;
+  assert.equal(total, 3);
+  assert.equal(emptiedWithMore(nodes.length, total, state.lastPage, DASH_COFFEES_PAGE), true);
+});
+
+test("the dashboard pages through useLoadMore and keeps the empty notice for an empty shop (#932)", () => {
+  const src = readFileSync(new URL("../components/dashboard/Dashboard.tsx", import.meta.url), "utf8");
+  assert.match(src, /useLoadMore\(fetchCoffees, DASH_COFFEES_PAGE\)/);
+  assert.match(src, /pages\.removed\(id\)/);
+  assert.match(src, /emptiedWithMore\(/);
+  assert.match(src, /shop\.coffees\.total === 0 && \(/);
 });

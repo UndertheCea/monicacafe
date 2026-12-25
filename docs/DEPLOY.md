@@ -199,8 +199,9 @@ start on the old data directory, and CI (which starts from an empty volume) woul
 1. Take a fresh backup and check it restores (`docs/BACKUP.md`, the drill steps).
 2. In one change, bump both `postgres:` images in `docker-compose.yml`, the CI service image in
    `.github/workflows/ci.yml` and `postgresqlNN-client` in `scripts/backup.Dockerfile` (`pg_dump` refuses a newer server).
-3. Stop the stack, keep the old volume (rename it, don't delete it), start `postgres` on a new empty volume with
-   `SEED_DEMO_DATA=false`. `initdb.sh` applies the migrations on first start and `restore.sh` restores only into an
+3. Stop the stack and keep the old volume: Docker can't rename volumes, so point `postgres` at a new one instead
+   (e.g. `postgres_data_18` under `volumes:` and in the service's mount) and leave the old one untouched. Start
+   `postgres` on the new, empty volume with `SEED_DEMO_DATA=false`. `initdb.sh` applies the migrations on first start and `restore.sh` restores only into an
    empty database, so empty `public` first (`docs/BACKUP.md`, Restore step 2), then restore the backup with
    `scripts/restore.sh` (step 3) and start the rest.
 4. Delete the old volume only after a few days of normal running.

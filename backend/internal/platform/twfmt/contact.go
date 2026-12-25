@@ -280,7 +280,36 @@ var digitGroup = regexp.MustCompile(`\d+`)
 // groups of each run: "0912-345-678", "+886 912 345 678", "(02) 2345-6789".
 // Every window of whole groups is tried, so a price or year written just
 // before the number ("NT$450 0912…") doesn't hide it.
+// A calendar date, "2025.03.01" / "2025-3-8" / "2025/03/01". Two of them in a
+// row ("2025.03.01 - 2025.04.30") would otherwise join into one digit run that
+// holds a landline-shaped window ("03 01 2025 04", #945).
+var calendarDateRe = regexp.MustCompile(`(?:19|20)\d\d[./-](?:0?[1-9]|1[0-2])[./-](?:0?[1-9]|[12]\d|3[01])`)
+
+// breakDates replaces each calendar date that stands on its own (no digit
+// right before or after it) with a mark that ends a digit run.
+func breakDates(s string) string {
+	idx := calendarDateRe.FindAllStringIndex(s, -1)
+	if idx == nil {
+		return s
+	}
+	var b strings.Builder
+	last := 0
+	for _, m := range idx {
+		if (m[0] > 0 && isASCIIDigit(s[m[0]-1])) || (m[1] < len(s) && isASCIIDigit(s[m[1]])) {
+			continue
+		}
+		b.WriteString(s[last:m[0]])
+		b.WriteString("|")
+		last = m[1]
+	}
+	b.WriteString(s[last:])
+	return b.String()
+}
+
+func isASCIIDigit(c byte) bool { return c >= '0' && c <= '9' }
+
 func hasPhoneNumber(s string) bool {
+	s = breakDates(s)
 	for _, run := range digitRun.FindAllString(s, -1) {
 		groups := digitGroup.FindAllString(run, -1)
 		for i := range groups {

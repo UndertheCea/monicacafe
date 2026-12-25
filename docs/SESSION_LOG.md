@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 150 — 2026-12-25 — audit: catalogue cache age, stuck "load more", dashboard paging, cap whitespace, restore docs (five slices)
-PR: #PR
+PR: #933
 
 No session PR was open (dependabot's #892 only); no question has a new owner answer; #219, #223, #226 stay blocked. Nothing was
 pickable; direct Go / npm dependencies current. Six Sonnet audits: text limits across DB / Go / frontend (consistent; one cap nit),

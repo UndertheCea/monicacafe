@@ -16,10 +16,13 @@ export function DeleteCoffeeButton({
   coffeeId,
   locale,
   onDeleted,
+  onBusy,
 }: {
   coffeeId: string;
   locale: Locale;
   onDeleted: () => void;
+  /** Told while the delete is in flight, so the list can lock what would race it (#937). */
+  onBusy?: (busy: boolean) => void;
 }) {
   const { request } = useAuth();
   const [busy, setBusy] = useState(false);
@@ -28,12 +31,15 @@ export function DeleteCoffeeButton({
 
   async function remove() {
     setBusy(true);
+    onBusy?.(true);
     setError(null);
     try {
       await request(DELETE_COFFEE, { id: coffeeId });
       focusAfterRemoval(wrap.current?.closest("[data-row]")); // the row goes: keep the seller's place (#488)
       onDeleted();
+      onBusy?.(false);
     } catch (err) {
+      onBusy?.(false);
       const e = toApiError(err);
       setError(deleteCoffeeError(e.code, e.field, e.retryAfter));
       setBusy(false);

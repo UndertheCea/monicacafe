@@ -61,6 +61,25 @@ export function reloadGuard() {
   };
 }
 
+/**
+ * Runs `load` until its answer is current by `guard`: fetched again when a write settled meanwhile (#685, #937);
+ * null when a newer reload started, which will apply its own answer.
+ */
+export async function latestReload<T>(guard: ReturnType<typeof reloadGuard>, load: () => Promise<T>): Promise<T | null> {
+  for (;;) {
+    const ticket = guard.start();
+    const next = await load();
+    const verdict = guard.verdict(ticket);
+    if (verdict === "use") return next;
+    if (verdict === "drop") return null;
+  }
+}
+
+/** A failed reload of the shop keeps the one already showing (#937); any other answer is taken. */
+export function keepShopOnFailedReload<L extends { state: string; shop?: unknown }>(cur: L, next: L): L {
+  return next.state === "error" && cur.state === "ready" && cur.shop ? cur : next;
+}
+
 /** Drop one option from the current state (after a delete succeeded); any other state is left alone. */
 export function withoutVariant<C extends WithVariants>(cur: EditorLoad<C>, id: string): EditorLoad<C> {
   if (cur.state !== "ready") return cur;

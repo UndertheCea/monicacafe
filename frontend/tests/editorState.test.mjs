@@ -1,7 +1,7 @@
 // Coffee editor state updates (lib/dashboard/editorState.ts). Run with `npm test`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { afterReload, mergeCoffeeFields, reloadGuard, withFlag, replaceVariant, withoutVariant } from "../lib/dashboard/editorState.ts";
+import { afterReload, keepShopOnFailedReload, latestReload, mergeCoffeeFields, reloadGuard, withFlag, replaceVariant, withoutVariant } from "../lib/dashboard/editorState.ts";
 
 const ready = (variants, extra = {}) => ({ state: "ready", coffee: { id: "c", name: "Kenya", variants, ...extra } });
 
@@ -105,4 +105,40 @@ test("withFlag sets one slot's busy flag and keeps the object when nothing chang
   assert.deepEqual(withFlag(logo, "bannerUrl", true), { logoUrl: true, bannerUrl: true });
   assert.deepEqual(withFlag(logo, "logoUrl", false), { logoUrl: false });
   assert.deepEqual(none, {}, "input not mutated");
+});
+
+test("latestReload fetches again after a write and yields to a newer reload (#937)", async () => {
+  const guard = reloadGuard();
+  let calls = 0;
+  const got = await latestReload(guard, async () => {
+    if (++calls === 1) guard.wrote(); // a delete settled while the refetch was in flight
+    return calls;
+  });
+  assert.equal(got, 2);
+  let newer;
+  const older = await latestReload(guard, async () => {
+    newer = latestReload(guard, async () => "new");
+    return "old";
+  });
+  assert.equal(older, null);
+  assert.equal(await newer, "new");
+});
+
+test("a failed refetch keeps the shop already showing (#937)", () => {
+  const cur = { state: "ready", shop: { id: "s" } };
+  const failed = { state: "error" };
+  assert.equal(keepShopOnFailedReload(cur, failed), cur);
+  assert.equal(keepShopOnFailedReload({ state: "loading" }, failed), failed);
+  assert.equal(keepShopOnFailedReload({ state: "ready", shop: null }, failed), failed, "no shop to keep");
+  const fresh = { state: "ready", shop: { id: "t" } };
+  assert.equal(keepShopOnFailedReload(cur, fresh), fresh);
+});
+
+test("the dashboard counts list writes and locks the arrows during a delete (#937)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../components/dashboard/Dashboard.tsx", import.meta.url), "utf8");
+  assert.equal(src.match(/listGuard\.wrote\(\)/g)?.length, 2, "publish / unpublish and delete");
+  assert.equal(src.match(/aria-disabled=\{ordering \|\| deleting\.size > 0/g)?.length, 2);
+  assert.match(src, /ordering \|\| deleting\.size > 0\) return/);
+  assert.match(src, /onBusy=/);
 });

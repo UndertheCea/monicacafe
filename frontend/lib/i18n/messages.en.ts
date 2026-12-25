@@ -490,6 +490,7 @@ export const en: Messages = {
   "dash.movedTo": "“{name}” moved to position {n} of {total}",
   "dash.error.reorder": "The order wasn't saved. Please try again.",
   "dash.error.reorderStale": "Your coffee list changed elsewhere and has been reloaded. Move it again.",
+  "dash.error.listReload": "Couldn't reload your coffee list, so it may be out of date. Reload the page to see the latest.",
   "dash.published": "Published",
   "dash.draft": "Draft",
   "dash.publish": "Publish",

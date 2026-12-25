@@ -33,8 +33,9 @@ pickable; two Sonnet audits (backend, frontend) found seven more real gaps, file
   (`lib/dashboard/shopDraft.ts`, `ShopProfileForm.tsx`). Sonnet sub-agent.
 
 ### Verification (what ran and passed; what was NOT tested and why)
-- gofmt, build, vet, `go test ./...`; twfmt fuzz 15 s; integration tests with `-race` on a local PostgreSQL 16 (`test_db.sh`): see the
-  PR for the result. Frontend `tsc`, lint, `npm test` (694 pass), `npm run build`; `check_brief.sh`.
+- gofmt, build, vet, `go test ./...`; twfmt fuzz 15 s; integration tests with `-race` on a local PostgreSQL 16 (`test_db.sh`) passed. Frontend `tsc`, lint, `npm test` (694 pass), `npm run build`; `check_brief.sh`.
+- CI's first backend run failed `TestMyDataExport`: its three audit rows shared one `now()` and the export breaks ties by random id, so
+  the expected order held about half the time (likely the "flaky graph test" of Sessions 150–151). The test now gives distinct times.
 - Not run: Docker stack / smoke / e2e (no Docker daemon; CI's `stack` runs them). #941, #946, #947 not driven in a browser (helper /
   source tests only).
 

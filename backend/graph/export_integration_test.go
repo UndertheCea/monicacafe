@@ -154,10 +154,11 @@ func TestMyDataExport(t *testing.T) {
 	if err := pool.QueryRow(t.Context(), `SELECT id FROM users WHERE email = $1`, "exb+"+run+"@example.com").Scan(&adminID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pool.Exec(t.Context(), `INSERT INTO audit_log (actor_id, action, target_type, target_id, reason) VALUES
-		($1, 'SUSPEND_SHOP', 'SHOP', $2, 'shop reason '||$4::text),
-		($1, 'UNPUBLISH_COFFEE', 'COFFEE', $3, 'coffee reason '||$4::text),
-		($1, 'SUSPEND_SHOP', 'SHOP', gen_random_uuid(), 'other shop '||$4::text)`, adminID, shop.CreateShop.ID, coffeeID, run); err != nil {
+	// Distinct times: rows of one statement share now(), and the export breaks ties by the (random) id.
+	if _, err := pool.Exec(t.Context(), `INSERT INTO audit_log (actor_id, action, target_type, target_id, reason, created_at) VALUES
+		($1, 'SUSPEND_SHOP', 'SHOP', $2, 'shop reason '||$4::text, now() - interval '2 seconds'),
+		($1, 'UNPUBLISH_COFFEE', 'COFFEE', $3, 'coffee reason '||$4::text, now() - interval '1 second'),
+		($1, 'SUSPEND_SHOP', 'SHOP', gen_random_uuid(), 'other shop '||$4::text, now())`, adminID, shop.CreateShop.ID, coffeeID, run); err != nil {
 		t.Fatal(err)
 	}
 	doc, raw = export(seller)

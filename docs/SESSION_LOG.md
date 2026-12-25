@@ -15,6 +15,40 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 150 — 2026-12-25 — audit: catalogue cache age, stuck "load more", dashboard paging, cap whitespace, restore docs (five slices)
+PR: #PR
+
+No session PR was open (dependabot's #892 only); no question has a new owner answer; #219, #223, #226 stay blocked. Nothing was
+pickable; direct Go / npm dependencies current. Six Sonnet audits: text limits across DB / Go / frontend (consistent; one cap nit),
+background jobs and sweeps (clean), ops scripts and configs (doc bugs), paging (client-side edge cases), Next caching (one real bug),
+DB error mapping (clean).
+
+### Shipped (one line per slice: area — what — key files)
+- #928 frontend — `capChars` doesn't count leading whitespace (the API trims first), so a paste starting with a newline keeps its end (`lib/textInput.ts`).
+- #929 cross-cutting — BACKUP.md restore commands set / expand `BACKUP_S3_BUCKET` and `BACKUP_S3_PREFIX` (the image restore lets the container
+  expand them); DEPLOY.md's Postgres upgrade points at a new volume (Docker can't rename); compose notes `next dev` can't upload images.
+- #930 frontend — `cachedServerQuery` uses an in-process `TtlCache` (`lib/catalogueCache.ts`): a stale entry is refetched before it is served,
+  a failed refetch serves the old answer ≤ 10 min more, errors never stored, concurrent misses share one load, ≤ 500 entries.
+  `unstable_cache` was stale-while-revalidate with no maximum age; the unused cache tags are gone.
+- #931 frontend — "load more" skips past full pages of rows already shown (≤ 3 extra fetches, `fetchNextPage` / `pageAddsNothing` in
+  `lib/loadMore.ts`) in comments, saved, followed, coffee comments and admin lists. Sonnet sub-agent.
+- #932 frontend — the dashboard coffee list uses `useLoadMore` (deletes during a load don't skip a coffee) and refills when every loaded draft
+  is deleted; "no coffees" only when the total is 0 (`Dashboard.tsx`). Sonnet sub-agent.
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, build, vet, `go test -race ./...` with integration tests (`test_db.sh`) on a local **PostgreSQL 16** (no Go changes this session):
+  the first run had one `graph` failure whose name the truncated output lost (run beside a local API / seed); a rerun on a fresh `test_db.sh` passed.
+  Frontend `tsc`, lint, `npm test` (678 pass), `npm run build`; #930 checked with `next start` against a local API: a renamed shop stays
+  cached for 60 s, and the first home page request after that shows the new name. check_brief.
+- #931 / #932 weren't driven in a browser (helper tests + source checks only). Not run: Docker stack / smoke / e2e (no Docker daemon; CI's
+  `stack` runs them).
+
+### Decisions / deferred (anything the next session or the owner should know)
+- The catalogue cache is per frontend process; with several frontend instances each asks the API once a minute per query.
+- A failed first-start seed (initdb) leaves a stack without demo data after the restart (dev only; `docker compose down -v` re-runs it).
+- `stock_holds` has no expiry job yet; whatever wires up checkout (#205) needs one. The worker's health check only pings the database.
+- The dashboard's stale-reorder refetch (#902) doesn't account for a delete in flight during the refetch.
+
 ## Session 149 — 2026-12-24 — #920 dashboard / admin focus; audit: auth return paths, export events, page errors (six slices)
 PR: #927
 

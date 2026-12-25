@@ -8,7 +8,7 @@ The order of the work ahead, and why, is in [`docs/ROADMAP.md`](docs/ROADMAP.md)
 Rewrite "Status", "Last session" and "Current focus" every session; keep this file under 250 lines
 (`scripts/check_brief.sh` enforces it in CI).
 
-Last updated: 2026-12-24 (after Session 149)
+Last updated: 2026-12-25 (after Session 150)
 
 ---
 
@@ -78,8 +78,8 @@ in the seller's case (#111, #294); on the coffee page it is plain. Rules for any
 
 ## Last session
 
-**Session 149**: #920 (focus after dashboard / admin controls unmount) plus audit finds: `/login/` as `?next=` (#922), header search
-focus on Back (#923), seller export lists moderation of their shop (#924), rate-limited pages show the wait (#925), bad %-escapes 404 (#926).
+**Session 150**: audit finds. Catalogue cache never older than a minute (#930, was stale-while-revalidate); "load more" skips pages
+already shown (#931); dashboard coffee paging across deletes (#932); cap ignores leading whitespace (#928); restore docs (#929).
 
 ## Current focus
 
@@ -89,7 +89,7 @@ focus on Back (#923), seller export lists moderation of their shop (#924), rate-
    using `ReserveStock` in the order transaction and River for hold expiry; pay with `ecpay.CheckoutForm` / `ParseNotification` /
    `ParsePaymentInfo`, reconcile with `QueryTrade`. **#12** (commission) and **#201** (legal) gate payouts and launch.
 2. **Hosting waits on #199** (HTTPS compose #219, blocked; checklist in `docs/DEPLOY.md`). Then a `worker` service.
-3. Nothing is pickable. Sessions 43, 45–149 audited the code; option writes after `LockCoffee` take `LockVariant` first (#815). Stage 1 waits on
+3. Nothing is pickable. Sessions 43, 45–150 audited the code; option writes after `LockCoffee` take `LockVariant` first (#815). Stage 1 waits on
    #219, #223, #226. Orders wait on #205; they take stock with `ReserveLines` (refuses non-public coffees, #326) and give it back with `ReleaseHold` (River job).
 4. Production: `TRUSTED_PROXIES` to the real proxies only; never publish :3000 / :4000 / :9100 (the BFF trusts X-Real-IP);
    `DB_MAX_CONNS` × API instances below `max_connections`; map tile provider (#10); owner: secret scanning + a branch

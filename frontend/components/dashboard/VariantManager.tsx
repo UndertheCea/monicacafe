@@ -14,7 +14,7 @@ import {
 } from "@/lib/dashboard/queries";
 import { canManageCoffee } from "@/lib/dashboard/preview";
 import { LIMITS, parseWhole, variantProblems, type VariantDraft } from "@/lib/dashboard/validate";
-import { afterReload, mergeCoffeeFields, reloadGuard, replaceVariant, withoutVariant, type EditorLoad } from "@/lib/dashboard/editorState";
+import { afterReload, latestReload, mergeCoffeeFields, reloadGuard, replaceVariant, withoutVariant, type EditorLoad } from "@/lib/dashboard/editorState";
 import { addVariantErrorKey, addedRowReset, followStored, rowPrice, variantErrorReloads, variantFieldError, variantRowDirty, variantSaveErrorKey, variantUpdateInput } from "@/lib/dashboard/variantSave";
 import { toApiError } from "@/lib/graphql";
 import { dashWriteError } from "@/lib/dashboard/writeError";
@@ -70,30 +70,22 @@ export function VariantManager({ coffeeId, locale }: { coffeeId: string; locale:
   // Only the newest reload's answer is used (an older one would bring back a deleted option, #682), and one that an
   // option write overtook is fetched again (it may hold the price / stock from before that save, #685).
   const [reloads] = useState(reloadGuard);
-  const fetchCoffee = useCallback(async (): Promise<void> => {
-    for (;;) {
-      const ticket = reloads.start();
-      const next = await loadCoffee();
-      const verdict = reloads.verdict(ticket);
-      if (verdict === "again") continue;
-      if (verdict === "drop") return;
-      setReloadFailed(next.state === "error");
-      setLoad((cur) => afterReload(cur, next));
-      return;
-    }
-  }, [loadCoffee, reloads]);
+  const fetchCoffee = useCallback(
+    (): Promise<void> =>
+      latestReload(reloads, loadCoffee).then((next) => {
+        if (!next) return;
+        setReloadFailed(next.state === "error");
+        setLoad((cur) => afterReload(cur, next));
+      }),
+    [loadCoffee, reloads],
+  );
 
-  // Fetch on sign-in; setState happens in the promise callback, and a stale
-  // response (status changed meanwhile) is dropped.
+  // Fetch on sign-in, the first time and after signing in again inline: the same guarded reload, so a failure then
+  // keeps the editor and its unsaved input (#938).
   const [attempt, setAttempt] = useState(0); // bumped by "Try again" (#452)
   useEffect(() => {
-    if (status !== "authenticated") return;
-    let live = true;
-    void loadCoffee().then((l) => live && setLoad(l));
-    return () => {
-      live = false;
-    };
-  }, [status, loadCoffee, attempt]);
+    if (status === "authenticated") void fetchCoffee();
+  }, [status, fetchCoffee, attempt]);
 
   // The 10th option swaps the add form for a note: focus follows it there (#920).
   const optionCount = load.state === "ready" ? load.coffee.variants.length : 0;

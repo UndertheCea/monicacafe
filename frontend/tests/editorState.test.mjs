@@ -142,3 +142,14 @@ test("the dashboard counts list writes and locks the arrows during a delete (#93
   assert.match(src, /ordering \|\| deleting\.size > 0\) return/);
   assert.match(src, /onBusy=/);
 });
+
+test("a reload after signing in again keeps the editor when it fails (#938)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const read = (f) => readFileSync(new URL(`../components/dashboard/${f}`, import.meta.url), "utf8");
+  const vm = read("VariantManager.tsx");
+  assert.match(vm, /status === "authenticated"\) void fetchCoffee\(\)/, "the guarded reload path");
+  assert.doesNotMatch(vm, /loadCoffee\(\)\.then/);
+  const shop = read("ShopProfileForm.tsx");
+  assert.match(shop, /setLoad\(\(cur\) => keepShopOnFailedReload\(cur, l\)\)/);
+  assert.match(shop, /cf\.reloadFailed/);
+});

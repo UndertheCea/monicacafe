@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { CACHE_TAGS, CATALOGUE_REVALIDATE, catalogueFetchOptions } from "../lib/catalogueCache.ts";
+import { CATALOGUE_REVALIDATE } from "../lib/catalogueCache.ts";
 import { MID_WIDTH, ORIGINAL_WIDTH, THUMB_WIDTH, midSize, midUrl, thumbSize, thumbSrcSet, thumbUrl } from "../lib/thumb.ts";
 
 const SHOP = "0b6f9a5e-3c1d-4e2f-9a8b-7c6d5e4f3a2b";
@@ -71,10 +71,8 @@ test("thumbSrcSet offers 640w / 1280w / 2000w, and 640w / 2000w for old photos",
   assert.equal(thumbSrcSet(null), null);
 });
 
-test("catalogue fetches revalidate every minute with their tags", () => {
+test("catalogue answers are refetched every minute", () => {
   assert.equal(CATALOGUE_REVALIDATE, 60);
-  assert.deepEqual(catalogueFetchOptions([CACHE_TAGS.home]), { revalidate: 60, tags: ["catalogue:home"] });
-  assert.equal(new Set(Object.values(CACHE_TAGS)).size, Object.values(CACHE_TAGS).length);
 });
 
 function sources(dir) {
@@ -106,7 +104,8 @@ test("cached queries carry no viewer state", () => {
 test("cachedServerQuery caches the parsed answer, not the fetch (#361)", () => {
   const src = readFileSync("lib/serverQuery.ts", "utf8");
   const body = src.slice(src.indexOf("export function cachedServerQuery"));
-  assert.match(body, /unstable_cache\(\(\) => query\(doc, vars, catalogueClient\)/);
+  assert.match(body, /catalogue\.get\(catalogueCacheKey\(doc, vars\), \(\) => query\(doc, vars, catalogueClient\)\)/);
+  assert.ok(!src.includes("unstable_cache"), "unstable_cache serves stale answers of any age (#930)");
   assert.ok(!/forwardingClient|headers\(\)/.test(body), "no per-visitor state inside the shared cache");
 });
 

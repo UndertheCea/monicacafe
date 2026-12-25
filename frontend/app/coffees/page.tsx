@@ -11,7 +11,6 @@ import { PAGE_SIZE, pageHref, parseCoffeeSearch, type SearchParams } from "@/lib
 import { clearFiltersHref, filterFormKey, hasFiltersBesidesSearch, sortForApi } from "@/lib/coffeeQuery";
 import { activeFilterCount, filterChips } from "@/lib/filterChips";
 import { cachedServerQuery, serverQuery } from "@/lib/serverQuery";
-import { CACHE_TAGS } from "@/lib/catalogueCache";
 import { pick, t } from "@/lib/i18n/dict";
 import { getLocale } from "@/lib/i18n/server";
 import { listingCanonicalPath, listingRobots, shareMetadata } from "@/lib/seo";
@@ -42,7 +41,7 @@ const loadCoffees = cache((key: string) => {
 });
 const coffeesFor = (s: CoffeeSearch) => loadCoffees(JSON.stringify(s));
 // The filter options, once per request too, so the metadata and the page agree on a failure (#426).
-const loadOptions = cache(() => cachedServerQuery(BROWSE_FILTER_OPTIONS, [CACHE_TAGS.filterOptions]));
+const loadOptions = cache(() => cachedServerQuery(BROWSE_FILTER_OPTIONS));
 
 /**
  * What the metadata needs to know about this request's list: past the last page,

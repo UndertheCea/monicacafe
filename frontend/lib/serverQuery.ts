@@ -1,9 +1,11 @@
 // query() for server components and other server-side renders.
 import { headers } from "next/headers";
 import { clientAddress } from "./auth/token";
-import { unstable_cache } from "next/cache";
 import { catalogueClient, forwardingClient, query, type TypedDocument } from "./graphql";
-import { catalogueCacheKey, catalogueFetchOptions, type CatalogueTag } from "./catalogueCache";
+import { CATALOGUE_MAX_ENTRIES, CATALOGUE_REVALIDATE, CATALOGUE_STALE_IF_ERROR, TtlCache, catalogueCacheKey } from "./catalogueCache";
+
+// One per server process: each frontend instance asks the API once a minute per query.
+const catalogue = new TtlCache(CATALOGUE_REVALIDATE * 1000, CATALOGUE_STALE_IF_ERROR * 1000, CATALOGUE_MAX_ENTRIES);
 
 /**
  * Run an anonymous query from the server, passing the visitor's address on
@@ -27,9 +29,10 @@ export async function serverQuery<TData, TVars extends Record<string, unknown>>(
 
 /**
  * An anonymous catalogue query whose answer is shared for CATALOGUE_REVALIDATE
- * seconds (#235). Use only for data that is the same for everyone. Because the
- * request carries nothing per-visitor it counts against this server's own
- * address in the API's per-IP limit, which is fine at one request per minute.
+ * seconds (#235), and never served older than that unless the refetch fails (#930).
+ * Use only for data that is the same for everyone. Because the request carries
+ * nothing per-visitor it counts against this server's own address in the API's
+ * per-IP limit, which is fine at one request per minute.
  *
  * The parsed answer is cached, not the HTTP response: the client throws on
  * a body with `errors` (sent as HTTP 200), and a thrown call is never stored,
@@ -37,9 +40,7 @@ export async function serverQuery<TData, TVars extends Record<string, unknown>>(
  */
 export function cachedServerQuery<TData, TVars extends Record<string, unknown>>(
   doc: TypedDocument<TData, TVars>,
-  tags: CatalogueTag[],
   vars?: TVars,
 ): Promise<TData> {
-  const run = unstable_cache(() => query(doc, vars, catalogueClient), catalogueCacheKey(doc, vars), catalogueFetchOptions(tags));
-  return run();
+  return catalogue.get(catalogueCacheKey(doc, vars), () => query(doc, vars, catalogueClient));
 }

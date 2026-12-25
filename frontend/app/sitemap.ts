@@ -1,7 +1,6 @@
 import type { MetadataRoute } from "next";
 import { SITEMAP_COFFEES, SITEMAP_SHOPS } from "@/lib/api";
 import { cachedServerQuery } from "@/lib/serverQuery";
-import { CACHE_TAGS } from "@/lib/catalogueCache";
 import { pageOffsets, siteBase, sitemapCapWarning, sitemapEntries, type SitemapCoffee, type SitemapShop } from "@/lib/sitemap";
 
 // Built per request (SITE_URL is read from the runtime environment, not baked
@@ -26,8 +25,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   let coffees: SitemapCoffee[] = [];
   try {
     [shops, coffees] = await Promise.all([
-      collect("shops", async (offset) => (await cachedServerQuery(SITEMAP_SHOPS, [CACHE_TAGS.sitemap], { limit: PAGE, offset })).shops),
-      collect("coffees", async (offset) => (await cachedServerQuery(SITEMAP_COFFEES, [CACHE_TAGS.sitemap], { limit: PAGE, offset })).coffees),
+      collect("shops", async (offset) => (await cachedServerQuery(SITEMAP_SHOPS, { limit: PAGE, offset })).shops),
+      collect("coffees", async (offset) => (await cachedServerQuery(SITEMAP_COFFEES, { limit: PAGE, offset })).coffees),
     ]);
   } catch (err) {
     // API down: answer 500 rather than a valid sitemap with only the static

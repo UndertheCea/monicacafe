@@ -42,7 +42,7 @@ export function FollowedShops({ locale }: { locale: Locale }) {
     [request],
   );
 
-  const more = useLoadMore(fetchPage);
+  const more = useLoadMore(fetchPage, FOLLOWED_PAGE);
 
   useEffect(() => {
     let live = true;
@@ -56,9 +56,9 @@ export function FollowedShops({ locale }: { locale: Locale }) {
   }, [fetchPage, attempt]);
 
   /** `shownNow`: the rows left after a removal, when it is called before that render. */
-  async function loadMore(shownNow?: number) {
+  async function loadMore(shownNow?: List["nodes"]) {
     if (s.state !== "ready") return;
-    const shown = shownNow ?? s.list.nodes.length;
+    const shown = shownNow ?? s.list.nodes;
     setS((cur) => (cur.state === "ready" ? { ...cur, more: "loading" } : cur));
     try {
       const next = await more.fetchMore(shown);
@@ -89,7 +89,7 @@ export function FollowedShops({ locale }: { locale: Locale }) {
       setS((cur) => (cur.state === "ready" ? { ...cur, list: withoutSaved(cur.list, id) } : cur));
       if (s.state === "ready" && s.more === "idle") {
         const left = withoutSaved(s.list, id);
-        if (emptiedWithMore(left.nodes.length, left.total, s.lastPage, FOLLOWED_PAGE)) void loadMore(0);
+        if (emptiedWithMore(left.nodes.length, left.total, s.lastPage, FOLLOWED_PAGE)) void loadMore(left.nodes);
       }
     } catch (err) {
       const e = toApiError(err);

@@ -47,7 +47,7 @@ export function CommentFeed({
   const [s, setS] = useState<State>({ state: "loading" });
   const [attempt, setAttempt] = useState(0); // bumped by "Try again" (#437)
 
-  const more = useLoadMore(fetchPage);
+  const more = useLoadMore(fetchPage, COMMENT_LIST_PAGE);
 
   useEffect(() => {
     let live = true;
@@ -61,9 +61,9 @@ export function CommentFeed({
   }, [fetchPage, attempt]);
 
   /** `shownNow`: the rows left after a removal, when it is called before that render. */
-  async function loadMore(shownNow?: number) {
+  async function loadMore(shownNow?: CommentPage["nodes"]) {
     if (s.state !== "ready") return;
-    const shown = shownNow ?? s.page.nodes.length;
+    const shown = shownNow ?? s.page.nodes;
     setS((cur) => (cur.state === "ready" ? { ...cur, more: "loading" } : cur));
     try {
       const next = await more.fetchMore(shown);
@@ -87,7 +87,7 @@ export function CommentFeed({
     setS((cur) => (cur.state === "ready" ? { ...cur, page: withoutComment(cur.page, cid) } : cur));
     if (s.state === "ready" && s.more === "idle") {
       const left = withoutComment(s.page, cid);
-      if (emptiedWithMore(left.nodes.length, left.total, s.lastPage, COMMENT_LIST_PAGE)) void loadMore(0);
+      if (emptiedWithMore(left.nodes.length, left.total, s.lastPage, COMMENT_LIST_PAGE)) void loadMore(left.nodes);
     }
   };
 

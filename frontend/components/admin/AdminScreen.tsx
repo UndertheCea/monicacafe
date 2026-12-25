@@ -6,7 +6,7 @@ import { flushSync } from "react-dom";
 import { focusAfterRemoval, focusIfLost, focusLoadedRow } from "@/components/focusAfterRemoval";
 import { reloadChunks } from "@/lib/adminReload";
 import { parseSearchParam } from "@/lib/coffeeQuery";
-import { firstNewRow } from "@/lib/loadMore";
+import { fetchNextPage, firstNewRow } from "@/lib/loadMore";
 import { ReasonPrompt, ReloadOnStale, type ReasonError } from "@/components/admin/ReasonPrompt";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { nextLoadKey, submitSearch } from "@/lib/retry";
@@ -139,7 +139,15 @@ function useAdminList<T extends { id: string }>(fetchPage: (offset: number, limi
     setLoadingMore(true);
     setMoreFailed(false);
     try {
-      const p = await fetchPage(list.nodes.length, ADMIN_PAGE);
+      // Skips on past a page of rows already shown, when that many landed at the top meanwhile (#931).
+      const p = await fetchNextPage({
+        shown: list.nodes,
+        pageSize: ADMIN_PAGE,
+        fetch: (offset) => fetchPage(offset, ADMIN_PAGE),
+        rows: (page: Page<T>) => page.nodes,
+        removals: () => 0,
+        removed: new Set(),
+      });
       setList((cur) => mergeAdminPage(cur, p, gen, generation.current));
       // The last page removes the button: focus goes to the first row it added (#510).
       if (gen === generation.current) focusLoadedRow(firstNewRow(list.nodes, p.nodes));

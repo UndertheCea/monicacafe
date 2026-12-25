@@ -15,6 +15,33 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 152 — 2026-12-25 — contact-filter false positives, S3 tests, no-JS menu, dashboard form fixes (six slices)
+PR: #952
+
+No session PR was open (dependabot's #892 only); no question has a new owner answer; #219, #223, #226 stay blocked. #941–#943 were
+pickable; two Sonnet audits (backend, frontend) found seven more real gaps, filed as #945–#951; three of them shipped.
+
+### Shipped (one line per slice: area — what — key files)
+- #942 backend — after "line" / "threads" a value counts only when ID-shaped (underscore, dotted name with a 3+ part, digits with 3+
+  letters); a plain word after "line:" is a handle unless an English word precedes it (`hasWordNetHandle`, `twfmt/contact.go`).
+- #943 backend — httptest tests for S3 list / ping / delete: statuses, 300-byte snippet, continuation token, bad 200s, cancel
+  (`storage/objects_http_test.go`). Sonnet sub-agent.
+- #945 backend — stand-alone calendar dates end the phone digit run, so "2025.03.01 - 2025.04.30" isn't an 03 landline (`breakDates`).
+- #941 frontend — /menu without a return target returns the language switch to / (`menuReturnTo`, `app/menu/page.tsx`). Sonnet sub-agent.
+- #946 frontend — option-row form errors pass their vars ("{n}" seconds after RATE_LIMITED); source test over all components.
+- #947 frontend — ProfileEditor follows a reloaded shop in untouched boxes, lat / lng as a pair, server copy after save
+  (`lib/dashboard/shopDraft.ts`, `ShopProfileForm.tsx`). Sonnet sub-agent.
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, build, vet, `go test ./...`; twfmt fuzz 15 s; integration tests with `-race` on a local PostgreSQL 16 (`test_db.sh`): see the
+  PR for the result. Frontend `tsc`, lint, `npm test` (694 pass), `npm run build`; `check_brief.sh`.
+- Not run: Docker stack / smoke / e2e (no Docker daemon; CI's `stack` runs them). #941, #946, #947 not driven in a browser (helper /
+  source tests only).
+
+### Decisions / deferred (anything the next session or the owner should know)
+- Filed, open p3: #948 (S3 transport errors log the presigned URL), #949 (two resolveReport calls on one target deadlock; suspendShop
+  vs REMOVE lock order), #950 (createCoffee / updateCoffee refuse upper-case reference ids), #951 (re-auth on /dashboard resets to page 1).
+
 ## Session 151 — 2026-12-25 — audit: Unicode tricks in filters, slugs, dashboard reload races, language switch remount (seven slices)
 PR: #944
 

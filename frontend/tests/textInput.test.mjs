@@ -67,3 +67,10 @@ test("shopSlugErrorKey: a well-formed URL name the API refused is a reserved wor
   assert.equal(shopSlugErrorKey("ab"), "dash.error.slug");
   assert.equal(shopSlugErrorKey("bad--slug"), "dash.error.slug");
 });
+
+test("capChars doesn't count leading whitespace, which the API trims (#928)", () => {
+  assert.equal(capChars("\n  abc", 3), "\n  abc");
+  assert.equal(capChars("\n  abcd", 3), "\n  abc");
+  assert.equal(textLength(capChars("   " + "咖".repeat(10), 8)), 8);
+  assert.equal(capChars("   ", 2), "   ");
+});

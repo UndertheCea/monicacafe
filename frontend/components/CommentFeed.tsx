@@ -1,13 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AuthorBadge } from "@/components/coffees/AuthorBadge";
 import { CommentBody } from "@/components/coffees/CommentBody";
 import { DeleteCommentButton } from "@/components/coffees/CommentForm";
 import { useLoadMore } from "@/components/useLoadMore";
 import { focusLoadedRow } from "@/components/focusAfterRemoval";
-import { emptiedWithMore, firstNewRow } from "@/lib/loadMore";
+import { emptiedWithMore, firstNewRow, removeRow } from "@/lib/loadMore";
 import { COMMENT_LIST_PAGE, coffeeIsPublic, commentCoffeeHref, hasMoreComments, withEditedComment, withoutComment } from "@/lib/comments";
 import type { CommentPage } from "@/lib/dashboard/queries";
 import { nextLoadKey } from "@/lib/retry";
@@ -46,6 +46,13 @@ export function CommentFeed({
 }) {
   const [s, setS] = useState<State>({ state: "loading" });
   const [attempt, setAttempt] = useState(0); // bumped by "Try again" (#437)
+  // The state as of the last removal or render: deletes overlap, so a removal's
+  // callback can't trust the `s` it captured, or two deletes that empty the
+  // rows on screen each see the other's row and neither refills (#967).
+  const latest = useRef(s);
+  useEffect(() => {
+    latest.current = s;
+  }, [s]);
 
   const more = useLoadMore(fetchPage, COMMENT_LIST_PAGE);
 
@@ -85,10 +92,11 @@ export function CommentFeed({
   const removed = (cid: string) => {
     more.removed(cid);
     setS((cur) => (cur.state === "ready" ? { ...cur, page: withoutComment(cur.page, cid) } : cur));
-    if (s.state === "ready" && s.more === "idle") {
-      const left = withoutComment(s.page, cid);
-      if (emptiedWithMore(left.nodes.length, left.total, s.lastPage, COMMENT_LIST_PAGE)) void loadMore(left.nodes);
-    }
+    const cur = latest.current;
+    if (cur.state !== "ready") return;
+    const { page, refill } = removeRow(cur, cid, COMMENT_LIST_PAGE);
+    latest.current = { ...cur, page, more: refill ? "loading" : cur.more };
+    if (refill) void loadMore(page.nodes);
   };
 
   // Removals emptied the rows on screen but more are left: the removal fetches

@@ -124,13 +124,19 @@ func (m Merchant) CheckoutForm(c Checkout) (map[string]string, error) {
 
 // itemName joins line names with '#', ECPay's separator. A '#' inside a name
 // becomes '＃' so it can't split the line, and a list longer than 400
-// characters is cut on a character boundary and ends with '…'.
+// characters is cut on a character boundary and ends with '…'. Format (Cf)
+// characters are removed: they're invisible, and the catalogue allows some in
+// coffee names (the zero-width joiner of emoji sequences, #971).
 func itemName(items []string) (string, error) {
 	if len(items) == 0 {
 		return "", checkoutErr("Items is empty")
 	}
 	names := make([]string, len(items))
 	for i, it := range items {
+		// Map would turn invalid bytes into U+FFFD and hide them from plainText.
+		if utf8.ValidString(it) {
+			it = strings.Map(dropFormat, it)
+		}
 		it = strings.ReplaceAll(strings.TrimSpace(it), "#", "＃")
 		if it == "" {
 			return "", checkoutErr("item %d has no name", i+1)
@@ -146,6 +152,14 @@ func itemName(items []string) (string, error) {
 	}
 	r := []rune(s)[:maxItemName-1]
 	return strings.TrimRight(string(r), "#") + "…", nil
+}
+
+// dropFormat is a strings.Map function that removes format (Cf) characters.
+func dropFormat(r rune) rune {
+	if unicode.Is(unicode.Cf, r) {
+		return -1
+	}
+	return r
 }
 
 // plainText refuses invalid UTF-8 and control / format characters (they'd

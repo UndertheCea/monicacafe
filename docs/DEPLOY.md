@@ -79,9 +79,10 @@ checkout page and the callback routes still wait on #205.
   (ECPay posts to 80 / 443 only, #609). They are built from `SITE_URL`, so ECPay
   must reach that host through the TLS proxy (no IP allow-list that leaves ECPay out). Answers other than `1|OK` make
   ECPay retry a notification; a lost one is recovered with the trade query (`QueryTradeInfo`, #605).
-- **Rotating the HashKey / IV.** When ECPay issues a new pair, set it and restart the API (and worker) straight away:
-  the API holds one pair, so anything signed with the other one in between is refused (ECPay retries refused
-  notifications, and a lost one can be queried, #605).
+- **Rotating the HashKey / IV.** When ECPay issues a new pair, set it and recreate the API straight away with
+  `docker compose up -d backend` (with the worker: `docker compose --profile worker up -d backend worker`; `docker compose
+  restart` keeps the old environment, #970): the API holds one pair, so anything signed with the other one in between is
+  refused (ECPay retries refused notifications, and a lost one can be queried, #605).
 - **Try it on stage first.** In development set the commented test merchant in `.env.example` with `ECPAY_ENV=stage`;
   ECPay's stage servers accept its test cards and never move money.
 
@@ -173,8 +174,10 @@ closes the database pool. Rate limits are still per instance (in memory).
 
 ### Tuning (#667)
 
-The defaults suit one small VPS. Every value below is read at start (restart the `backend` service after a change);
-`.env.example` documents the format of each, and the API refuses to start on a value out of range.
+The defaults suit one small VPS. Every value below is read at start: after a change, recreate with
+`docker compose up -d backend` (with the worker: `docker compose --profile worker up -d backend worker`);
+`docker compose restart` keeps the old environment (#970). `.env.example` documents the format of each, and the API
+refuses to start on a value out of range.
 
 | Setting | Default | Change it when |
 |---|---|---|

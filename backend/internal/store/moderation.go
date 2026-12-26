@@ -190,7 +190,7 @@ func (s *Store) AdminUnpublishCoffee(ctx context.Context, actorID, coffeeID, rea
 				WHERE id = $1 AND archived_at IS NULL AND removed_at IS NULL RETURNING *)
 			SELECT `+coffeeColumns+` FROM c`, coffeeID, actorID))
 		if errors.Is(err, ErrNotFound) {
-			return tx.existsOrNoChange(ctx, "coffees", coffeeID)
+			return tx.existsOrNoChange(ctx, "coffees", coffeeID, "archived_at IS NULL")
 		}
 		if err != nil {
 			return err
@@ -212,7 +212,7 @@ func (s *Store) AdminRestoreCoffee(ctx context.Context, actorID, coffeeID, reaso
 				WHERE id = $1 AND archived_at IS NULL AND removed_at IS NOT NULL RETURNING *)
 			SELECT `+coffeeColumns+` FROM c`, coffeeID))
 		if errors.Is(err, ErrNotFound) {
-			return tx.existsOrNoChange(ctx, "coffees", coffeeID)
+			return tx.existsOrNoChange(ctx, "coffees", coffeeID, "archived_at IS NULL")
 		}
 		if err != nil {
 			return err
@@ -295,10 +295,16 @@ func (s *Store) SetAdminRole(ctx context.Context, email string, admin bool) (*Us
 }
 
 // existsOrNoChange tells an unknown id (ErrNotFound) from a row that is already
-// in the requested state (ErrNoChange). table is a constant from this package.
-func (s *Store) existsOrNoChange(ctx context.Context, table, id string) error {
+// in the requested state (ErrNoChange). table and also (extra conditions a row
+// must meet to count, e.g. an archived coffee is not found, #972) are constants
+// from this package.
+func (s *Store) existsOrNoChange(ctx context.Context, table, id string, also ...string) error {
+	cond := "id = $1"
+	for _, c := range also {
+		cond += " AND " + c
+	}
 	var exists bool
-	if err := s.db.QueryRow(ctx, fmt.Sprintf(`SELECT EXISTS (SELECT 1 FROM %s WHERE id = $1)`, table), id).Scan(&exists); err != nil {
+	if err := s.db.QueryRow(ctx, fmt.Sprintf(`SELECT EXISTS (SELECT 1 FROM %s WHERE %s)`, table, cond), id).Scan(&exists); err != nil {
 		return mapErr(err)
 	}
 	if exists {

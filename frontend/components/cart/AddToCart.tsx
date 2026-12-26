@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { focusIfLost } from "@/components/focusAfterRemoval";
 import { bagsLeft, canAddToCart, cartLoginHref, cartProblem, inCartFor, knownLeft, noneLeftKey, parseCartChoice, reloadCartAfterRefusal, type CartProblem, type KnownLeft } from "@/lib/cart";
 import { addToCartMode, noteFor } from "@/lib/cartUi";
 import { ADD_TO_CART, CART } from "@/lib/cartQueries";
@@ -44,7 +45,8 @@ export function AddToCart({ variants, locale }: { variants: BuyableVariant[]; lo
   // Bags left per option as the server last reported them (BAD_USER_INPUT `available`).
   const [known, setKnown] = useState<Record<string, KnownLeft>>({});
   const cart = useSyncExternalStore(subscribeCart, getCartSnapshot, getServerCartSnapshot);
-  // The "none left" message takes focus when an add made the Add button disappear (#633).
+  // The "none left" message takes focus when an add made the Add button disappear (#633), but not from
+  // a visitor who moved on while the add was in flight, e.g. to the option select (#968).
   const noneRef = useRef<HTMLParagraphElement>(null);
   const refocus = useRef(false);
   const authenticated = status === "authenticated";
@@ -64,7 +66,7 @@ export function AddToCart({ variants, locale }: { variants: BuyableVariant[]; lo
   }, [ids]);
 
   useEffect(() => {
-    if (refocus.current) noneRef.current?.focus();
+    if (refocus.current) focusIfLost(noneRef.current);
     refocus.current = false;
   });
 

@@ -25,3 +25,10 @@ test("while an admin action is in flight, its list's other row actions are disab
   assert.equal(src.match(/disabled=\{busy\}/g)?.length, 5, "dismiss, actioned, remove, suspend / reinstate, restore");
   assert.doesNotMatch(src, /setActing\(null\);\s*update\(/, "a finished action closes only its own prompt");
 });
+
+test("a new user / shop search closes the open suspend prompt (#954)", () => {
+  const src = readFileSync(new URL("../components/admin/AdminScreen.tsx", import.meta.url), "utf8");
+  const searches = src.match(/onSearch=\{\(q\) => \{[^}]*\}/g) ?? [];
+  assert.equal(searches.length, 2, "users and shops");
+  for (const s of searches) assert.match(s, /setActing\(null\)/);
+});

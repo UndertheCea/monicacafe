@@ -523,6 +523,7 @@ function UsersSection({ locale, onModerated, version }: { locale: Locale; onMode
         placeholder="admin.searchUsers"
         onSearch={(q) => {
           stale.clear();
+          setActing(null); // a prompt that came back with the results would take focus from the search (#954)
           setList({ state: "loading" });
           setSearchState((cur) => submitSearch(cur, q)); // the same query again refetches too (#437)
         }}
@@ -600,6 +601,7 @@ function ShopsSection({ locale, onModerated, version }: { locale: Locale; onMode
         placeholder="admin.searchShops"
         onSearch={(q) => {
           stale.clear();
+          setActing(null); // a prompt that came back with the results would take focus from the search (#954)
           setList({ state: "loading" });
           setSearchState((cur) => submitSearch(cur, q)); // the same query again refetches too (#437)
         }}

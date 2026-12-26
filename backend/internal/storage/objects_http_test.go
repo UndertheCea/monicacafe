@@ -271,3 +271,69 @@ func TestObjectCallUnreachableStore(t *testing.T) {
 		}
 	}
 }
+
+// A failed request must not put the presigned URL in the error, which is
+// logged (#948).
+func TestObjectCallErrorHidesSignature(t *testing.T) {
+	hang := func(t *testing.T) *Media {
+		release := make(chan struct{})
+		m := fakeStore(t, func(http.ResponseWriter, *http.Request) { <-release })
+		// Runs before the server's Close, which waits for handlers.
+		t.Cleanup(func() { close(release) })
+		return m
+	}
+	cases := []struct {
+		name  string
+		setup func(*testing.T) (context.Context, *Media)
+		want  error // nil: any error
+	}{
+		{"canceled context", func(t *testing.T) (context.Context, *Media) {
+			ctx, cancel := context.WithCancel(context.Background())
+			cancel()
+			return ctx, fakeStore(t, reply(http.StatusOK, ""))
+		}, context.Canceled},
+		{"context deadline", func(t *testing.T) (context.Context, *Media) {
+			m := hang(t)
+			ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+			t.Cleanup(cancel)
+			return ctx, m
+		}, context.DeadlineExceeded},
+		{"client timeout", func(t *testing.T) (context.Context, *Media) {
+			m := hang(t)
+			old := httpClient
+			httpClient = &http.Client{Timeout: 50 * time.Millisecond}
+			t.Cleanup(func() { httpClient = old })
+			return context.Background(), m
+		}, context.DeadlineExceeded},
+		{"refused connection", func(t *testing.T) (context.Context, *Media) {
+			m := fakeStore(t, reply(http.StatusOK, ""))
+			srv := httptest.NewServer(http.NotFoundHandler())
+			u, err := url.Parse(srv.URL)
+			if err != nil {
+				t.Fatal(err)
+			}
+			srv.Close()
+			m.internal = u
+			return context.Background(), m
+		}, nil},
+	}
+	for _, c := range cases {
+		for _, op := range objectCalls {
+			t.Run(c.name+"/"+op.name, func(t *testing.T) {
+				ctx, m := c.setup(t)
+				err := op.call(ctx, m)
+				if err == nil {
+					t.Fatal("err = nil, want a failure")
+				}
+				if c.want != nil && !errors.Is(err, c.want) {
+					t.Errorf("err = %v, want %v", err, c.want)
+				}
+				for _, secret := range []string{"?", "X-Amz-Signature", "X-Amz-Credential"} {
+					if strings.Contains(err.Error(), secret) {
+						t.Errorf("error contains %q: %v", secret, err)
+					}
+				}
+			})
+		}
+	}
+}

@@ -31,3 +31,12 @@ func SimilarCandidatesForTest(n int) (restore func()) {
 	similarCandidates = n
 	return func() { similarCandidates = prev }
 }
+
+// NoTxRetryForTest makes InTx run each transaction once (#953) until the
+// returned function is called, so a lock-order test sees a deadlock instead of
+// a retry that hides it.
+func NoTxRetryForTest() (restore func()) {
+	prev := txAttempts
+	txAttempts = 1
+	return func() { txAttempts = prev }
+}

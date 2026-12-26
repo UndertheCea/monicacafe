@@ -133,6 +133,7 @@ func TestFromPriceAtCommit(t *testing.T) {
 // (ReserveLines goes by coffee), so neither is a deadlock victim, and both
 // coffees end sold out with a NULL price.
 func TestFromPriceCheckoutsDontDeadlock(t *testing.T) {
+	defer store.NoTxRetryForTest()() // a deadlock here must fail, not retry (#953)
 	s := testStore(t)
 	ctx := context.Background()
 	for round := range 8 {

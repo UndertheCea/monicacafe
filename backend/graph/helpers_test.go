@@ -1327,3 +1327,54 @@ func TestDuplicateName(t *testing.T) {
 		})
 	}
 }
+
+// TestValidateRefs: any accepted spelling of a known ID passes and is rewritten
+// to the stored one (#950); unknown IDs are refused.
+func TestValidateRefs(t *testing.T) {
+	const id = "0b7e3c1a-5f2d-4c8e-9a41-3d6f2b8c9e10"
+	const other = "7c9d2e4f-1a3b-4d5c-8e6f-0a1b2c3d4e5f"
+	r := &Resolver{refs: &refCache{now: time.Now, load: func(context.Context) (*refSnapshot, error) {
+		return &refSnapshot{
+			originBy:  map[string]*model.OriginCountry{id: {ID: id}},
+			varietyBy: map[string]*model.CoffeeVariety{id: {ID: id}},
+			methodBy:  map[string]*model.ProcessingMethod{id: {ID: id}},
+		}, nil
+	}}}
+	cases := []struct {
+		name, in string
+		ok       bool
+	}{
+		{"lower", id, true},
+		{"upper", strings.ToUpper(id), true},
+		{"braced", "{" + id + "}", true},
+		{"braced upper", "{" + strings.ToUpper(id) + "}", true},
+		{"no hyphens", strings.ReplaceAll(id, "-", ""), true},
+		{"unknown", other, false},
+		{"unknown upper", strings.ToUpper(other), false},
+		{"not a uuid", "nope", false},
+		{"empty", "", false},
+	}
+	for _, tc := range cases {
+		for i, field := range []string{"originCountryId", "varietyId", "processingMethodId"} {
+			t.Run(tc.name+"/"+field, func(t *testing.T) {
+				got := tc.in
+				var args [3]*string
+				args[i] = &got
+				err := r.validateRefs(context.Background(), args[0], args[1], args[2])
+				if !tc.ok {
+					var ae *apiError
+					if !errors.As(err, &ae) || ae.field != field {
+						t.Fatalf("err = %v, want bad input on %s", err, field)
+					}
+					return
+				}
+				if err != nil {
+					t.Fatalf("validateRefs(%q): %v", tc.in, err)
+				}
+				if got != id {
+					t.Errorf("rewritten to %q, want %q", got, id)
+				}
+			})
+		}
+	}
+}

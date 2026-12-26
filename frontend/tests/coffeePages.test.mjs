@@ -6,6 +6,7 @@ import {
   appendCoffeePage,
   hasMoreCoffees,
   refetchNeedsPage,
+  shownCoffees,
   restoreOrder,
   toggleId,
   updateCoffees,
@@ -172,4 +173,19 @@ test("the dashboard pages through useLoadMore and keeps the empty notice for an 
   assert.match(src, /pages\.removed\(id\)/);
   assert.match(src, /emptiedWithMore\(/);
   assert.match(src, /shop\.coffees\.total === 0 && \(/);
+});
+
+test("shownCoffees: a re-sign-in refetches as much as was listed (#951)", () => {
+  const shop = (n, total) => ({ coffees: { total, nodes: Array.from({ length: n }, (_, i) => ({ id: `c${i}` })) } });
+  const cases = [
+    ["loading", { state: "loading" }, undefined],
+    ["error", { state: "error" }, undefined],
+    ["no shop yet", { state: "ready", shop: null, lastPage: 0 }, undefined],
+    ["first page", { state: "ready", shop: shop(50, 120), lastPage: 50 }, { listed: 50, total: 120 }],
+    ["after load more", { state: "ready", shop: shop(100, 120), lastPage: 50 }, { listed: 100, total: 120 }],
+    ["all of them", { state: "ready", shop: shop(120, 120), lastPage: 20 }, { listed: 120, total: 120 }],
+  ];
+  for (const [name, load, want] of cases) {
+    assert.deepEqual(shownCoffees(load), want, name);
+  }
 });

@@ -96,6 +96,13 @@ export function NewCoffeeForm({ locale }: { locale: Locale }) {
   const [filled, setFilled] = useState(0);
   // Autosaved draft (#228): fields typed so far, whether a draft was restored.
   const formRef = useRef<HTMLFormElement | null>(null);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const [fieldsDirty, setFieldsDirty] = useState(false);
   const [restored, setRestored] = useState(false);
   const key = user ? draftKey(user.id) : null;
@@ -282,7 +289,8 @@ export function NewCoffeeForm({ locale }: { locale: Locale }) {
       });
       if (key) writeDraft(key, null);
       setFieldsDirty(false);
-      router.push("/dashboard");
+      // Not once the seller has left the form: they're busy elsewhere (#955, like #939).
+      if (mounted.current) router.push("/dashboard");
     } catch (err) {
       const e2 = toApiError(err);
       const blocked = dashWriteError(e2.code, e2.retryAfter);

@@ -69,6 +69,19 @@ export function refetchNeedsPage(
   return hasMoreCoffees(listed, total, lastPageSize) && (before.listed >= before.total || listed < before.listed);
 }
 
+/**
+ * How much of the coffee list a load state shows, as `loadShop`'s `before`:
+ * undefined unless a shop is on screen. Signing back in as the same seller
+ * keeps the dashboard mounted, so its refetch passes this and the rows
+ * loaded with "load more" come back too, not just the first page (#951).
+ */
+export function shownCoffees(
+  load: { state: string; shop?: { coffees: { total: number; nodes: readonly unknown[] } } | null },
+): { listed: number; total: number } | undefined {
+  if (load.state !== "ready" || !load.shop) return undefined;
+  return { listed: load.shop.coffees.nodes.length, total: load.shop.coffees.total };
+}
+
 /** The list with one coffee's publish state changed, so loaded-more rows survive a toggle. */
 export function withPublished<C extends { id: string; isPublished: boolean }>(
   list: List<C>,

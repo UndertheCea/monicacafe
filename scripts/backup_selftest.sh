@@ -180,6 +180,12 @@ restore() {
 [ "$(restore FAKE_RESTORE_FAIL=1)" = 1 ] || fail "a failing pg_restore should exit 1: $(cat "$tmp/err")"
 grep -q 'pg_restore failed' "$tmp/err" || fail "a failing pg_restore was not named: $(cat "$tmp/err")"
 if grep -q 'BACKUP_AGE_IDENTITY' "$tmp/err"; then fail "a failing pg_restore was blamed on the key: $(cat "$tmp/err")"; fi
+# The same where SIGPIPE is ignored (as on some CI runners): age then exits 1 on a
+# "broken pipe" write error instead of dying of the signal.
+rc=0
+env PATH="$tmp/bin:$PATH" DATABASE_URL=postgres://x@localhost/x BACKUP_AGE_IDENTITY="$tmp/key" FAKE_RESTORE_FAIL=1 \
+  sh -c 'trap "" PIPE; exec sh "$1" "$2"' sh "$here/restore.sh" "$tmp/enc/x.dump.age" >"$tmp/out" 2>"$tmp/err" || rc=$?
+[ "$rc" = 1 ] && grep -q 'pg_restore failed' "$tmp/err" || fail "SIGPIPE ignored: a failing pg_restore was not named: $(cat "$tmp/err")"
 [ "$(restore FAKE_AGE_FAIL=1)" = 1 ] || fail "a wrong key should exit 1"
 grep -q 'wrong BACKUP_AGE_IDENTITY' "$tmp/err" || fail "a wrong key was not named: $(cat "$tmp/err")"
 

@@ -140,11 +140,18 @@ func (s *Store) Reports(ctx context.Context, status string, limit, offset int) (
 // that is already gone or already down (ErrNotFound / ErrNoChange) still
 // closes the report. ErrNotFound for an unknown report, ErrNoChange when it
 // was already closed. It also returns how many reports it closed (#336).
+//
+// Locks are taken in one order everywhere (#949): the target (by remove, as a
+// direct takedown does), then the target's open reports by id (see
+// closeReportsOn). Two admins closing two reports on one target used to lock
+// r1 / r2 and then wait on each other; now the second waits for the first,
+// finds its report closed and gets ErrNoChange.
 func (s *Store) ResolveReport(ctx context.Context, actorID, reportID, status, reason string, remove func(tx *Store) error) (*Report, int, error) {
 	var out *Report
 	closed := 0
 	err := s.InTx(ctx, func(tx *Store) error {
-		rep, err := scanReport(tx.db.QueryRow(ctx, `SELECT `+reportColumns+` FROM reports WHERE id = $1 FOR UPDATE`, reportID))
+		// A report's target never changes, so it can be read unlocked.
+		rep, err := tx.ReportByID(ctx, reportID)
 		if err != nil {
 			return err
 		}
@@ -156,14 +163,25 @@ func (s *Store) ResolveReport(ctx context.Context, actorID, reportID, status, re
 				return err
 			}
 		}
-		tag, err := tx.db.Exec(ctx, `
-			UPDATE reports SET status = $3, handled_by = $4, handled_at = now()
-			WHERE target_type = $1 AND target_id = $2 AND status = 'OPEN'`,
-			rep.TargetType, rep.TargetID, status, actorID)
-		if err != nil {
+		// Re-read under the locks: a resolve that committed while this one
+		// waited has closed it (and rolling back undoes remove above).
+		var open bool
+		if err := tx.db.QueryRow(ctx, `
+			WITH locked AS (
+				SELECT id FROM reports WHERE target_type = $1 AND target_id = $2 AND status = 'OPEN'
+				ORDER BY id FOR UPDATE
+			)
+			-- count, not EXISTS: EXISTS stops at the first row and would leave the rest unlocked.
+			SELECT count(*) FILTER (WHERE id = $3) > 0 FROM locked`,
+			rep.TargetType, rep.TargetID, reportID).Scan(&open); err != nil {
 			return mapErr(err)
 		}
-		closed = int(tag.RowsAffected())
+		if !open {
+			return ErrNoChange
+		}
+		if closed, err = tx.closeReportsOn(ctx, actorID, rep.TargetType, rep.TargetID, status); err != nil {
+			return err
+		}
 		action := AuditActionReport
 		if status == ReportDismissed {
 			action = AuditDismissReport
@@ -180,17 +198,28 @@ func (s *Store) ResolveReport(ctx context.Context, actorID, reportID, status, re
 	return out, closed, nil
 }
 
+// closeReportsOn closes the open reports on one target as status. It locks
+// them in id order before the UPDATE (whose own row order is unspecified), so
+// two transactions closing the same reports wait rather than deadlock (#949).
+func (s *Store) closeReportsOn(ctx context.Context, actorID, targetType, targetID, status string) (int, error) {
+	tag, err := s.db.Exec(ctx, `
+		WITH locked AS (
+			SELECT id FROM reports WHERE target_type = $1 AND target_id = $2 AND status = 'OPEN'
+			ORDER BY id FOR UPDATE
+		)
+		UPDATE reports SET status = $3, handled_by = $4, handled_at = now()
+		WHERE id IN (SELECT id FROM locked)`,
+		targetType, targetID, status, actorID)
+	if err != nil {
+		return 0, mapErr(err)
+	}
+	return int(tag.RowsAffected()), nil
+}
+
 // ActionReportsOn closes every open report on one target as ACTIONED by
 // actorID. Admin takedowns made directly (not through resolveReport) call it in
 // the takedown's transaction, so /admin doesn't keep listing reports whose
 // target is already gone (#610). Returns how many it closed.
 func (s *Store) ActionReportsOn(ctx context.Context, actorID, targetType, targetID string) (int, error) {
-	tag, err := s.db.Exec(ctx, `
-		UPDATE reports SET status = $3, handled_by = $4, handled_at = now()
-		WHERE target_type = $1 AND target_id = $2 AND status = 'OPEN'`,
-		targetType, targetID, ReportActioned, actorID)
-	if err != nil {
-		return 0, mapErr(err)
-	}
-	return int(tag.RowsAffected()), nil
+	return s.closeReportsOn(ctx, actorID, targetType, targetID, ReportActioned)
 }

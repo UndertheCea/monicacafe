@@ -571,6 +571,24 @@ check_status "$BASE_URL/media/shops/__no-such-image__.png" 404
 check_status "$BASE_URL/media/" 403
 check_status "$BASE_URL/media/?list-type=2" 403
 check_status "$BASE_URL/media/?list-type=2&prefix=shops/" 403
+# Without the slash (how S3 clients list, path-style) nginx passes the request
+# on instead of a 301 (#969): refused unsigned, listed when signed (the
+# metadata strip in docs/DEPLOY.md syncs the bucket this way). Sorted query:
+# curl signs it as written. curl adds x-amz-content-sha256 itself for s3.
+check_status "$BASE_URL/media?list-type=2" 403
+if curl -s --help all 2>/dev/null | grep -q -- '--aws-sigv4'; then
+  signed=$(curl -s -w ' %{http_code}' --max-time 15 \
+    --aws-sigv4 "aws:amz:${S3_REGION:-us-east-1}:s3" \
+    --user "${S3_ACCESS_KEY:-monica_s3}:${S3_SECRET_KEY:-monica_s3_secret}" \
+    "$BASE_URL/media?list-type=2&max-keys=1") || signed="000"
+  if [[ "${signed##* }" == "200" && "$signed" == *ListBucketResult* ]]; then
+    echo "ok   signed listing of /media (no slash) through nginx"
+  else
+    echo "FAIL signed listing of /media (no slash): expected 200 + ListBucketResult, got '${signed:0:200}'"; fail=1
+  fi
+else
+  echo "skip signed /media listing (curl has no --aws-sigv4)"
+fi
 
 # An error is never cached as if it were the image (#288): the year-long header
 # is for a 200 / 206 only, a 404 (say a thumbnail asked for before its upload

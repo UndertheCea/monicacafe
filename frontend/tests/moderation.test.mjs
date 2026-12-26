@@ -17,6 +17,7 @@ import {
   auditTargetKey,
   canReport,
   canSubmitReport,
+  reportFailureShown,
   isAdminViewer,
   isContactInfoError,
   mergeAdminPage,
@@ -305,4 +306,21 @@ test("admin user / shop search is cut like the public search, so the API never r
   assert.ok([..."㍻".repeat(60).normalize("NFKC")].length > 100);
   assert.ok([...parseSearchParam("㍻".repeat(60))].length <= 100);
   assert.equal(parseSearchParam("   ") ?? "", "");
+});
+
+test("reportFailureShown: a failure shows only in the opening it was sent from (#956)", () => {
+  const cases = [
+    { sentIn: 0, now: 0, want: true, why: "still open" },
+    { sentIn: 0, now: 1, want: false, why: "closed before the answer" },
+    { sentIn: 2, now: 3, want: false, why: "closed and reopened while pending" },
+    { sentIn: 3, now: 3, want: true, why: "sent from the reopened drawer" },
+  ];
+  for (const c of cases) assert.equal(reportFailureShown(c.sentIn, c.now), c.want, c.why);
+});
+
+test("ReportButton: a late failure is dropped once the drawer closed (#956)", () => {
+  const src = readFileSync(new URL("../components/ReportButton.tsx", import.meta.url), "utf8");
+  assert.match(src, /const close = \(\) => \{\s*opening\.current \+= 1;/);
+  assert.match(src, /const sentIn = opening\.current;/);
+  assert.match(src, /if \(!reportFailureShown\(sentIn, opening\.current\)\) return;/);
 });

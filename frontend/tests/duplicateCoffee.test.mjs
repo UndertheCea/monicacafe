@@ -44,3 +44,10 @@ test("the copy is opened only while the button is still mounted (#939)", () => {
   assert.match(src, /if \(mounted\.current\) router\.push\(/);
   assert.equal(src.match(/router\.push\(/g).length, 1);
 });
+
+test("a new coffee saved after the seller left doesn't navigate (#955)", () => {
+  const src = readFileSync(new URL("../components/dashboard/NewCoffeeForm.tsx", import.meta.url), "utf8");
+  assert.match(src, /mounted\.current = true;\s*return \(\) => \{\s*mounted\.current = false;/);
+  assert.match(src, /if \(key\) writeDraft\(key, null\);[\s\S]{0,200}if \(mounted\.current\) router\.push\("\/dashboard"\);/);
+  assert.equal(src.match(/router\.push\(/g).length, 1);
+});

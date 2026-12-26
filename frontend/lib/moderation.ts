@@ -48,6 +48,15 @@ export function reportErrorKey(
   return "report.error.generic";
 }
 
+/**
+ * Whether a report's failure is still shown: only if the drawer it was sent from hasn't closed since (#956).
+ * `sentIn` is the drawer's opening when the report was sent, `now` its opening when the answer arrives; each
+ * close starts a new one, so an error landing after ×, Esc or the backdrop isn't waiting in the next opening.
+ */
+export function reportFailureShown(sentIn: number, now: number): boolean {
+  return sentIn === now;
+}
+
 /** Who may see the report action: signed in, and not the comment's author or the shop's owner. */
 export function canReport(viewer: { id: string; shopId?: string | null } | null, target: { authorId?: string; shopId?: string }): boolean {
   if (!viewer) return false;

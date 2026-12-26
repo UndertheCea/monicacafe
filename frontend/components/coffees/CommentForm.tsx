@@ -19,6 +19,7 @@ import { placeError } from "@/lib/formErrors";
 import { isContactInfoError } from "@/lib/moderation";
 import { CARD } from "@/lib/ui";
 import { pluralKey } from "@/lib/plural";
+import { returnFocusAfterPost } from "@/lib/focusReturn";
 
 const ORDER = ["body"] as const;
 
@@ -35,6 +36,8 @@ export function CommentForm({ coffeeId, locale }: { coffeeId: string; locale: Lo
   // "Posted" in a polite live region, cleared when the visitor types again (#406).
   const [posted, setPosted] = useState(false);
   const [, startTransition] = useTransition();
+
+  const submitRef = useRef<HTMLButtonElement>(null);
 
   // Loading shows the link too: without JavaScript the status never resolves (#424).
   if (showSignInLink(status)) {
@@ -66,8 +69,12 @@ export function CommentForm({ coffeeId, locale }: { coffeeId: string; locale: Lo
       // Text typed while the comment was posting was never sent: it stays (#894).
       setBody((cur) => settledAfterSend(cur, sent, ""));
       setPosted(true);
-      // Submit is disabled with an empty body, which drops focus: back to the textarea (#406).
-      document.getElementById(fe.id("body"))?.focus();
+      // Submit is disabled with an empty body, which drops focus: back to the textarea (#406),
+      // unless the visitor has moved on to another control (#960).
+      const submit = submitRef.current; // null once the form is gone
+      if (submit && returnFocusAfterPost(document.activeElement, document.body, submit)) {
+        document.getElementById(fe.id("body"))?.focus();
+      }
       startTransition(() => router.refresh());
     } catch (err) {
       const e2 = toApiError(err);
@@ -111,7 +118,7 @@ export function CommentForm({ coffeeId, locale }: { coffeeId: string; locale: Lo
             ? t(locale, "comments.tooLong", { max: COMMENT_MAX })
             : t(locale, pluralKey("comments.remaining", COMMENT_MAX - len), { n: COMMENT_MAX - len })}
         </span>
-        <Button type="submit" pending={busy} disabled={len === 0 || tooLong}>
+        <Button ref={submitRef} type="submit" pending={busy} disabled={len === 0 || tooLong}>
           {busy ? t(locale, "comments.sending") : t(locale, "comments.submit")}
         </Button>
       </div>

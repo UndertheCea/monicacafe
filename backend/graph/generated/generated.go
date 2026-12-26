@@ -2285,7 +2285,7 @@ type Mutation {
 
   # Followed shops (signed in). Following your own shop is BAD_USER_INPUT; an
   # unknown shop is NOT_FOUND. Unfollowing returns null when the shop is gone;
-  # a suspended shop's follow is still removed, and the answer is NOT_FOUND.
+  # a suspended shop's follow is still removed, and the answer is null too (#782).
   # Both are idempotent and return the shop with its new isFollowed /
   # followerCount.
   followShop(id: ID!): Shop!

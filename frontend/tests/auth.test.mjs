@@ -377,3 +377,11 @@ test("login and register can't be overtaken by a refresh (#868)", async () => {
     assert.ok(body.indexOf("setRetryAttempt(null)") > body.indexOf("postAuth("), `${name} cancels a pending retry once signed in`);
   }
 });
+
+test("login and register redirect only while the form is still mounted (#961)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../components/auth/AuthForm.tsx", import.meta.url), "utf8");
+  assert.match(src, /mounted\.current = true;\s*return \(\) => \{\s*mounted\.current = false;/);
+  assert.match(src, /if \(mounted\.current\) router\.replace\(next\);/);
+  assert.equal(src.match(/router\.(replace|push)\(/g).length, 1);
+});

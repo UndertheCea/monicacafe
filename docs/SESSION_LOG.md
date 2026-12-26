@@ -15,6 +15,45 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 154 — 2026-12-26 — late-answer fixes, similar-coffee cap, shop-lock deadlock, backup blame and prefix (nine slices)
+PR: #966
+
+No session PR was open (dependabot's #892 only); no question has a new owner answer; #219, #223, #226 stay blocked. Only #956 was
+pickable, so three Sonnet read-only audits (frontend async, backend correctness, scripts / infra) gave #958–#965; each was checked
+against the code before filing.
+
+### Shipped (one line per slice: area — what — key files)
+- #956 frontend — a report failure that lands after the drawer closed is dropped: each close starts a new opening
+  (`reportFailureShown`, `lib/moderation.ts`, `ReportButton.tsx`).
+- #964 backend — `SimilarCoffees`' candidate groups filter with `publicCoffee` before their cap, so a suspended shop's newest
+  coffees can't fill a group and then drop out (`store/coffees.go`); `similar_cap_test.go` fails on the old code. Also the
+  `unfollowShop` schema comment says null, not NOT_FOUND (#782).
+- #965 backend — `LockShopCoffeeCount` takes `FOR NO KEY UPDATE` (was `FOR UPDATE`, which deadlocked with a follow insert whose
+  counter trigger waited on `LockShopForWrite`); `coffee_count_lock_race_test.go` gets 40P01 on the old code.
+- #958 frontend — deleting a draft from its editor pushes /dashboard only while the editor is mounted (`VariantManager.tsx`). Sonnet.
+- #959 frontend — the add-to-cart note carries its variant and shows only under it (`noteFor`, `lib/cartUi.ts`, `AddToCart.tsx`). Sonnet.
+- #960 frontend — comment save / post refocus only when focus was lost (`focusIfLost`; `returnFocusAfterPost`, `lib/focusReturn.ts`,
+  counts the form's own submit as lost). Sonnet.
+- #961 frontend — a slow login / register redirects only while the form is mounted (`AuthForm.tsx`; refresh still runs). Sonnet.
+- #962 cross-cutting — `backup.sh` checks age before pg_dump; `restore.sh` doesn't blame the key when age only died of SIGPIPE (141)
+  behind a failed pg_restore; `backup_selftest.sh` has fake age / psql / pg_restore.
+- #963 cross-cutting — `restore_media.sh --from-backup-bucket` normalises `BACKUP_S3_PREFIX` like backup.sh (docs/BACKUP.md uses it);
+  compose passes an empty prefix through (`${BACKUP_S3_PREFIX-…}`); selftest checks four spellings.
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, build, vet, `go test ./...`; integration tests with `-race` on a local PostgreSQL 16 (`test_db.sh`); the #964 / #965 tests
+  were also run against the old code and failed. Frontend `tsc`, lint, `npm test` (703 pass), `npm run build`; `backup_selftest.sh`
+  (new cases fail on the old scripts); `docker compose config`; `check_brief.sh`.
+- Not run: Docker stack / smoke / e2e (no Docker daemon; CI's `stack` runs them); shellcheck (not installed; CI runs it). The
+  frontend fixes were not driven in a browser (helper / source tests only).
+
+### Decisions / deferred (anything the next session or the owner should know)
+- A later lock on a shop row in a transaction that holds `LockShopForWrite` must be `NO KEY UPDATE`, never `FOR UPDATE` (#965).
+- Audit leads not filed (unverified or minor): DEPLOY.md's metadata-strip `aws s3 sync` through nginx may hit a 301 on the slashless
+  bucket listing; `CommentFeed` two overlapping deletes skip the auto-refill (recoverable with "load more"); AddToCart's "none left"
+  focus effect (#633) can still fire after an option switch; `migrate.sh` exits silently if a future migration lacks a
+  `baseline_marker` and `MIGRATE_BASELINE` is set.
+
 ## Session 153 — 2026-12-26 — S3 error hygiene, report locks, transaction retry, dashboard / admin async fixes (seven slices)
 PR: #957
 

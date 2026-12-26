@@ -37,7 +37,7 @@ func TestSimilarCandidateCap(t *testing.T) {
 		shops := seedShops(t, ctx, tx, "cap"+run, []struct {
 			name              string
 			published, drafts int
-		}{{"cap a " + run, 0, 0}, {"cap b " + run, 0, 0}})
+		}{{"cap a " + run, 0, 0}, {"cap b " + run, 0, 0}, {"cap c " + run, 0, 0}})
 		// age: minutes before now; a larger age is older.
 		mk := func(shop int, name, process string, age int) string {
 			t.Helper()
@@ -85,6 +85,28 @@ func TestSimilarCandidateCap(t *testing.T) {
 			if !slices.Equal(ids, tc.want) {
 				t.Errorf("%s: similar = %v, want %v", tc.name, ids, tc.want)
 			}
+		}
+
+		// A suspended shop's newest coffees don't take the group's places and
+		// then drop out after the cap (#964): with a cap of 2 the same three
+		// public coffees are found as without them.
+		mk(2, "suspended-1", pOther, 0)
+		mk(2, "suspended-2", pOther, 0)
+		if _, err := db.Exec(ctx, `UPDATE shops SET suspended_at = now() WHERE id = $1`, shops[2]); err != nil {
+			t.Fatal(err)
+		}
+		restore := store.SimilarCandidatesForTest(2)
+		got, err := tx.SimilarCoffees(ctx, src, 10)
+		restore()
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids := make([]string, len(got))
+		for i, c := range got {
+			ids[i] = c.ID
+		}
+		if want := []string{oldBoth, newer2, newer1}; !slices.Equal(ids, want) {
+			t.Errorf("capped at 2 beside a suspended shop: similar = %v, want %v", ids, want)
 		}
 		return errRollback
 	})

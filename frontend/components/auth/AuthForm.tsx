@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { t, type Locale, type MessageKey } from "@/lib/i18n/core";
 import { toApiError } from "@/lib/graphql";
 import { safeNext, validateCredentials } from "@/lib/auth/token";
@@ -33,6 +33,14 @@ export function AuthForm({ mode, locale }: { mode: Mode; locale: Locale }) {
   const formId = `auth-${mode}`;
   const fe = useFormErrors<AuthField>(formId, FIELDS[mode]);
   const [busy, setBusy] = useState(false);
+  // A sign-in that answers after the visitor left the form doesn't redirect them (#961); the session is kept.
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   if (auth.status === "authenticated" && auth.user && !busy) {
     return (
@@ -71,7 +79,7 @@ export function AuthForm({ mode, locale }: { mode: Mode; locale: Locale }) {
         await auth.register(email, password, displayName ?? "");
         rememberWelcome(sessionStore(window), displayName ?? ""); // one-time greeting (WelcomeNotice)
       }
-      router.replace(next);
+      if (mounted.current) router.replace(next);
       router.refresh();
     } catch (err) {
       const e2 = toApiError(err);

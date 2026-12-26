@@ -13,6 +13,7 @@ import {
   canReport,
   canSubmitReport,
   reportErrorKey,
+  reportFailureShown,
   type ReportReason,
 } from "@/lib/moderation";
 import { REPORT } from "@/lib/moderationQueries";
@@ -50,6 +51,9 @@ export function ReportButton({
   // The form (with the focused submit button) gives way to the thanks: focus
   // moves to it, in a status region that was already mounted (#509).
   const doneRef = useRef<HTMLParagraphElement>(null);
+  // Which opening of the drawer this is: each close starts a new one, so a failure that lands after the
+  // drawer closed doesn't leave its error for the next opening (#956).
+  const opening = useRef(0);
   useEffect(() => {
     if (done) doneRef.current?.focus();
   }, [done]);
@@ -60,6 +64,7 @@ export function ReportButton({
   // The draft (reason / note) stays until a report goes through; a failed
   // attempt's error doesn't, or a reopened drawer shows a stale wait (#479).
   const close = () => {
+    opening.current += 1;
     setOpen(false);
     setError(null);
     if (done) {
@@ -74,12 +79,14 @@ export function ReportButton({
     if (!canSubmitReport(reason, note) || busy || !reason) return;
     setBusy(true);
     setError(null);
+    const sentIn = opening.current;
     try {
       const n = note.trim();
       await request(REPORT, { targetType, targetId, reason, ...(n ? { note: n } : {}) });
       setDone(true);
     } catch (err) {
       const e2 = toApiError(err);
+      if (!reportFailureShown(sentIn, opening.current)) return;
       setError(e2.code === "RATE_LIMITED" ? rateLimitMessage(e2.retryAfter) : { key: reportErrorKey(e2.code, e2.field, note.trim()) });
     } finally {
       setBusy(false);

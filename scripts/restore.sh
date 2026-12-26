@@ -57,14 +57,29 @@ tables=$(psql "$pg_url" -X -q -At -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM pg
 [ "$tables" = "0" ] || die "the target database already has $tables tables in public; restore only into an empty database"
 
 if [ "$encrypted" = 1 ]; then
+  # The key first (#962): age writes nothing unless the header and first chunk
+  # decrypt, so one byte out means the key is right. Checked on its own because
+  # in the pipe below a pg_restore that stops early also makes age fail (SIGPIPE,
+  # or a "broken pipe" write error where SIGPIPE is ignored), and that must not
+  # read as a wrong key in the middle of a recovery.
+  got=$(age -d -i "$BACKUP_AGE_IDENTITY" "$dump" 2>"$work/age.err" | head -c 1 | wc -c | tr -d ' ')
+  if [ "$got" = 0 ]; then
+    cat "$work/age.err" >&2
+    die "decrypting $dump failed (wrong BACKUP_AGE_IDENTITY?)"
+  fi
   # POSIX sh has no pipefail, so age's exit status travels through a file, and
-  # pg_restore's is captured so set -e doesn't exit before age's is read. A wrong
-  # key makes both fail: age's status is checked first, for the friendly message.
+  # pg_restore's is captured so set -e doesn't exit before age's is read.
   pg_rc=0
-  { rc=0; age -d -i "$BACKUP_AGE_IDENTITY" "$dump" || rc=$?; echo "$rc" >"$work/age.rc"; } \
+  { rc=0; age -d -i "$BACKUP_AGE_IDENTITY" "$dump" 2>"$work/age.err" || rc=$?; echo "$rc" >"$work/age.rc"; } \
     | pg_restore --single-transaction --no-owner --exit-on-error --dbname "$pg_url" || pg_rc=$?
-  [ "$(cat "$work/age.rc")" = 0 ] || die "decrypting $dump failed (wrong BACKUP_AGE_IDENTITY?)"
+  age_rc=$(cat "$work/age.rc")
+  # age failing on its own (not on the pipe pg_restore closed): a damaged file.
+  if [ "$age_rc" != 0 ] && [ "$age_rc" != 141 ] && ! grep -qi 'broken pipe' "$work/age.err"; then
+    cat "$work/age.err" >&2
+    die "decrypting $dump failed partway (truncated or damaged file?)"
+  fi
   [ "$pg_rc" = 0 ] || die "pg_restore failed loading $dump"
+  [ "$age_rc" = 0 ] || die "decrypting $dump failed"
 else
   pg_restore --single-transaction --no-owner --exit-on-error --dbname "$pg_url" "$dump"
 fi

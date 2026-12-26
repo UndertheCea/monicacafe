@@ -20,10 +20,35 @@ while [ $# -gt 0 ]; do
   case "$1" in --file) out=$2; shift ;; esac
   shift
 done
-[ -n "$out" ] || { echo "fake pg_dump: no --file" >&2; exit 2; }
 [ -z "${FAKE_DUMP_STARTED:-}" ] || : >"$FAKE_DUMP_STARTED"
 [ -z "${FAKE_DUMP_SLEEP:-}" ] || exec sleep "$FAKE_DUMP_SLEEP"
+# No --file: the encrypted path streams to stdout (dies of SIGPIPE if age has gone).
+[ -n "$out" ] || exec head -c "${FAKE_DUMP_BYTES:?}" /dev/zero
 head -c "${FAKE_DUMP_BYTES:?}" /dev/zero >"$out"
+EOF
+# A fake age (#962): FAKE_AGE_FAIL=1 exits at once, as a bad recipient or key does.
+# Encrypting copies stdin to -o; decrypting (-d) copies the file to stdout.
+cat >"$tmp/bin/age" <<'EOF'
+#!/bin/sh
+[ -z "${FAKE_AGE_FAIL:-}" ] || { echo "fake age: bad key" >&2; exit 1; }
+out=""; dec=0; in=""
+while [ $# -gt 0 ]; do
+  case "$1" in -o) out=$2; shift ;; -r|-i) shift ;; -d) dec=1 ;; *) in=$1 ;; esac
+  shift
+done
+if [ "$dec" = 1 ]; then exec cat "$in"; fi
+exec cat >"$out"
+EOF
+# A fake psql (restore.sh's empty-database check) and pg_restore: FAKE_RESTORE_FAIL=1
+# stops at once without reading, as an --exit-on-error restore does on its first error.
+cat >"$tmp/bin/psql" <<'EOF'
+#!/bin/sh
+echo 0
+EOF
+cat >"$tmp/bin/pg_restore" <<'EOF'
+#!/bin/sh
+[ -z "${FAKE_RESTORE_FAIL:-}" ] || { echo "fake pg_restore: error" >&2; exit 1; }
+cat >/dev/null
 EOF
 # A fake curl that records the URL it was asked for (the BACKUP_PING_URL pings).
 cat >"$tmp/bin/curl" <<'EOF'
@@ -32,7 +57,7 @@ for a in "$@"; do last=$a; done
 echo "$last" >>"${FAKE_PINGS:?}"
 echo "$*" >>"$FAKE_PINGS.args"
 EOF
-chmod +x "$tmp/bin/pg_dump" "$tmp/bin/curl"
+chmod +x "$tmp/bin/pg_dump" "$tmp/bin/curl" "$tmp/bin/age" "$tmp/bin/psql" "$tmp/bin/pg_restore"
 
 fail() { echo "backup_selftest: FAIL: $*" >&2; exit 1; }
 count() { find "$tmp/store" -maxdepth 1 -type f -name 'monicacafe_*.dump' | wc -l | tr -d ' '; }
@@ -131,5 +156,60 @@ rc=0; wait "$pid" || rc=$?
 [ "$(run 10000 LC_ALL=zh_TW.UTF-8 LANG=zh_TW.UTF-8 LC_TIME=zh_TW.UTF-8)" = 0 ] || fail "run under zh_TW failed: $(cat "$tmp/err")"
 newest=$(find "$tmp/store" -maxdepth 1 -name 'monicacafe_2*' | sort | tail -n 1 | xargs basename)
 echo "$newest" | grep -Eq '^monicacafe_[0-9]{8}_[0-9]{6}_(mon|tue|wed|thu|fri|sat|sun)\.dump$' || fail "name under zh_TW is not English: $newest"
+
+# 11. Which side failed (#962). An age that refuses the recipient is named, not the
+# pg_dump that broke on the pipe after it.
+mkdir -p "$tmp/enc"
+rc=0
+env PATH="$tmp/bin:$PATH" FAKE_DUMP_BYTES=1000000 FAKE_AGE_FAIL=1 DATABASE_URL=postgres://x@localhost/x \
+  BACKUP_TARGET="$tmp/enc" BACKUP_TARGET_ANY=true BACKUP_AGE_RECIPIENT=age1fake \
+  sh "$here/backup.sh" >"$tmp/out" 2>"$tmp/err" || rc=$?
+[ "$rc" != 0 ] || fail "a failing age should fail the backup"
+grep -q 'age failed' "$tmp/err" || fail "a failing age was not named: $(cat "$tmp/err")"
+if grep -q 'pg_dump failed' "$tmp/err"; then fail "a failing age was blamed on pg_dump: $(cat "$tmp/err")"; fi
+# A restore whose pg_restore stops early (age then dies of SIGPIPE) names pg_restore;
+# a wrong key still names the key. The dump is larger than a pipe buffer.
+head -c 1000000 /dev/zero >"$tmp/enc/x.dump.age"
+: >"$tmp/key"
+restore() {
+  rc=0
+  env PATH="$tmp/bin:$PATH" DATABASE_URL=postgres://x@localhost/x BACKUP_AGE_IDENTITY="$tmp/key" "$@" \
+    sh "$here/restore.sh" "$tmp/enc/x.dump.age" >"$tmp/out" 2>"$tmp/err" || rc=$?
+  echo "$rc"
+}
+[ "$(restore FAKE_RESTORE_FAIL=1)" = 1 ] || fail "a failing pg_restore should exit 1: $(cat "$tmp/err")"
+grep -q 'pg_restore failed' "$tmp/err" || fail "a failing pg_restore was not named: $(cat "$tmp/err")"
+if grep -q 'BACKUP_AGE_IDENTITY' "$tmp/err"; then fail "a failing pg_restore was blamed on the key: $(cat "$tmp/err")"; fi
+# The same where SIGPIPE is ignored (as on some CI runners): age then exits 1 on a
+# "broken pipe" write error instead of dying of the signal.
+rc=0
+env PATH="$tmp/bin:$PATH" DATABASE_URL=postgres://x@localhost/x BACKUP_AGE_IDENTITY="$tmp/key" FAKE_RESTORE_FAIL=1 \
+  sh -c 'trap "" PIPE; exec sh "$1" "$2"' sh "$here/restore.sh" "$tmp/enc/x.dump.age" >"$tmp/out" 2>"$tmp/err" || rc=$?
+[ "$rc" = 1 ] && grep -q 'pg_restore failed' "$tmp/err" || fail "SIGPIPE ignored: a failing pg_restore was not named: $(cat "$tmp/err")"
+[ "$(restore FAKE_AGE_FAIL=1)" = 1 ] || fail "a wrong key should exit 1"
+grep -q 'wrong BACKUP_AGE_IDENTITY' "$tmp/err" || fail "a wrong key was not named: $(cat "$tmp/err")"
+
+# 12. restore_media.sh --from-backup-bucket reads the media folder backup.sh wrote,
+# whatever the prefix's spelling (#963). A fake aws records each sync's source and
+# drops one file into a local destination.
+cat >"$tmp/bin/aws" <<'EOF'
+#!/bin/sh
+while [ $# -gt 2 ]; do shift; done
+echo "$1" >>"${FAKE_AWS_LOG:?}"
+case "$2" in s3://*) ;; *) mkdir -p "$2" && : >"$2/img.jpg" ;; esac
+EOF
+chmod +x "$tmp/bin/aws"
+media_src() { # $@: env for the prefix; prints the s3:// source read
+  : >"$tmp/aws.log"
+  env PATH="$tmp/bin:$PATH" FAKE_AWS_LOG="$tmp/aws.log" S3_BUCKET=media S3_ACCESS_KEY=k S3_SECRET_KEY=s \
+    S3_INTERNAL_ENDPOINT=http://s3 BACKUP_S3_BUCKET=bk BACKUP_S3_ACCESS_KEY=k BACKUP_S3_SECRET_KEY=s "$@" \
+    sh "$here/restore_media.sh" --from-backup-bucket >"$tmp/out" 2>"$tmp/err" || fail "restore_media failed: $(cat "$tmp/err")"
+  head -n 1 "$tmp/aws.log"
+}
+[ "$(media_src BACKUP_S3_PREFIX=prod)" = "s3://bk/prod/media" ] || fail "prefix without a slash: $(cat "$tmp/aws.log")"
+[ "$(media_src BACKUP_S3_PREFIX=prod/)" = "s3://bk/prod/media" ] || fail "prefix with a slash: $(cat "$tmp/aws.log")"
+[ "$(media_src BACKUP_S3_PREFIX=)" = "s3://bk/media" ] || fail "empty prefix: $(cat "$tmp/aws.log")"
+unset BACKUP_S3_PREFIX
+[ "$(media_src)" = "s3://bk/monicacafe/media" ] || fail "default prefix: $(cat "$tmp/aws.log")"
 
 echo "backup_selftest: ok"

@@ -10,6 +10,7 @@ import { toApiError } from "@/lib/graphql";
 import { t, type Locale } from "@/lib/i18n/core";
 import { formatTaipeiDate } from "@/lib/utils";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { focusIfLost } from "@/components/focusAfterRemoval";
 import { isContactInfoError } from "@/lib/moderation";
 import { Button, Field, Textarea, useFormErrors } from "@/components/ui";
 import { FormSummary, fieldMessage } from "@/components/FormSummary";
@@ -52,7 +53,8 @@ export function CommentBody({
   useEffect(() => {
     if (!refocus.current || draft !== null) return;
     refocus.current = false;
-    editRef.current?.focus();
+    // Only if focus was lost: a visitor who moved on during the save keeps their place (#960).
+    focusIfLost(editRef.current);
   }, [draft]);
   const endEdit = () => {
     refocus.current = true;

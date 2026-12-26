@@ -482,7 +482,9 @@ var similarCandidates = 200
 // coffees, 220 ms on every coffee page before, ~15 ms after. The cost is that
 // an older coffee in a group of more than similarCandidates can be passed
 // over for newer ones; it is still found from a group it shares that is
-// smaller. Keep the groups in step with the constants.
+// smaller. Keep the groups in step with the constants. The groups filter with
+// publicCoffee themselves, so a suspended shop's coffees can't fill a group
+// and then all be dropped after the cap (#964).
 func (s *Store) SimilarCoffees(ctx context.Context, coffeeID string, limit int) ([]*Coffee, error) {
 	rows, err := s.db.Query(ctx, `
 		WITH src AS (
@@ -494,13 +496,13 @@ func (s *Store) SimilarCoffees(ctx context.Context, coffeeID string, limit int) 
 			-- values in recency order that stops at the cap.
 			SELECT g.id FROM src CROSS JOIN LATERAL (
 				(SELECT c.id FROM coffees c WHERE c.origin_country_id = src.origin_country_id
-					AND c.is_published AND c.archived_at IS NULL AND c.shop_id <> src.shop_id
+					AND `+publicCoffee+` AND c.shop_id <> src.shop_id
 					ORDER BY c.created_at DESC LIMIT $9)
 				UNION ALL (SELECT c.id FROM coffees c WHERE c.processing_method_id = src.processing_method_id
-					AND c.is_published AND c.archived_at IS NULL AND c.shop_id <> src.shop_id
+					AND `+publicCoffee+` AND c.shop_id <> src.shop_id
 					ORDER BY c.created_at DESC LIMIT $9)
 				UNION ALL (SELECT c.id FROM coffees c WHERE coffee_notes_lower(c.flavor_notes) && src.notes
-					AND c.is_published AND c.archived_at IS NULL AND c.shop_id <> src.shop_id
+					AND `+publicCoffee+` AND c.shop_id <> src.shop_id
 					ORDER BY c.created_at DESC LIMIT $9)
 			) g
 		)
@@ -515,8 +517,7 @@ func (s *Store) SimilarCoffees(ctx context.Context, coffeeID string, limit int) 
 				WHERE lower(n) = ANY(src.notes)))::int AS score) sc
 		CROSS JOIN LATERAL (SELECT EXISTS (SELECT 1 FROM variants v
 			WHERE v.coffee_id = c.id AND `+buyableVariant+`) AS ok) st
-		WHERE `+publicCoffee+` AND c.shop_id <> src.shop_id
-			AND c.id IN (SELECT id FROM cand)
+		WHERE c.id IN (SELECT id FROM cand)
 			AND sc.score >= $7
 		ORDER BY st.ok DESC,
 			sc.score + CASE WHEN c.brew_method = src.brew_method THEN $8::int ELSE 0 END DESC,
@@ -556,14 +557,17 @@ func (s *Store) CountShopCoffees(ctx context.Context, shopID string) (int, error
 	return n, mapErr(err)
 }
 
-// LockShopCoffeeCount locks the shop row (FOR UPDATE) and counts its coffees
-// like CountShopCoffees. Call it inside a transaction, before inserting, so
-// two creates can't both see room for one more (#295).
+// LockShopCoffeeCount locks the shop row (FOR NO KEY UPDATE) and counts its
+// coffees like CountShopCoffees. Call it inside a transaction, before
+// inserting, so two creates can't both see room for one more (#295). NO KEY
+// UPDATE conflicts with itself, so creates still queue up, but not with a
+// follow insert's KEY SHARE: FOR UPDATE here deadlocked against a follow whose
+// counter trigger waited on LockShopForWrite's lock (#965).
 func (s *Store) LockShopCoffeeCount(ctx context.Context, shopID string) (int, error) {
 	// Two statements on purpose: under READ COMMITTED a count in the locking
 	// statement would use the snapshot from before the wait, so it would miss
 	// the coffee the previous lock holder just inserted.
-	if _, err := s.db.Exec(ctx, `SELECT 1 FROM shops WHERE id = $1 FOR UPDATE`, shopID); err != nil {
+	if _, err := s.db.Exec(ctx, `SELECT 1 FROM shops WHERE id = $1 FOR NO KEY UPDATE`, shopID); err != nil {
 		return 0, mapErr(err)
 	}
 	return s.CountShopCoffees(ctx, shopID)

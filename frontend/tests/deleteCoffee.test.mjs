@@ -1,5 +1,6 @@
 // Draft-deletion helpers (lib/dashboard/deleteCoffee.ts). Run with `npm test`.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { deleteCoffeeError, deleteCoffeeErrorKey, withoutCoffee } from "../lib/dashboard/deleteCoffee.ts";
 
@@ -33,4 +34,14 @@ test("deleteCoffeeError keeps the wait when the seller deleted too often (#532)"
   assert.deepEqual(deleteCoffeeError("CONFLICT", "reports"), { key: "dash.error.deleteReported" });
   assert.deepEqual(deleteCoffeeError("TAKEN_DOWN"), { key: "dash.error.takenDown" });
   assert.deepEqual(deleteCoffeeError("INTERNAL_SERVER_ERROR"), { key: "dash.error.generic" });
+});
+
+test("the editor opens the dashboard after a delete only while it is still mounted (#958)", () => {
+  const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+  const editor = read("components/dashboard/VariantManager.tsx");
+  assert.match(editor, /mounted\.current = true;\s*return \(\) => \{\s*mounted\.current = false;/);
+  assert.match(editor, /if \(mounted\.current\) router\.push\("\/dashboard"\);/);
+  assert.equal(editor.match(/router\.push\(/g).length, 1);
+  // The list's onDeleted must still run: the button itself has no mounted check.
+  assert.doesNotMatch(read("components/dashboard/DeleteCoffeeButton.tsx"), /mounted/);
 });

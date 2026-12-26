@@ -8,7 +8,7 @@ The order of the work ahead, and why, is in [`docs/ROADMAP.md`](docs/ROADMAP.md)
 Rewrite "Status", "Last session" and "Current focus" every session; keep this file under 250 lines
 (`scripts/check_brief.sh` enforces it in CI).
 
-Last updated: 2026-12-26 (after Session 154)
+Last updated: 2026-12-26 (after Session 155)
 
 ---
 
@@ -78,8 +78,8 @@ in the seller's case (#111, #294); on the coffee page it is plain. Rules for any
 
 ## Last session
 
-**Session 154**: late answers stay in their place (report, cart, comments, sign-in, draft delete: #956, #958–#961); similar coffees
-skip suspended shops before the cap (#964); count lock can't deadlock a follow (#965); backup blame + any prefix (#962, #963).
+**Session 155**: overlapping comment deletes refill (#967); "none left" takes only lost focus (#968); slashless bucket listings
+pass nginx (#969); DEPLOY.md recreates, not restarts (#970); ECPay names drop Cf (#971); archived coffees NOT_FOUND for admins (#972).
 
 ## Current focus
 
@@ -89,7 +89,7 @@ skip suspended shops before the cap (#964); count lock can't deadlock a follow (
    using `ReserveStock` in the order transaction and River for hold expiry; pay with `ecpay.CheckoutForm` / `ParseNotification` /
    `ParsePaymentInfo`, reconcile with `QueryTrade`. **#12** (commission) and **#201** (legal) gate payouts and launch.
 2. **Hosting waits on #199** (HTTPS compose #219, blocked; checklist in `docs/DEPLOY.md`). Then a `worker` service.
-3. No pickable slices (Session 154 audit leads not filed are in its log). Shop row locks after `LockShopForWrite` are NO KEY UPDATE (#965). `InTx` callbacks must be safe to re-run (#953). Sessions 43, 45–154 audited the code; option writes after `LockCoffee` take `LockVariant` first (#815). Stage 1 waits on
+3. No pickable slices (Session 155 audit leads not filed are in its log). Shop row locks after `LockShopForWrite` are NO KEY UPDATE (#965). `InTx` callbacks must be safe to re-run (#953). Sessions 43, 45–154 audited the code; option writes after `LockCoffee` take `LockVariant` first (#815). Stage 1 waits on
    #219, #223, #226. Orders wait on #205; they take stock with `ReserveLines` (refuses non-public coffees, #326) and give it back with `ReleaseHold` (River job).
 4. Production: `TRUSTED_PROXIES` to the real proxies only; never publish :3000 / :4000 / :9100 (the BFF trusts X-Real-IP);
    `DB_MAX_CONNS` × API instances below `max_connections`; map tile provider (#10); owner: secret scanning + a branch

@@ -15,6 +15,35 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 155 — 2026-12-26 — comment refill, cart focus, slashless bucket listing, deploy recreate, ECPay names, archived takedown (six slices)
+PR: #TBD
+
+No session PR was open (dependabot's #892 only); no question has a new owner answer; #219, #223, #226 stay blocked. Nothing was
+pickable, so three Sonnet read-only audits (frontend, backend, infra) gave #967–#972 (two of them Session 154's unfiled leads);
+each was checked against the code before filing.
+
+### Shipped (one line per slice: area — what — key files)
+- #967 frontend — `CommentFeed.removed` applies each delete to a ref of the latest state (`removeRow`, `lib/loadMore.ts`), so two
+  overlapping deletes that empty the rows on screen refill the list.
+- #968 frontend — AddToCart's "none left" message takes focus with `focusIfLost`, not after an option switch mid-add. Sonnet.
+- #969 cross-cutting — `location = /${S3_BUCKET}` (GET / HEAD, sandbox headers, no-store) in `nginx/media.conf.template`: S3
+  clients list path-style without the slash, which got a 301; smoke checks unsigned 403 and a `curl --aws-sigv4` listing.
+- #970 cross-cutting — DEPLOY.md: `docker compose up -d backend` (and worker) after a .env change; `restart` keeps the old env. Sonnet.
+- #971 backend — ECPay `itemName` removes Cf characters (ZWJ in emoji names the catalogue allows); other fields stay strict. Sonnet.
+- #972 backend — `existsOrNoChange` takes extra conditions; admin takedown / restore of an archived coffee is `ErrNotFound`
+  (`admin_archived_test.go` fails on the old code).
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, build, vet, `go test ./...`; integration tests with `-race` on a local PostgreSQL 16 (`test_db.sh`); #972's test was also
+  run against the old code and failed. Frontend `tsc`, lint, `npm test` (705 pass), `npm run build`; `check_brief.sh`.
+- Not run: Docker stack / smoke / e2e and `nginx -t` (no Docker daemon or nginx here; CI's `stack` runs them, including #969's new
+  smoke checks); shellcheck (CI). #967 / #968 not driven in a browser (helper / source tests only).
+
+### Decisions / deferred (anything the next session or the owner should know)
+- Item names for ECPay lose invisible format characters (incl. bidi overrides) instead of being refused (#971).
+- Audit leads not filed: `duplicateCoffee` checks only the new name for contact details; description / notes stored before the
+  contact filter (#225) are copied unchecked (matters only if such legacy rows exist).
+
 ## Session 154 — 2026-12-26 — late-answer fixes, similar-coffee cap, shop-lock deadlock, backup blame and prefix (nine slices)
 PR: #966
 

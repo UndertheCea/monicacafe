@@ -183,4 +183,27 @@ if grep -q 'BACKUP_AGE_IDENTITY' "$tmp/err"; then fail "a failing pg_restore was
 [ "$(restore FAKE_AGE_FAIL=1)" = 1 ] || fail "a wrong key should exit 1"
 grep -q 'wrong BACKUP_AGE_IDENTITY' "$tmp/err" || fail "a wrong key was not named: $(cat "$tmp/err")"
 
+# 12. restore_media.sh --from-backup-bucket reads the media folder backup.sh wrote,
+# whatever the prefix's spelling (#963). A fake aws records each sync's source and
+# drops one file into a local destination.
+cat >"$tmp/bin/aws" <<'EOF'
+#!/bin/sh
+while [ $# -gt 2 ]; do shift; done
+echo "$1" >>"${FAKE_AWS_LOG:?}"
+case "$2" in s3://*) ;; *) mkdir -p "$2" && : >"$2/img.jpg" ;; esac
+EOF
+chmod +x "$tmp/bin/aws"
+media_src() { # $@: env for the prefix; prints the s3:// source read
+  : >"$tmp/aws.log"
+  env PATH="$tmp/bin:$PATH" FAKE_AWS_LOG="$tmp/aws.log" S3_BUCKET=media S3_ACCESS_KEY=k S3_SECRET_KEY=s \
+    S3_INTERNAL_ENDPOINT=http://s3 BACKUP_S3_BUCKET=bk BACKUP_S3_ACCESS_KEY=k BACKUP_S3_SECRET_KEY=s "$@" \
+    sh "$here/restore_media.sh" --from-backup-bucket >"$tmp/out" 2>"$tmp/err" || fail "restore_media failed: $(cat "$tmp/err")"
+  head -n 1 "$tmp/aws.log"
+}
+[ "$(media_src BACKUP_S3_PREFIX=prod)" = "s3://bk/prod/media" ] || fail "prefix without a slash: $(cat "$tmp/aws.log")"
+[ "$(media_src BACKUP_S3_PREFIX=prod/)" = "s3://bk/prod/media" ] || fail "prefix with a slash: $(cat "$tmp/aws.log")"
+[ "$(media_src BACKUP_S3_PREFIX=)" = "s3://bk/media" ] || fail "empty prefix: $(cat "$tmp/aws.log")"
+unset BACKUP_S3_PREFIX
+[ "$(media_src)" = "s3://bk/monicacafe/media" ] || fail "default prefix: $(cat "$tmp/aws.log")"
+
 echo "backup_selftest: ok"

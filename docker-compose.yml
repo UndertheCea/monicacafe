@@ -311,7 +311,7 @@ services:
       BACKUP_S3_ENDPOINT: ${BACKUP_S3_ENDPOINT:-}
       BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:-}
       BACKUP_S3_REGION: ${BACKUP_S3_REGION:-us-east-1}
-      BACKUP_S3_PREFIX: ${BACKUP_S3_PREFIX:-monicacafe/}
+      BACKUP_S3_PREFIX: ${BACKUP_S3_PREFIX-monicacafe/} # "-": an empty prefix (bucket root) passes through (#963)
       BACKUP_S3_ACCESS_KEY: ${BACKUP_S3_ACCESS_KEY:-}
       BACKUP_S3_SECRET_KEY: ${BACKUP_S3_SECRET_KEY:-}
       # Images (#288): BACKUP_MEDIA=true mirrors the media bucket (the S3_* values

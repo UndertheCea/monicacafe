@@ -6,10 +6,14 @@
 #     ./scripts/restore_media.sh /backups/media
 #   … BACKUP_S3_BUCKET=… BACKUP_S3_ACCESS_KEY=… BACKUP_S3_SECRET_KEY=… [BACKUP_S3_ENDPOINT=…] \
 #     ./scripts/restore_media.sh s3://BACKUP_BUCKET/monicacafe/media
+#   … BACKUP_S3_BUCKET=… [BACKUP_S3_PREFIX=…] … ./scripts/restore_media.sh --from-backup-bucket
 #
 # The argument is a directory (a BACKUP_TARGET's media/ folder, or the S3 target's
 # cache) or an s3:// URL in the backup bucket, which is downloaded first with the
-# BACKUP_S3_* credentials. The destination is the bucket the API uses: S3_BUCKET,
+# BACKUP_S3_* credentials. --from-backup-bucket is that URL for the media folder
+# backup.sh writes: BACKUP_S3_BUCKET under BACKUP_S3_PREFIX (default monicacafe/,
+# empty for the bucket root), with its trailing slash added the same way (#963).
+# The destination is the bucket the API uses: S3_BUCKET,
 # S3_ACCESS_KEY, S3_SECRET_KEY, S3_REGION and S3_INTERNAL_ENDPOINT (or S3_ENDPOINT).
 # It only adds and overwrites objects (never deletes), so it is safe to run on a
 # live bucket, and to run again. Object keys are random per upload, so an
@@ -19,8 +23,15 @@ set -eu
 
 die() { echo "restore_media: $*" >&2; exit 1; }
 
-[ $# -eq 1 ] || die "usage: restore_media.sh <directory or s3://bucket/prefix/media>"
+[ $# -eq 1 ] || die "usage: restore_media.sh <directory, s3://bucket/prefix/media or --from-backup-bucket>"
 src="$1"
+if [ "$src" = --from-backup-bucket ]; then
+  [ -n "${BACKUP_S3_BUCKET:-}" ] || die "--from-backup-bucket needs BACKUP_S3_BUCKET"
+  # The same prefix backup.sh writes under (#963): "prod" is prod/, empty is the bucket root.
+  prefix="${BACKUP_S3_PREFIX-monicacafe/}"
+  [ -z "$prefix" ] || case "$prefix" in */) ;; *) prefix="$prefix/" ;; esac
+  src="s3://$BACKUP_S3_BUCKET/${prefix}media"
+fi
 endpoint="${S3_INTERNAL_ENDPOINT:-${S3_ENDPOINT:-}}"
 [ -n "${S3_BUCKET:-}" ] && [ -n "${S3_ACCESS_KEY:-}" ] && [ -n "${S3_SECRET_KEY:-}" ] && [ -n "$endpoint" ] \
   || die "set S3_BUCKET, S3_ACCESS_KEY, S3_SECRET_KEY and S3_INTERNAL_ENDPOINT (or S3_ENDPOINT): where the images go"

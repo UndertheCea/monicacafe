@@ -1102,25 +1102,33 @@ func locationUpdate(lat, lng *float64, clear *bool) (bool, error) {
 }
 
 // validateRefs checks optional curated reference IDs exist. Nil IDs are skipped.
+// Each ID that passes is rewritten in place to its canonical spelling, so the
+// caller stores what the API emits (#950); unknown ones are left as given.
 func (r *Resolver) validateRefs(ctx context.Context, originID, varietyID, methodID *string) error {
 	refs, err := r.refs.get(ctx)
 	if err != nil {
 		return err
 	}
 	if originID != nil {
-		if _, ok := refs.originBy[*originID]; !ok {
+		id := canonicalUUID(*originID)
+		if _, ok := refs.originBy[id]; !ok {
 			return errBadInput("originCountryId", "unknown origin country")
 		}
+		*originID = id
 	}
 	if varietyID != nil {
-		if _, ok := refs.varietyBy[*varietyID]; !ok {
+		id := canonicalUUID(*varietyID)
+		if _, ok := refs.varietyBy[id]; !ok {
 			return errBadInput("varietyId", "unknown coffee variety")
 		}
+		*varietyID = id
 	}
 	if methodID != nil {
-		if _, ok := refs.methodBy[*methodID]; !ok {
+		id := canonicalUUID(*methodID)
+		if _, ok := refs.methodBy[id]; !ok {
 			return errBadInput("processingMethodId", "unknown processing method")
 		}
+		*methodID = id
 	}
 	return nil
 }

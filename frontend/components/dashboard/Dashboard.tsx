@@ -10,6 +10,7 @@ import {
   hasMoreCoffees,
   moveItem,
   refetchNeedsPage,
+  shownCoffees,
   restoreOrder,
   toggleId,
   updateCoffees,
@@ -137,7 +138,8 @@ export function Dashboard({ locale }: { locale: Locale }) {
   useEffect(() => {
     if (status !== "authenticated") return;
     let live = true;
-    void loadShop().then((l) => {
+    // A re-sign-in keeps what was listed (#951); the first sign-in has nothing yet.
+    void loadShop(shownCoffees(latest.current)).then((l) => {
       if (!live) return;
       setOrderError(l.state === "error" ? { key: "dash.error.listReload" } : null);
       setLoad((cur) => keepShopOnFailedReload(cur, l));

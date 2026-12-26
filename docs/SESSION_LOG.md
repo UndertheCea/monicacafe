@@ -15,6 +15,36 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 153 — 2026-12-26 — S3 error hygiene, report locks, transaction retry, dashboard / admin async fixes (seven slices)
+PR: #957
+
+No session PR was open (dependabot's #892 only); no question has a new owner answer; #219, #223, #226 stay blocked. #948–#951 were
+pickable; a lock-order look at #949 gave #953, and a Sonnet frontend audit gave #954–#956 (two shipped).
+
+### Shipped (one line per slice: area — what — key files)
+- #948 backend — S3 transport errors wrap the `*url.Error`'s cause and name the URL without its query, so no signature reaches logs
+  (`withoutURL`, `storage/objects.go`). Sonnet sub-agent.
+- #950 backend — `validateRefs` looks origin / variety / process ids up by `canonicalUUID` and writes the canonical id back
+  (`graph/helpers.go`). Sonnet sub-agent.
+- #949 backend — `ResolveReport` reads the report unlocked, runs the takedown (target lock), then locks the target's open reports
+  `ORDER BY id FOR UPDATE` and re-reads; `ActionReportsOn` shares `closeReportsOn`. Race test fails with 40P01 on the old code.
+- #953 backend — outermost `InTx` retries 40P01 / 40001 (3 attempts, jittered 5–15 ms doubling, not after the context ends);
+  `NoTxRetryForTest` keeps the lock-order tests strict (`store/store.go`, `tx_retry*_test.go`).
+- #951 frontend — re-sign-in refetches as much of the coffee list as was shown (`shownCoffees`, `Dashboard.tsx`).
+- #954 frontend — a new /admin user / shop search closes the open suspend prompt (`AdminScreen.tsx`).
+- #955 frontend — a new coffee saved after the seller left the form doesn't push /dashboard (`NewCoffeeForm.tsx`, like #939).
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, build, vet, `go test ./...`; integration tests with `-race` on a local PostgreSQL 16 (`test_db.sh`). Frontend `tsc`, lint,
+  `npm test` (697 pass), `npm run build`; `docker compose config`; `check_brief.sh`.
+- Not run: Docker stack / smoke / e2e (no Docker daemon; CI's `stack` runs them). #951, #954, #955 not driven in a browser
+  (helper / source tests only).
+
+### Decisions / deferred (anything the next session or the owner should know)
+- `InTx` callbacks must be safe to re-run (set outputs, never append; nothing outside the database) — documented on `InTx`.
+- Filed, open p3: #956 (a report failure that lands after the drawer closed shows on the next opening). The audit also doubts the
+  deferred MoreComments note (Session log ~line 1722): with extra pages loaded, a skipped comment may last until a reload, not the refresh.
+
 ## Session 152 — 2026-12-25 — contact-filter false positives, S3 tests, no-JS menu, dashboard form fixes (six slices)
 PR: #952
 

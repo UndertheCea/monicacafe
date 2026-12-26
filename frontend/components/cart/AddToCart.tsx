@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { bagsLeft, canAddToCart, cartLoginHref, cartProblem, inCartFor, knownLeft, noneLeftKey, parseCartChoice, reloadCartAfterRefusal, type CartProblem, type KnownLeft } from "@/lib/cart";
-import { addToCartMode } from "@/lib/cartUi";
+import { addToCartMode, noteFor } from "@/lib/cartUi";
 import { ADD_TO_CART, CART } from "@/lib/cartQueries";
 import { getCartSnapshot, getCartVersion, getServerCartSnapshot, setCartSnapshot, setCartSnapshotIfCurrent, subscribeCart } from "@/lib/cartStore";
 import { rateLimitMessage } from "@/lib/errors";
@@ -23,7 +23,7 @@ export interface BuyableVariant {
   isAvailable: boolean;
 }
 
-type Note = { kind: "added" } | ({ kind: "error" } & CartProblem);
+type Note = { variantId: string } & ({ kind: "added" } | ({ kind: "error" } & CartProblem));
 
 /**
  * Option + quantity + "加入購物車 / Add to cart" on the coffee page (#280).
@@ -40,7 +40,7 @@ export function AddToCart({ variants, locale }: { variants: BuyableVariant[]; lo
   const [variantId, setVariantId] = useState(buyable[0]?.id ?? "");
   const [quantity, setQuantity] = useState(1);
   const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState<Note | null>(null);
+  const [lastNote, setNote] = useState<Note | null>(null);
   // Bags left per option as the server last reported them (BAD_USER_INPUT `available`).
   const [known, setKnown] = useState<Record<string, KnownLeft>>({});
   const cart = useSyncExternalStore(subscribeCart, getCartSnapshot, getServerCartSnapshot);
@@ -88,6 +88,7 @@ export function AddToCart({ variants, locale }: { variants: BuyableVariant[]; lo
   const inCart = cart ? inCartFor(cart.items, chosen.id) : 0;
   const left = bagsLeft(chosen.stock, inCart, knownLeft(known[chosen.id], inCart));
   const qty = Math.max(1, Math.min(quantity, left));
+  const note = noteFor(lastNote, chosen.id);
 
   // Signed-out visitors pick the option and quantity too; the sign-in link
   // carries them through the login round trip (#311).
@@ -103,7 +104,7 @@ export function AddToCart({ variants, locale }: { variants: BuyableVariant[]; lo
       const r = await request(ADD_TO_CART, { variantId: chosen.id, quantity: qty });
       setCartSnapshot(r.addToCart);
       setKnown((k) => Object.fromEntries(Object.entries(k).filter(([id]) => id !== chosen.id)));
-      setNote({ kind: "added" });
+      setNote({ variantId: chosen.id, kind: "added" });
     } catch (err) {
       const e2 = toApiError(err);
       // Before the notes below: "none left" reads differently once the cart is known to hold every bag (#884).
@@ -115,6 +116,7 @@ export function AddToCart({ variants, locale }: { variants: BuyableVariant[]; lo
         setKnown((k) => ({ ...k, [chosen.id]: report }));
       }
       setNote({
+        variantId: chosen.id,
         kind: "error",
         ...(e2.code === "RATE_LIMITED" ? rateLimitMessage(e2.retryAfter) : cartProblem(e2.code, e2.field, e2.available, "add")),
       });

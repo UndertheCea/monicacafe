@@ -69,3 +69,11 @@ export function cartStatus(
   if (savedTotal === null) return null;
   return itemCount === 0 ? { key: "cart.nowEmpty" } : { key: "cart.saved", total: savedTotal };
 }
+
+/**
+ * The add-to-cart answer to show: only under the option it was sent for. The
+ * option can be changed while an add is in flight (#959).
+ */
+export function noteFor<T extends { variantId: string }>(note: T | null, chosenId: string): T | null {
+  return note?.variantId === chosenId ? note : null;
+}

@@ -1,7 +1,8 @@
 // Cart UI decisions (lib/cartUi.ts). Run with `npm test`.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { addToCartMode, cartStatus, chosenQuantity, focusAfterReload, focusTargetAfterRemove, quantityChanged } from "../lib/cartUi.ts";
+import { addToCartMode, cartStatus, chosenQuantity, focusAfterReload, focusTargetAfterRemove, noteFor, quantityChanged } from "../lib/cartUi.ts";
 
 test("addToCartMode shows the sign-in link until the visitor is known to be signed in", () => {
   assert.equal(addToCartMode("loading"), "login");
@@ -57,4 +58,14 @@ test("cartStatus says saved, or empty once the last line is gone (#635)", () => 
   assert.equal(cartStatus(2, null), null);
   assert.deepEqual(cartStatus(2, 500), { key: "cart.saved", total: 500 });
   assert.deepEqual(cartStatus(0, 0), { key: "cart.nowEmpty" });
+});
+
+test("noteFor shows an add's answer only under the option it was sent for (#959)", () => {
+  const note = { variantId: "a", kind: "error" };
+  assert.equal(noteFor(note, "a"), note);
+  assert.equal(noteFor(note, "b"), null);
+  assert.equal(noteFor(null, "a"), null);
+  const src = readFileSync(new URL("../components/cart/AddToCart.tsx", import.meta.url), "utf8");
+  assert.match(src, /const note = noteFor\(lastNote, chosen\.id\);/);
+  assert.equal(src.match(/variantId: chosen\.id,\s*kind: /g).length, 2);
 });

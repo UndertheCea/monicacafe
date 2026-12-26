@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { returnFocusAfterPost } from "../lib/focusReturn.ts";
 import { staleRowGone } from "../lib/moderation.ts";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -73,4 +74,21 @@ test("a stale admin action whose row vanishes keeps its message and focuses the 
   // All four lists with row actions wire it up.
   assert.equal(admin.match(/notice=\{stale\.notice\}/g).length, 4);
   assert.equal(admin.match(/stale\.refuse\(/g).length, 4);
+});
+
+test("a finished comment save or post takes focus back only when it was lost (#960)", () => {
+  const body = { isConnected: true };
+  const submit = { isConnected: true };
+  const cases = [
+    [null, true],
+    [body, true],
+    [submit, true], // about to be disabled by the emptied box
+    [{ isConnected: false }, true],
+    [{ isConnected: true }, false], // moved to another control
+  ];
+  for (const [active, want] of cases) assert.equal(returnFocusAfterPost(active, body, submit), want);
+  has(read("components/coffees/CommentBody.tsx"), /focusIfLost\(editRef\.current\);\s*\}, \[draft\]\);/);
+  const form = read("components/coffees/CommentForm.tsx");
+  has(form, /returnFocusAfterPost\(document\.activeElement, document\.body, submit\)\) \{\s*document\.getElementById/, /<Button ref=\{submitRef\} type="submit"/);
+  assert.doesNotMatch(read("components/coffees/CommentBody.tsx"), /editRef\.current\?\.focus\(\)/);
 });

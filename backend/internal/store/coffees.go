@@ -557,14 +557,17 @@ func (s *Store) CountShopCoffees(ctx context.Context, shopID string) (int, error
 	return n, mapErr(err)
 }
 
-// LockShopCoffeeCount locks the shop row (FOR UPDATE) and counts its coffees
-// like CountShopCoffees. Call it inside a transaction, before inserting, so
-// two creates can't both see room for one more (#295).
+// LockShopCoffeeCount locks the shop row (FOR NO KEY UPDATE) and counts its
+// coffees like CountShopCoffees. Call it inside a transaction, before
+// inserting, so two creates can't both see room for one more (#295). NO KEY
+// UPDATE conflicts with itself, so creates still queue up, but not with a
+// follow insert's KEY SHARE: FOR UPDATE here deadlocked against a follow whose
+// counter trigger waited on LockShopForWrite's lock (#965).
 func (s *Store) LockShopCoffeeCount(ctx context.Context, shopID string) (int, error) {
 	// Two statements on purpose: under READ COMMITTED a count in the locking
 	// statement would use the snapshot from before the wait, so it would miss
 	// the coffee the previous lock holder just inserted.
-	if _, err := s.db.Exec(ctx, `SELECT 1 FROM shops WHERE id = $1 FOR UPDATE`, shopID); err != nil {
+	if _, err := s.db.Exec(ctx, `SELECT 1 FROM shops WHERE id = $1 FOR NO KEY UPDATE`, shopID); err != nil {
 		return 0, mapErr(err)
 	}
 	return s.CountShopCoffees(ctx, shopID)

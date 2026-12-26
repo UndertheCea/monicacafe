@@ -67,9 +67,11 @@ func (s *Store) UpdateShop(ctx context.Context, id string, p UpdateShopParams) (
 // LockShopForWrite locks the shop row for the rest of the transaction and
 // reports whether it is suspended (#487). An owner write calls it first, so a
 // suspension either commits before it (and is seen here) or waits for it.
-// FOR NO KEY UPDATE conflicts with itself, so two writes on one shop queue up
-// and a later FOR UPDATE in the same transaction can't deadlock; it doesn't
-// block buyers' follow inserts (key share).
+// FOR NO KEY UPDATE conflicts with itself, so two writes on one shop queue up.
+// It doesn't block a buyer's follow insert (key share), though the follow's
+// counter trigger then waits for it to commit; so a later lock on the shop in
+// the same transaction must be NO KEY UPDATE too, never FOR UPDATE, which
+// would wait on that key share and deadlock (#965).
 func (s *Store) LockShopForWrite(ctx context.Context, id string) (suspended bool, ownerID string, err error) {
 	err = s.db.QueryRow(ctx, `SELECT suspended_at IS NOT NULL, owner_id FROM shops WHERE id = $1 FOR NO KEY UPDATE`,
 		id).Scan(&suspended, &ownerID)

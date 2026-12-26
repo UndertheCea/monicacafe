@@ -3,6 +3,7 @@ package storage
 import (
 	"context"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -95,11 +96,13 @@ func (m *Media) DeleteObject(ctx context.Context, key string) error {
 func (m *Media) do(ctx context.Context, method, key string, q url.Values, ok ...int) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, method, m.signedURL(method, key, q), nil)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("storage: %s %q: %w", method, key, withoutURL(err))
 	}
 	res, err := httpClient.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("storage: %s %s: %w", method, key, err)
+		// Scheme, host and path only: the query carries the signature (#948).
+		at := url.URL{Scheme: req.URL.Scheme, Host: req.URL.Host, Path: req.URL.Path}
+		return nil, fmt.Errorf("storage: %s %s: %w", method, at.String(), withoutURL(err))
 	}
 	defer res.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(res.Body, 16<<20))
@@ -116,6 +119,16 @@ func (m *Media) do(ctx context.Context, method, key string, q url.Values, ok ...
 		snippet = snippet[:300]
 	}
 	return nil, fmt.Errorf("storage: %s %q: HTTP %d: %s", method, key, res.StatusCode, snippet)
+}
+
+// withoutURL returns the cause inside a *url.Error, whose message quotes the
+// whole request URL, presigned query included. errors.Is still sees the cause.
+func withoutURL(err error) error {
+	var ue *url.Error
+	if errors.As(err, &ue) {
+		return ue.Err
+	}
+	return err
 }
 
 // keyRe matches the object keys NewKey creates under ShopPrefix / CoffeePrefix.

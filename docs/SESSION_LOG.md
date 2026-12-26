@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 154 — 2026-12-26 — late-answer fixes, similar-coffee cap, shop-lock deadlock, backup blame and prefix (nine slices)
-PR: #PRNUM
+PR: #966
 
 No session PR was open (dependabot's #892 only); no question has a new owner answer; #219, #223, #226 stay blocked. Only #956 was
 pickable, so three Sonnet read-only audits (frontend async, backend correctness, scripts / infra) gave #958–#965; each was checked

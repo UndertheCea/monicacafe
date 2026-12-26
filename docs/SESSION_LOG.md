@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 155 — 2026-12-26 — comment refill, cart focus, slashless bucket listing, deploy recreate, ECPay names, archived takedown (six slices)
-PR: #TBD
+PR: #973
 
 No session PR was open (dependabot's #892 only); no question has a new owner answer; #219, #223, #226 stay blocked. Nothing was
 pickable, so three Sonnet read-only audits (frontend, backend, infra) gave #967–#972 (two of them Session 154's unfiled leads);

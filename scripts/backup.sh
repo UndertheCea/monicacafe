@@ -274,8 +274,10 @@ if [ -n "$recipient" ]; then
   pg_rc=0; wait "$pg_pid" || pg_rc=$?
   age_rc=0; wait "$age_pid" || age_rc=$?
   children=""
+  # age first (#962): an age that exits (a bad recipient, say) breaks the pipe and
+  # pg_dump fails after it, but a failing pg_dump only ends age's input early.
+  [ "$age_rc" = 0 ] || die "age failed (check BACKUP_AGE_RECIPIENT)"
   [ "$pg_rc" = 0 ] || die "pg_dump failed"
-  [ "$age_rc" = 0 ] || die "age failed"
   name="$name.age"
 else
   bg pg_dump --format=custom --no-owner --dbname "$pg_url" --file "$work/$name" || die "pg_dump failed"

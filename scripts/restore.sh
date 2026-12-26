@@ -60,10 +60,15 @@ if [ "$encrypted" = 1 ]; then
   # POSIX sh has no pipefail, so age's exit status travels through a file, and
   # pg_restore's is captured so set -e doesn't exit before age's is read. A wrong
   # key makes both fail: age's status is checked first, for the friendly message.
+  # But a pg_restore that stops early closes the pipe and age dies of SIGPIPE
+  # (141): then pg_restore is the one that failed, not the key (#962).
   pg_rc=0
   { rc=0; age -d -i "$BACKUP_AGE_IDENTITY" "$dump" || rc=$?; echo "$rc" >"$work/age.rc"; } \
     | pg_restore --single-transaction --no-owner --exit-on-error --dbname "$pg_url" || pg_rc=$?
-  [ "$(cat "$work/age.rc")" = 0 ] || die "decrypting $dump failed (wrong BACKUP_AGE_IDENTITY?)"
+  age_rc=$(cat "$work/age.rc")
+  if [ "$age_rc" != 0 ] && ! { [ "$age_rc" = 141 ] && [ "$pg_rc" != 0 ]; }; then
+    die "decrypting $dump failed (wrong BACKUP_AGE_IDENTITY?)"
+  fi
   [ "$pg_rc" = 0 ] || die "pg_restore failed loading $dump"
 else
   pg_restore --single-transaction --no-owner --exit-on-error --dbname "$pg_url" "$dump"

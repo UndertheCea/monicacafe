@@ -112,6 +112,7 @@ func TestReserveLinesAndRelease(t *testing.T) {
 // opposite cart order, repeated, each in its own transaction: never a
 // deadlock, and the stock adds up.
 func TestReserveLinesNoDeadlock(t *testing.T) {
+	defer store.NoTxRetryForTest()() // a deadlock here must fail, not retry (#953)
 	s := testStore(t)
 	ctx := context.Background()
 	a, cleanA := committedVariant(t, s, 1000)

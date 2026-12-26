@@ -37,6 +37,7 @@ func twoReports(t *testing.T, s *store.Store, tag string) (actor, commentID stri
 // ErrNoChange, never a deadlock (40P01 → INTERNAL). Each round starts both
 // together; before the fix, a round could lock r1 / r2 and wait on each other.
 func TestResolveReportsConcurrently(t *testing.T) {
+	defer store.NoTxRetryForTest()() // a deadlock here must fail, not retry (#953)
 	s := testStore(t)
 	ctx := context.Background()
 	takeDown := func(actor, id string) func(tx *store.Store) error {
@@ -98,6 +99,7 @@ func TestResolveReportsConcurrently(t *testing.T) {
 // resolveReport and a direct takedown of the same target take their locks in
 // one order (target, then reports), so the report closes once either way.
 func TestResolveReportWaitsForDirectTakedown(t *testing.T) {
+	defer store.NoTxRetryForTest()() // a deadlock here must fail, not retry (#953)
 	s := testStore(t)
 	ctx := context.Background()
 	actor, commentID, reports := twoReports(t, s, "rdirect")

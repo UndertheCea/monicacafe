@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math/rand/v2"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -66,11 +67,58 @@ func New(pool *pgxpool.Pool) *Store {
 
 // InTx runs fn inside a transaction. The Store passed to fn issues all of its
 // queries on that transaction. The transaction is committed if fn returns nil.
+//
+// A transaction Postgres picks as a deadlock victim or fails a serialization
+// check (40P01 / 40001) has already been rolled back, so the outermost InTx
+// runs fn again in a fresh one, up to txAttempts in all (#953), instead of
+// answering INTERNAL. fn must therefore be safe to re-run: it may only set its
+// outputs (never append to them) and have no effect outside the database.
 func (s *Store) InTx(ctx context.Context, fn func(tx *Store) error) error {
 	if s.pool == nil {
-		// Already inside a transaction: run inline.
+		// Already inside a transaction: run inline. Only the outermost retries.
 		return fn(s)
 	}
+	for attempt := 1; ; attempt++ {
+		err := s.inTxOnce(ctx, fn)
+		if !retryTx(err, attempt, ctx.Err()) {
+			return err
+		}
+		t := time.NewTimer(txBackoff(attempt))
+		select {
+		case <-ctx.Done():
+			t.Stop()
+			return err
+		case <-t.C:
+		}
+	}
+}
+
+// txAttempts is how many times InTx runs a transaction that keeps losing
+// (a variable only so lock-order tests can turn retries off).
+var txAttempts = 3
+
+// retryTx reports whether a transaction that failed with err on this attempt
+// should run again: only a deadlock or serialization failure, while attempts
+// and the request's context last.
+func retryTx(err error, attempt int, ctxErr error) bool {
+	if err == nil || ctxErr != nil || attempt >= txAttempts {
+		return false
+	}
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) {
+		return false
+	}
+	return pgErr.Code == "40P01" || pgErr.Code == "40001"
+}
+
+// txBackoff is the pause before attempt+1: 5–15 ms, doubling, jittered so two
+// losers don't collide again in step.
+func txBackoff(attempt int) time.Duration {
+	base := 5 * time.Millisecond << (attempt - 1)
+	return base + rand.N(2*base)
+}
+
+func (s *Store) inTxOnce(ctx context.Context, fn func(tx *Store) error) error {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("begin tx: %w", err)

@@ -189,3 +189,21 @@ test("shownCoffees: a re-sign-in refetches as much as was listed (#951)", () => 
     assert.deepEqual(shownCoffees(load), want, name);
   }
 });
+
+test("overlapping removals each see the one before, so the last one refills (#967)", async () => {
+  const { removeRow } = await import("../lib/loadMore.ts");
+  const start = { page: { total: 12, nodes: [{ id: "a" }, { id: "b" }] }, lastPage: 10, more: "idle" };
+  // Both callbacks read the stale `start`: neither sees the list emptied (the old bug).
+  assert.equal(removeRow(start, "a", 10).refill, false);
+  assert.equal(removeRow(start, "b", 10).refill, false);
+  // Chained through the latest state, the second removal empties it and refills.
+  const first = removeRow(start, "a", 10);
+  assert.deepEqual(first.page, { total: 11, nodes: [{ id: "b" }] });
+  const second = removeRow({ ...start, page: first.page }, "b", 10);
+  assert.deepEqual(second, { page: { total: 10, nodes: [] }, refill: true });
+  // A load already in flight, or a short last page, doesn't start another.
+  assert.equal(removeRow({ ...start, page: first.page, more: "loading" }, "b", 10).refill, false);
+  assert.equal(removeRow({ ...start, page: first.page, lastPage: 4 }, "b", 10).refill, false);
+  const src = readFileSync(new URL("../components/CommentFeed.tsx", import.meta.url), "utf8");
+  assert.match(src, /const cur = latest\.current;[\s\S]*removeRow\(cur, cid, COMMENT_LIST_PAGE\)[\s\S]*latest\.current = \{/);
+});

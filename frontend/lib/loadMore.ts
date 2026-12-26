@@ -111,6 +111,22 @@ export function emptiedWithMore(shown: number, total: number, lastPageSize: numb
 }
 
 /**
+ * A row removal applied to the list as the last removal left it, not as a render captured it (#967): overlapping
+ * deletes each see the other's row in a stale copy, so neither would see the list emptied and none would refill.
+ * Returns the rows left, and whether this removal must fetch the next page (none is in flight yet: `more` idle).
+ */
+export function removeRow<T extends { id: string }>(
+  list: { page: { total: number; nodes: T[] }; lastPage: number; more: "idle" | "loading" | "error" },
+  id: string,
+  pageSize: number,
+): { page: { total: number; nodes: T[] }; refill: boolean } {
+  const nodes = list.page.nodes.filter((r) => r.id !== id);
+  const page = { ...list.page, total: Math.max(0, list.page.total - (list.page.nodes.length - nodes.length)), nodes };
+  const refill = list.more === "idle" && emptiedWithMore(nodes.length, page.total, list.lastPage, pageSize);
+  return { page, refill };
+}
+
+/**
  * The first row a "load more" added (#510): the first id in the list after the load that wasn't shown before it,
  * or null when the page brought nothing new. Focus goes there when the button itself leaves (the last page).
  */

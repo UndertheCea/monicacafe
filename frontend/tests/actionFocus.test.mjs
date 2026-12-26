@@ -92,3 +92,9 @@ test("a finished comment save or post takes focus back only when it was lost (#9
   has(form, /returnFocusAfterPost\(document\.activeElement, document\.body, submit\)\) \{\s*document\.getElementById/, /<Button ref=\{submitRef\} type="submit"/);
   assert.doesNotMatch(read("components/coffees/CommentBody.tsx"), /editRef\.current\?\.focus\(\)/);
 });
+
+test("an add that empties the picker takes only lost focus (#968)", () => {
+  const src = read("components/cart/AddToCart.tsx");
+  has(src, /if \(refocus\.current\) focusIfLost\(noneRef\.current\);/);
+  assert.doesNotMatch(src, /noneRef\.current\?\.focus\(\)/);
+});

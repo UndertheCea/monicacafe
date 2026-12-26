@@ -55,6 +55,14 @@ export function VariantManager({ coffeeId, locale }: { coffeeId: string; locale:
   const { status, view, user, request } = useSellerSession();
   const router = useRouter();
   const [load, setLoad] = useState<Load>({ state: "loading" });
+  // A delete that answers after the seller left the editor doesn't pull them back to the dashboard (#958).
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   const loadCoffee = useCallback(async (): Promise<Load> => {
     if (!isUUID(coffeeId)) return { state: "missing" };
@@ -146,7 +154,9 @@ export function VariantManager({ coffeeId, locale }: { coffeeId: string; locale:
           </Link>
           {!coffee.isPublished && (
             <span className="ml-auto">
-              <DeleteCoffeeButton coffeeId={coffee.id} locale={locale} onDeleted={() => router.push("/dashboard")} />
+              <DeleteCoffeeButton coffeeId={coffee.id} locale={locale} onDeleted={() => {
+                if (mounted.current) router.push("/dashboard");
+              }} />
             </span>
           )}
         </div>

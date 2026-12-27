@@ -3,7 +3,7 @@
 import "leaflet/dist/leaflet.css";
 import { useEffect, useRef, useState } from "react";
 import { roundCoord, type Coords } from "@/lib/dashboard/validate";
-import type { MapControlLabels } from "@/lib/mapControls";
+import { insideDisabledFieldset, mapGestureOptions, type MapControlLabels } from "@/lib/mapControls";
 
 const TAIWAN_CENTER: [number, number] = [23.7, 120.96];
 
@@ -19,6 +19,7 @@ export function LocationPicker({
   pinLabel,
   loadingLabel,
   failedLabel,
+  twoFingersLabel,
   controlLabels: { zoomIn, zoomOut },
 }: {
   value: Coords | null;
@@ -28,6 +29,8 @@ export function LocationPicker({
   pinLabel: string;
   loadingLabel: string;
   failedLabel: string;
+  /** Shown on touch screens, where one finger scrolls the page (#984). */
+  twoFingersLabel: string;
   /** Leaflet's zoom buttons, translated (#363). */
   controlLabels: MapControlLabels;
 }) {
@@ -40,6 +43,11 @@ export function LocationPicker({
     onPickRef.current = onPick;
   }, [onPick]);
   const initial = useRef(value);
+  const valueRef = useRef(value);
+  useEffect(() => {
+    valueRef.current = value;
+  }, [value]);
+  const [touch, setTouch] = useState(false);
   const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
 
   useEffect(() => {
@@ -50,7 +58,7 @@ export function LocationPicker({
         if (cancelled || !el.current) return;
         LRef.current = L;
         const start = initial.current;
-        const map = L.map(el.current, { zoomControl: false, scrollWheelZoom: false }).setView(
+        const map = L.map(el.current, mapGestureOptions(L.Browser.mobile)).setView(
           start ? [start.lat, start.lng] : TAIWAN_CENTER,
           start ? 15 : 7,
         );
@@ -61,7 +69,11 @@ export function LocationPicker({
           maxZoom: 19,
           attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
         }).addTo(map);
-        map.on("click", (e) => onPickRef.current({ lat: roundCoord(e.latlng.lat), lng: roundCoord(e.latlng.lng) }));
+        map.on("click", (e) => {
+          if (insideDisabledFieldset(el.current)) return;
+          onPickRef.current({ lat: roundCoord(e.latlng.lat), lng: roundCoord(e.latlng.lng) });
+        });
+        setTouch(L.Browser.mobile);
         setStatus("ready");
       } catch {
         if (!cancelled) setStatus("failed");
@@ -114,7 +126,14 @@ export function LocationPicker({
       });
       markerRef.current = L.marker([value.lat, value.lng], { icon, draggable: true, keyboard: true, title: pinLabel, alt: pinLabel }).addTo(map);
       markerRef.current.on("dragend", () => {
-        const p = markerRef.current!.getLatLng();
+        const marker = markerRef.current!;
+        const was = valueRef.current;
+        // Locked form: put the pin back where the (unchanged) value says.
+        if (insideDisabledFieldset(el.current)) {
+          if (was) marker.setLatLng([was.lat, was.lng]);
+          return;
+        }
+        const p = marker.getLatLng();
         onPickRef.current({ lat: roundCoord(p.lat), lng: roundCoord(p.lng) });
       });
     } else {
@@ -125,8 +144,13 @@ export function LocationPicker({
   }, [value, status, pinLabel]);
 
   return (
-    <div className="relative overflow-hidden rounded-box ring-1 ring-line">
+    <div className="relative isolate overflow-hidden rounded-box ring-1 ring-line">
       <div ref={el} role="region" aria-label={ariaLabel} className="z-0 h-72 w-full cursor-crosshair bg-paper" />
+      {touch && status === "ready" && (
+        <p className="pointer-events-none absolute inset-x-0 top-0 z-[500] bg-white/90 px-3 py-1 text-center text-xs text-muted">
+          {twoFingersLabel}
+        </p>
+      )}
       {status !== "ready" && (
         <div
           role={status === "failed" ? "alert" : "status"}

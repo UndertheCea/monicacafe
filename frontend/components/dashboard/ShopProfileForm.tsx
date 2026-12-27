@@ -382,6 +382,7 @@ function ProfileEditor({
           pinLabel={t(locale, "dash.pinLabel")}
           loadingLabel={t(locale, "map.loading")}
           failedLabel={t(locale, "map.loadFailed")}
+          twoFingersLabel={t(locale, "map.twoFingers")}
           controlLabels={mapControlLabels(locale)}
         />
         <div className="grid grid-cols-2 gap-4">

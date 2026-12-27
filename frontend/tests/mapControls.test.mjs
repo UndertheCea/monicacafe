@@ -19,7 +19,7 @@ test("map control labels exist in both locales and differ between them", () => {
 test("every Leaflet map translates its zoom control and hides the attribution flag", () => {
   for (const file of ["../components/map/ShopMap.tsx", "../components/dashboard/LocationPicker.tsx"]) {
     const src = readFileSync(new URL(file, import.meta.url), "utf8");
-    assert.match(src, /zoomControl:\s*false/, file);
+    assert.match(src, /mapGestureOptions\(/, file); // zoomControl: false comes from the helper (#984)
     assert.match(src, /L\.control\.zoom\(/, file);
     assert.match(src, /zoomInTitle/, file);
     assert.match(src, /attributionControl\.setPrefix\(\s*'<a href="https:\/\/leafletjs\.com">Leaflet<\/a>'\s*\)/, file);
@@ -48,4 +48,25 @@ test("the location picker relabels its zoom buttons and pin", () => {
   const src = readFileSync(new URL("../components/dashboard/LocationPicker.tsx", import.meta.url), "utf8");
   assert.match(src, /zoom\.remove\(\);\s*\};\s*\}, \[zoomIn, zoomOut, status\]\);/);
   assert.match(src, /icon\.title = pinLabel;\s*\}, \[pinLabel\]\);/);
+});
+
+test("touch screens scroll the page with one finger on every map (#984)", async () => {
+  const { mapGestureOptions } = await import("../lib/mapControls.ts");
+  assert.deepEqual(mapGestureOptions(true), { zoomControl: false, scrollWheelZoom: false, dragging: false });
+  assert.equal(mapGestureOptions(false).dragging, true);
+  for (const file of ["../components/map/ShopMap.tsx", "../components/dashboard/LocationPicker.tsx"]) {
+    const src = readFileSync(new URL(file, import.meta.url), "utf8");
+    assert.match(src, /L\.map\(el\.current, mapGestureOptions\(L\.Browser\.mobile\)\)/, file);
+    assert.match(src, /twoFingersLabel/, file);
+  }
+});
+
+test("a map inside a disabled fieldset takes no new point (#984)", async () => {
+  const { insideDisabledFieldset } = await import("../lib/mapControls.ts");
+  const at = (match) => ({ closest: (sel) => (sel === "fieldset:disabled" && match ? {} : null) });
+  assert.equal(insideDisabledFieldset(at(true)), true);
+  assert.equal(insideDisabledFieldset(at(false)), false);
+  assert.equal(insideDisabledFieldset(null), false);
+  const src = readFileSync(new URL("../components/dashboard/LocationPicker.tsx", import.meta.url), "utf8");
+  assert.equal(src.match(/insideDisabledFieldset\(el\.current\)/g)?.length, 2, "click and dragend both check");
 });

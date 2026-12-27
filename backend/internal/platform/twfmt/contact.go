@@ -59,7 +59,8 @@ var obfuscatedAtRe = regexp.MustCompile(`\s*[\[\(\{<]\s*at\s*[\]\)\}>]\s*|\s*小
 
 // normalise prepares text for matching: NFKC (full-width forms, circled and
 // other compatibility digits), lower case, invisible and blank characters
-// dropped (format characters and combining marks too), 。 as a dot, and the usual obfuscations of "." and "@" undone.
+// dropped (format characters and combining marks too), Unicode spaces and line
+// separators as ' ' and '\n', 。 as a dot, and the usual obfuscations of "." and "@" undone.
 func normalise(s string) string {
 	s = norm.NFKC.String(s)
 	var b strings.Builder
@@ -67,8 +68,13 @@ func normalise(s string) string {
 	rs := []rune(s)
 	for i, r := range rs {
 		switch {
-		case r == 0x3000:
+		case r == 0x3000 || unicode.Is(unicode.Zs, r):
+			// Every space separator (U+1680 Ogham too) is a space; Go's \s
+			// knows only ASCII ones (#981).
 			r = ' '
+		case unicode.In(r, unicode.Zl, unicode.Zp):
+			// U+2028 / U+2029 split lines like \n does (#981).
+			r = '\n'
 		case r == 0x3002 && sentenceStartsAt(rs, i+1):
 			// "filter。Top 10": a capitalised word ends a sentence, it isn't a TLD (#438).
 			r = ' '

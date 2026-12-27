@@ -21,3 +21,19 @@ export function createShopConflict(code: string, field?: string): "hasShop" | "s
   if (field === "slug") return "slugTaken";
   return null;
 }
+
+/** What the open-a-shop form holds; the URL name counts too, it may have been typed by hand. */
+export interface CreateShopFields {
+  name: string;
+  city: string;
+  slug: string;
+  description: string;
+}
+
+/**
+ * Whether leaving the open-a-shop form would lose typed work (#987): any field holding more than white
+ * space. The URL name filled in from the shop name only counts with it, so it adds nothing on its own.
+ */
+export function createShopDirty(f: CreateShopFields): boolean {
+  return [f.name, f.city, f.slug, f.description].some((v) => v.trim() !== "");
+}

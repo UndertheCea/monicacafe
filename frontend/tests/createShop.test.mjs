@@ -1,7 +1,7 @@
 // createShop conflict mapping (lib/dashboard/createShop.ts, #392). Run with `npm test`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createShopConflict } from "../lib/dashboard/createShop.ts";
+import { createShopConflict, createShopDirty } from "../lib/dashboard/createShop.ts";
 
 test("createShopConflict", () => {
   const cases = [
@@ -11,4 +11,17 @@ test("createShopConflict", () => {
     { name: "not a conflict", code: "BAD_USER_INPUT", field: "slug", want: null },
   ];
   for (const c of cases) assert.equal(createShopConflict(c.code, c.field), c.want, c.name);
+});
+
+test("createShopDirty (#987)", () => {
+  const empty = { name: "", city: "", slug: "", description: "" };
+  const cases = [
+    { name: "nothing typed", f: empty, want: false },
+    { name: "only white space", f: { name: "  ", city: "\n", slug: " ", description: "\t" }, want: false },
+    { name: "a name", f: { ...empty, name: "山小孩", slug: "shan" }, want: true },
+    { name: "only a city", f: { ...empty, city: "台北" }, want: true },
+    { name: "only a hand-typed URL name", f: { ...empty, slug: "my-shop" }, want: true },
+    { name: "only a description", f: { ...empty, description: "We roast light." }, want: true },
+  ];
+  for (const c of cases) assert.equal(createShopDirty(c.f), c.want, c.name);
 });

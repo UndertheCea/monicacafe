@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useAuth } from "@/components/auth/AuthProvider";
+import { useSellerSession } from "./useSellerSession";
 import { fromPrice } from "@/lib/api";
 import {
   DASH_COFFEES_PAGE,
@@ -57,7 +57,7 @@ type Load =
   | { state: "ready"; shop: DashboardShop | null; lastPage: number };
 
 export function Dashboard({ locale }: { locale: Locale }) {
-  const { status, request } = useAuth();
+  const { status, request, view, user } = useSellerSession();
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [rowError, setRowError] = useState<({ id: string } & DashWriteError) | null>(null);
   const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
@@ -159,7 +159,9 @@ export function Dashboard({ locale }: { locale: Locale }) {
   }, [load]);
 
   if (status === "loading") return <Notice>{t(locale, "dash.loading")}</Notice>;
-  if (status === "anonymous") return <LoginNeeded locale={locale} next="/dashboard" />;
+  // The open-a-shop form outlives a lost session, typed values and all, under an inline sign-in (#987).
+  const formLocked = view === "locked" && load.state === "ready" && !load.shop;
+  if (status === "anonymous" && !formLocked) return <LoginNeeded locale={locale} next="/dashboard" />;
   if (load.state === "loading") return <Notice>{t(locale, "dash.loading")}</Notice>;
   if (load.state === "error") {
     const retry = () => {
@@ -173,7 +175,7 @@ export function Dashboard({ locale }: { locale: Locale }) {
       opened.current = true;
       void fetchShop();
     };
-    return <CreateShopForm locale={locale} onCreated={onCreated} />;
+    return <CreateShopForm locale={locale} onCreated={onCreated} locked={formLocked} email={user?.email} />;
   }
 
   const shop = load.shop;

@@ -78,9 +78,8 @@ in the seller's case (#111, #294); on the coffee page it is plain. Rules for any
 
 ## Last session
 
-**Session 156**: fragment chains that expand exponentially are refused before the query walkers (#978); seller exports drop
-report handling (#979); vanishing links keep focus (#974); /account fragments land after load (#975); 5xx alert `or vector(0)` (#976);
-image restore starts the store first (#977).
+**Session 156**: exponential fragment chains refused first (#978); seller exports drop report handling (#979); vanishing links keep
+focus (#974); /account fragments land (#975); 5xx alert `or vector(0)` (#976); image restore starts the store (#977).
 
 ## Current focus
 

@@ -13,6 +13,9 @@
 # BACKUP_S3_* credentials. --from-backup-bucket is that URL for the media folder
 # backup.sh writes: BACKUP_S3_BUCKET under BACKUP_S3_PREFIX (default monicacafe/,
 # empty for the bucket root), with its trailing slash added the same way (#963).
+# Reading the backup bucket needs a read + list key, not the server's backup key
+# (write / list / delete only): keep it off the server and pass it for this run with
+# `docker compose ... run --rm -e BACKUP_S3_ACCESS_KEY=… -e BACKUP_S3_SECRET_KEY=…` (#995).
 # The destination is the bucket the API uses: S3_BUCKET,
 # S3_ACCESS_KEY, S3_SECRET_KEY, S3_REGION and S3_INTERNAL_ENDPOINT (or S3_ENDPOINT).
 # It only adds and overwrites objects (never deletes), so it is safe to run on a

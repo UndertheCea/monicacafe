@@ -41,6 +41,15 @@ export function formFieldFor<F extends string>(
   return undefined;
 }
 
+/**
+ * The errors after the person edits `field` (#994): that field's message and the form-level one are dropped, the
+ * other fields keep theirs. Returns `e` itself when there is nothing to drop.
+ */
+export function afterEdit<F extends string, K extends string = string>(e: FormErrors<F, K>, field: F): FormErrors<F, K> {
+  if (!e.form && !e.fields[field]) return e;
+  return { fields: { ...e.fields, [field]: undefined } };
+}
+
 /** One problem placed where it belongs: under `field` when the form has it, else in the summary. */
 export function placeError<F extends string, K extends string>(
   field: string | undefined,

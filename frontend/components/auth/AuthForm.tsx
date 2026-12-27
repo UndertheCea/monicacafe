@@ -96,7 +96,16 @@ export function AuthForm({ mode, locale }: { mode: Mode; locale: Locale }) {
   return (
     // method="post": a submit before hydration (or without JavaScript) must never put the
     // password in the URL, history or access logs, as the default GET would (#422).
-    <form method="post" onSubmit={onSubmit} noValidate className={`${CARD} space-y-4 p-6`}>
+    <form
+      method="post"
+      onSubmit={onSubmit}
+      onChange={(e) => {
+        const { name } = e.target as EventTarget as HTMLInputElement;
+        if ((FIELDS[mode] as readonly string[]).includes(name)) fe.editField(name as AuthField);
+      }}
+      noValidate
+      className={`${CARD} space-y-4 p-6`}
+    >
       <noscript>
         <p className="text-sm text-danger">{t(locale, "auth.needsJs")}</p>
       </noscript>

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  afterEdit,
   fieldDomId,
   firstInvalid,
   noErrors,
@@ -39,6 +40,9 @@ export function useFormErrors<F extends string, K extends string = string>(formI
     [],
   );
 
+  /** Like `clearField`, but the form-level message goes too (#994). */
+  const editField = useCallback((field: F) => setErrors((e) => afterEdit(e, field)), []);
+
   useEffect(() => {
     if (!focusPending.current) return;
     focusPending.current = false;
@@ -65,6 +69,7 @@ export function useFormErrors<F extends string, K extends string = string>(formI
     failField,
     clear,
     clearField,
+    editField,
     control,
     /** The DOM id of a field, for `<Field id>`. */
     id: (field: F) => fieldDomId(formId, field),

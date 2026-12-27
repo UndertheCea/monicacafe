@@ -212,4 +212,49 @@ media_src() { # $@: env for the prefix; prints the s3:// source read
 unset BACKUP_S3_PREFIX
 [ "$(media_src)" = "s3://bk/monicacafe/media" ] || fail "default prefix: $(cat "$tmp/aws.log")"
 
+# 13. S3 mode with the key BACKUP.md describes (write / list / delete, no read):
+# head-object is refused, so dump sizes must come from the listing (#985). A fake
+# aws keeps the bucket in a directory.
+mkdir -p "$tmp/bucket/monicacafe"
+cat >"$tmp/bin/aws" <<'EOF'
+#!/bin/sh
+bucket=${FAKE_BUCKET:?}
+case "$1 $2" in
+  "s3api head-object") echo "An error occurred (403) when calling the HeadObject operation: Forbidden" >&2; exit 254 ;;
+  "s3api list-objects-v2")
+    prefix=""; query=""
+    while [ $# -gt 0 ]; do
+      case "$1" in --prefix) prefix=$2; shift ;; --query) query=$2; shift ;; esac
+      shift
+    done
+    rows=$(cd "$bucket" && find . -type f | sed 's|^\./||' | sort | while read -r k; do
+      case "$k" in "$prefix"*) ;; *) continue ;; esac
+      case "${k#"$prefix"}" in */*) continue ;; esac
+      case "$query" in *Size*) printf '%s\t%s\n' "$k" "$(wc -c <"$bucket/$k" | tr -d ' ')" ;; *) printf '%s\n' "$k" ;; esac
+    done)
+    if [ -z "$rows" ]; then echo None
+    else case "$query" in *Size*) printf '%s\n' "$rows" ;; *) printf '%s\n' "$rows" | paste -s - ;; esac; fi ;;
+  "s3 cp")
+    for a in "$@"; do case "$a" in s3://*) dst=${a#s3://*/} ;; -*|s3|cp) ;; *) src=$a ;; esac; done
+    mkdir -p "$bucket/$(dirname "$dst")" && cp "$src" "$bucket/$dst" ;;
+  "s3 rm") for a in "$@"; do case "$a" in s3://*) rm -f "$bucket/${a#s3://*/}" ;; esac; done ;;
+  *) echo "fake aws: unexpected $*" >&2; exit 2 ;;
+esac
+EOF
+chmod +x "$tmp/bin/aws"
+s3run() { # $1: dump size. Prints the exit status.
+  sleep 1
+  rc=0
+  env PATH="$tmp/bin:$PATH" FAKE_BUCKET="$tmp/bucket" FAKE_DUMP_BYTES="$1" DATABASE_URL=postgres://x@localhost/x \
+    BACKUP_S3_BUCKET=bk BACKUP_S3_ACCESS_KEY=k BACKUP_S3_SECRET_KEY=s BACKUP_ALLOW_PLAINTEXT=true \
+    sh "$here/backup.sh" >"$tmp/out" 2>"$tmp/err" || rc=$?
+  echo "$rc"
+}
+head -c 10000 /dev/zero >"$tmp/bucket/monicacafe/monicacafe_20260101_030000_thu.dump"
+[ "$(s3run 10000)" = 0 ] || fail "S3 backup with an earlier dump and no read access failed: $(cat "$tmp/err")"
+[ "$(find "$tmp/bucket/monicacafe" -name 'monicacafe_*.dump' | wc -l | tr -d ' ')" = 2 ] || fail "S3 backup did not upload: $(ls "$tmp/bucket/monicacafe")"
+# The listing's sizes still drive the shrink guard: a tiny dump fails the run.
+[ "$(s3run 100)" != 0 ] || fail "S3: a dump under 50% of the largest should fail"
+grep -q 'may have been emptied' "$tmp/err" || fail "S3 shrink guard not named: $(cat "$tmp/err")"
+
 echo "backup_selftest: ok"

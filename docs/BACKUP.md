@@ -67,14 +67,16 @@ docker compose exec -T postgres sh -c 'psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_
 
 # 3. restore (decrypts, refuses a non-empty database, all-or-nothing, runs migrate.sh afterwards)
 DATABASE_URL=postgres://… BACKUP_AGE_IDENTITY=./moni-backup.key ./scripts/restore.sh monicacafe_….dump.age
-
-# 4. start again
-docker compose up -d --wait
 ```
 
-On a new server: `docker compose up -d postgres`, with `SEED_DEMO_DATA=false` (`initdb.sh` has already made the empty database and applied migrations on first start, so step 2 empties it), then step 3.
+**4. Images**, before the API starts: copy them back into the bucket (it only adds objects, never deletes, so it is safe on a live bucket and can be re-run). With the bundled SeaweedFS, start the store and create the bucket first (skip these two with an external S3 provider):
 
-**Images:** after the database, copy them back into the bucket (it only adds objects, never deletes, so it is safe on a live bucket and can be re-run):
+```bash
+docker compose up -d --wait seaweedfs
+docker compose run --rm seaweedfs-init
+```
+
+Then:
 
 ```bash
 # from a local backup directory
@@ -84,9 +86,17 @@ docker compose --profile prod run --rm --no-deps backup sh /monicacafe/scripts/r
 docker compose --profile prod run --rm --no-deps backup sh /monicacafe/scripts/restore_media.sh --from-backup-bucket
 ```
 
-Do this before starting the API against a rebuilt database, or keep `MEDIA_CLEANUP_DRY_RUN=true` until it is done. Restore the database and the images from the same night where you can: an image uploaded after the dump is not referenced by it, and the sweep deletes it after `MEDIA_CLEANUP_MIN_AGE`.
+If the images have to wait, keep `MEDIA_CLEANUP_DRY_RUN=true` until they are back. Restore the database and the images from the same night where you can: an image uploaded after the dump is not referenced by it, and the sweep deletes it after `MEDIA_CLEANUP_MIN_AGE`.
 
-`restore.sh` uses `pg_restore --single-transaction --exit-on-error --no-owner`, so it is all or nothing: if anything fails, the database is left empty rather than half loaded, and you can simply run it again. It then runs `scripts/migrate.sh`, so a dump from an older release gets the newer migrations. Users' sessions (refresh tokens) are in the dump; images are restored separately (above).
+**5. Start again:**
+
+```bash
+docker compose up -d --wait
+```
+
+On a new server: `docker compose up -d postgres`, with `SEED_DEMO_DATA=false` (`initdb.sh` has already made the empty database and applied migrations on first start, so step 2 empties it), then steps 3 to 5.
+
+`restore.sh` uses `pg_restore --single-transaction --exit-on-error --no-owner`, so it is all or nothing: if anything fails, the database is left empty rather than half loaded, and you can simply run it again. It then runs `scripts/migrate.sh`, so a dump from an older release gets the newer migrations. Users' sessions (refresh tokens) are in the dump; images are restored separately (step 4).
 
 **How long:** about a minute for a database of a few hundred MB (dump and restore are both I/O bound; the demo database takes seconds). Allow 15 minutes in total including fetching the key and the dump and restarting the stack.
 

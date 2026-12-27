@@ -13,7 +13,7 @@ test("the bundled store and its bucket come up before the images, and the images
     "docker compose run --rm seaweedfs-init\n",
     "restore_media.sh /backups/media",
     "**5. Start again:**",
-    "docker compose up -d --wait\n",
+    "docker compose --profile prod up -d --wait\n",
   ].map((text) => {
     const at = restore.indexOf(text);
     assert.notEqual(at, -1, text);

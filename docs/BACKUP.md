@@ -88,13 +88,14 @@ docker compose --profile prod run --rm --no-deps backup sh /monicacafe/scripts/r
 
 If the images have to wait, keep `MEDIA_CLEANUP_DRY_RUN=true` until they are back. Restore the database and the images from the same night where you can: an image uploaded after the dump is not referenced by it, and the sweep deletes it after `MEDIA_CLEANUP_MIN_AGE`.
 
-**5. Start again:**
+**5. Start again:** The `backup` service is in the `prod` profile and `worker` in the `worker` profile, so a plain `up` starts neither. If you run the worker, add `--profile worker` (`docker compose --profile prod --profile worker up -d --wait`):
 
 ```bash
-docker compose up -d --wait
+docker compose --profile prod up -d --wait
+docker compose --profile prod ps backup   # it must be listed as running, or there are no more nightly backups
 ```
 
-On a new server: `docker compose up -d postgres`, with `SEED_DEMO_DATA=false` (`initdb.sh` has already made the empty database and applied migrations on first start, so step 2 empties it), then steps 3 to 5.
+On a new server: `docker compose up -d postgres`, with `SEED_DEMO_DATA=false` (`initdb.sh` has already made the empty database and applied migrations on first start, so step 2 empties it), then steps 3 to 5. Step 5 there also needs `--profile prod` (and `--profile worker` if you run the worker), so put the `BACKUP_*` settings in the new server's `.env` first.
 
 `restore.sh` uses `pg_restore --single-transaction --exit-on-error --no-owner`, so it is all or nothing: if anything fails, the database is left empty rather than half loaded, and you can simply run it again. It then runs `scripts/migrate.sh`, so a dump from an older release gets the newer migrations. Users' sessions (refresh tokens) are in the dump; images are restored separately (step 4).
 

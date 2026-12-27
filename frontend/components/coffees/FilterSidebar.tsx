@@ -8,6 +8,7 @@ import {
 import { SORT_PARAMS, type SortParam } from "@/lib/coffeeQuery";
 import { byLabel, groupByRegion, optionsWithCoffees, regionKey } from "@/lib/filterOptions";
 import { pick, t, type Locale, type MessageKey } from "@/lib/i18n/dict";
+import { KeepFocus } from "@/components/FollowFocus";
 import { Button, Input, Label, Select } from "@/components/ui";
 import { CARD, LABEL } from "@/lib/ui";
 
@@ -149,9 +150,12 @@ export function FilterSidebar({ locale, filter, sort, origins, varieties, method
         <Button type="submit" className="flex-1">
           {t(locale, "filter.apply")}
         </Button>
-        <Button href="/coffees" variant="secondary">
-          {t(locale, "filter.reset")}
-        </Button>
+        {/* The form is re-keyed by the new URL, so Reset is remounted and focus would fall to the page (#974). */}
+        <KeepFocus className="flex">
+          <Button href="/coffees" variant="secondary">
+            {t(locale, "filter.reset")}
+          </Button>
+        </KeepFocus>
       </div>
     </form>
   );

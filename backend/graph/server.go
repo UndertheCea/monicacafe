@@ -43,6 +43,11 @@ const (
 	// included (#283): 200 aliased catalogue searches in one request were
 	// accepted before. The site's widest operation has 5.
 	MaxRootFields = 20
+	// MaxExpandedSelections bounds the selections of an operation with every
+	// fragment spread replaced by its fragment (#978). Without fragments a
+	// document can't hold more selections than tokens, so only reuse of
+	// fragments can reach it; the site's largest operation has about 100.
+	MaxExpandedSelections = ParserTokenLimit
 	// MaxStringArg bounds any one string argument, in characters; each field
 	// has its own, smaller limit, this is the backstop before SQL (#283).
 	MaxStringArg = 10000
@@ -161,6 +166,11 @@ func (q *queryLimits) MutateOperationContext(ctx context.Context, opCtx *graphql
 	if tooManyTokens(opCtx.RawQuery, ParserTokenLimit) {
 		return errQueryTooComplex(fmt.Sprintf("query document has more than %d tokens", ParserTokenLimit))
 	}
+	// Before any walker below: each follows every fragment spread again, so a
+	// chain of fragments that each spread the next twice costs 2^n (#978).
+	if expandsPast(op.SelectionSet, MaxExpandedSelections) {
+		return errQueryTooComplex(fmt.Sprintf("query expands to more than %d selections", MaxExpandedSelections))
+	}
 	if n := rootFieldCount(op.SelectionSet); n > MaxRootFields {
 		return errQueryTooComplex(fmt.Sprintf("operation has %d top-level fields; the limit is %d", n, MaxRootFields))
 	}
@@ -241,6 +251,41 @@ func shapeOf(set ast.SelectionSet) queryShape {
 	}
 	walk(set, 0, false)
 	return out
+}
+
+// expandsPast reports whether set has more than limit selections once every
+// fragment spread is expanded. Each fragment's size is worked out once and
+// every count stops just past limit, so the work is linear in the document
+// whatever the expansion (validation has already refused fragment cycles).
+func expandsPast(set ast.SelectionSet, limit int) bool {
+	sizes := map[*ast.FragmentDefinition]int{}
+	var size func(set ast.SelectionSet) int
+	size = func(set ast.SelectionSet) int {
+		n := 0
+		for _, sel := range set {
+			switch s := sel.(type) {
+			case *ast.Field:
+				n += 1 + size(s.SelectionSet)
+			case *ast.InlineFragment:
+				n += 1 + size(s.SelectionSet)
+			case *ast.FragmentSpread:
+				n++
+				if s.Definition != nil {
+					m, ok := sizes[s.Definition]
+					if !ok {
+						m = size(s.Definition.SelectionSet)
+						sizes[s.Definition] = m
+					}
+					n += m
+				}
+			}
+			if n > limit {
+				return limit + 1
+			}
+		}
+		return n
+	}
+	return size(set) > limit
 }
 
 // rootFieldCount counts the top-level fields of an operation, each alias

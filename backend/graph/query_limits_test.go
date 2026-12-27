@@ -2,6 +2,7 @@ package graph
 
 import (
 	"context"
+	"fmt"
 	goast "go/ast"
 	goparser "go/parser"
 	"go/token"
@@ -12,8 +13,10 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/99designs/gqlgen/complexity"
+	"github.com/99designs/gqlgen/graphql"
 	"github.com/99designs/gqlgen/graphql/errcode"
 	"github.com/vektah/gqlparser/v2"
 	"github.com/vektah/gqlparser/v2/ast"
@@ -127,6 +130,52 @@ func TestTooManyTokens(t *testing.T) {
 	}
 }
 
+// fragmentChain is n fragments, each spreading the next one twice: 2^n
+// selections once expanded, from a document of a few hundred bytes (#978).
+func fragmentChain(n int, typ, leaf string) string {
+	var b strings.Builder
+	for i := range n {
+		fmt.Fprintf(&b, " fragment F%d on %s { a%d: __typename ...F%d ...F%d }", i, typ, i, i+1, i+1)
+	}
+	fmt.Fprintf(&b, " fragment F%d on %s { %s }", n, typ, leaf)
+	return b.String()
+}
+
+func TestFragmentExpansionIsBounded(t *testing.T) {
+	q, schema := limitedSchema()
+	tests := []struct {
+		name    string
+		query   string
+		refused bool
+	}{
+		{name: "a fragment used a few times", query: `{ coffees(limit: 2) { nodes { ...C } } coffee(id: "x") { ...C similar(limit: 2) { ...C } } } fragment C on Coffee { id name shop { name } }`},
+		{name: "a short chain", query: `{ ...F0 }` + fragmentChain(5, "Query", "__typename")},
+		{name: "40 levels at the root", query: `{ ...F0 }` + fragmentChain(40, "Query", "__typename"), refused: true},
+		{name: "40 levels under a field", query: `{ originCountries { ...F0 } }` + fragmentChain(40, "OriginCountry", "id"), refused: true},
+		{name: "40 levels mixed with aliases", query: `{ x: originCountries { id ...F0 } y: originCountries { ...F0 } }` + fragmentChain(40, "OriginCountry", "nameEn"), refused: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			doc, errs := gqlparser.LoadQuery(schema, tt.query)
+			if errs != nil {
+				t.Fatalf("query doesn't validate: %v", errs)
+			}
+			opCtx := &graphql.OperationContext{RawQuery: tt.query, Doc: doc, Variables: map[string]any{}}
+			start := time.Now()
+			err := q.MutateOperationContext(context.Background(), opCtx)
+			if d := time.Since(start); d > time.Second {
+				t.Errorf("took %v", d)
+			}
+			switch {
+			case tt.refused && (err == nil || err.Extensions["code"] != CodeQueryTooComplex):
+				t.Errorf("err = %v, want QUERY_TOO_COMPLEX", err)
+			case !tt.refused && err != nil:
+				t.Errorf("unexpected refusal: %v", err)
+			}
+		})
+	}
+}
+
 func TestIntrospectionIsNotCountedForDepth(t *testing.T) {
 	_, schema := limitedSchema()
 	doc, errs := gqlparser.LoadQuery(schema, `{ __schema { types { fields { type { ofType { ofType { ofType { ofType { ofType { name } } } } } } } } } shopsForMap { id } }`)
@@ -233,6 +282,9 @@ func TestFrontendOperationsFitTheLimits(t *testing.T) {
 				if v.Type.NamedType == "Int" {
 					vars[v.Variable] = int64(maxPageSize)
 				}
+			}
+			if expandsPast(op.SelectionSet, MaxExpandedSelections/10) {
+				t.Errorf("%s expands past a tenth of MaxExpandedSelections (%d)", name, MaxExpandedSelections)
 			}
 			shape := shapeOf(op.SelectionSet)
 			cost := complexity.Calculate(context.Background(), q.es, op, vars)

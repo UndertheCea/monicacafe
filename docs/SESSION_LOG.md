@@ -15,6 +15,37 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 156 — 2026-12-27 — fragment expansion cap, export report handling, kept focus, account fragments, alert and restore docs (six slices)
+PR: #980
+
+No session PR was open (dependabot's #892 only); no question has a new owner answer; #219, #223, #226 stay blocked. Nothing was
+pickable, so three Sonnet read-only audits (backend, frontend, infra) gave #974–#979; each was checked against the code before filing.
+
+### Shipped (one line per slice: area — what — key files)
+- #978 backend — `expandsPast` (`graph/server.go`) counts an operation's selections with fragments expanded, memoised per fragment and
+  capped at `MaxExpandedSelections` (= `ParserTokenLimit`), before `rootFieldCount` / `checkStringArgs` / `shapeOf` / complexity. Each
+  of those re-walks every spread, so `fragment Fi { ...Fi+1 ...Fi+1 }` cost 2^n (1 KB held a core for seconds, signed out).
+- #979 backend — the seller's `shop.events` in `myDataExport` leaves out `DISMISS_REPORT` / `ACTION_REPORT` (they revealed a report and
+  the admin's note); `export_integration_test.go`. Sonnet.
+- #974 frontend — `components/FollowFocus.tsx`: the chips' watcher is now `followLink`; `KeepFocus` wraps the empty-state clear links
+  (/coffees, /shops), "Back to first page" and the filter Reset; focus goes to the results heading, or the open drawer's first control.
+- #975 frontend — /account scrolls a known `#fragment` into view once signed in (`lib/accountHash.ts`), unless already scrolled. Sonnet.
+- #976 cross-cutting — DEPLOY.md's 5xx alert wraps each numerator term in `or vector(0)`; `alertExprDocs.test.mjs`. Sonnet.
+- #977 cross-cutting — BACKUP.md: on a new server, images (step 4) start `seaweedfs` + `seaweedfs-init` first and come before start
+  again (step 5); `imageRestoreDocs.test.mjs`. Sonnet.
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, build, vet, `go test ./...`; integration tests with `-race` on a local PostgreSQL 16 (`test_db.sh`). #978's test hangs past
+  30 s on the old code; against a locally run API a 34-level chain (1.4 KB) is refused in 1 ms. #979's test fails on the old SQL.
+- Frontend `tsc`, lint, `npm test` (711 pass), `npm run build`; `check_brief.sh`. #974 driven in Chromium against a local API + `next
+  start`: focus lands on the results heading (1440 px) / the drawer's close button (390 px); screenshots at both widths unchanged.
+- Not run: Docker stack / smoke / e2e (CI's `stack`); the alert expression in Prometheus; the restore steps on a fresh server; #975 in
+  a browser (needs a signed-in account; helper test only).
+
+### Decisions / deferred (anything the next session or the owner should know)
+- A query may expand to at most 5000 selections with fragments expanded; the site's largest is about 100.
+- The seller export omits how reports were handled; the takedown / suspension events themselves stay.
+
 ## Session 155 — 2026-12-26 — comment refill, cart focus, slashless bucket listing, deploy recreate, ECPay names, archived takedown (six slices)
 PR: #973
 

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { SHOPS } from "@/lib/api";
 import { pageHref, parsePage, type SearchParams } from "@/lib/coffeeFilters";
 import { beyondEnd, pastLastPage } from "@/lib/pagination";
+import { KeepFocus } from "@/components/FollowFocus";
 import { PastLastPage } from "@/components/PastLastPage";
 import { serverQuery } from "@/lib/serverQuery";
 import { t } from "@/lib/i18n/dict";
@@ -124,12 +125,14 @@ export default async function ShopsPage({ searchParams }: { searchParams: Promis
         <Card className="p-10 text-center text-muted">
           <p>{q ? t(locale, "shops.emptySearch", { q }) : city ? t(locale, "shops.emptyCity", { city }) : t(locale, "shops.empty")}</p>
           {q && (
-            <Link
-              href={shopListHref({ sort, city })}
-              className="mt-4 inline-block text-sm font-semibold text-ink underline-offset-4 hover:underline"
-            >
-              {t(locale, "shops.clearSearch")}
-            </Link>
+            <KeepFocus className="mt-4">
+              <Link
+                href={shopListHref({ sort, city })}
+                className="inline-block text-sm font-semibold text-ink underline-offset-4 hover:underline"
+              >
+                {t(locale, "shops.clearSearch")}
+              </Link>
+            </KeepFocus>
           )}
         </Card>
       ) : (

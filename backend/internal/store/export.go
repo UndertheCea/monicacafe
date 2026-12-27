@@ -14,7 +14,9 @@ import (
 // the keys. Coffees and options carry archivedAt, coffees also takenDownAt
 // (an admin takedown), so the export shows why a listing is gone (#536); the
 // shop's events list the moderation actions on the shop and its coffees, with
-// the reason given but never who acted (#924).
+// the reason given but never who acted (#924). How reports on them were handled
+// is left out: it would reveal a report was made, and the note may describe
+// the reporter (#979).
 // One statement, so the document is one consistent snapshot.
 //
 // Names of things the user can no longer see (another shop's draft, archived
@@ -64,8 +66,9 @@ SELECT jsonb_build_object(
           'targetType', a.target_type, 'targetId', a.target_id, 'action', a.action, 'reason', a.reason,
           'at', a.created_at) ORDER BY a.created_at, a.id)
         FROM audit_log a
-        WHERE (a.target_type = 'SHOP' AND a.target_id = s.id)
-           OR (a.target_type = 'COFFEE' AND a.target_id IN (SELECT id FROM coffees WHERE shop_id = s.id))), '[]'::jsonb),
+        WHERE ((a.target_type = 'SHOP' AND a.target_id = s.id)
+           OR (a.target_type = 'COFFEE' AND a.target_id IN (SELECT id FROM coffees WHERE shop_id = s.id)))
+          AND a.action NOT IN ('` + AuditDismissReport + `', '` + AuditActionReport + `')), '[]'::jsonb),
       'coffees', COALESCE((SELECT jsonb_agg(jsonb_build_object(
           'id', c.id, 'name', c.name, 'slug', c.slug, 'description', c.description,
           'origin', o.name_en, 'variety', cv.name, 'process', pm.name_en, 'roastLevel', c.roast_level,

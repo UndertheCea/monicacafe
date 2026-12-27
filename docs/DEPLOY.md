@@ -128,11 +128,12 @@ service (many have a free tier) and point it at the internal `:9100/metrics`.
    catches a down database, a failed or forgotten migration, and a crashed API. Page someone.
 2. **5xx rate above 2 % for 5 minutes.** GraphQL answers HTTP 200 even when a resolver fails, so count both
    failed operations and real HTTP 5xx on `/graphql` (a panic outside a resolver, a proxy error) against all
-   `/graphql` requests:
+   `/graphql` requests. A labelled series exists only after its first observation, so each term has `or vector(0)`:
+   a missing one would otherwise empty the whole sum.
    ```
    (
-     sum(rate(moni_graphql_operation_duration_seconds_count{status="server_error"}[5m]))
-     + sum(rate(moni_http_requests_total{route="graphql", status=~"5.."}[5m]))
+     (sum(rate(moni_graphql_operation_duration_seconds_count{status="server_error"}[5m])) or vector(0))
+     + (sum(rate(moni_http_requests_total{route="graphql", status=~"5.."}[5m])) or vector(0))
    )
    / sum(rate(moni_http_requests_total{route="graphql"}[5m]))
    > 0.02

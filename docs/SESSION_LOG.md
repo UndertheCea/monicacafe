@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 157 — 2026-12-27 — contact filter separators and units, need-JS seller pages, map gestures, S3 backup sizes, restore profiles (six slices)
-PR: #PRNUM
+PR: #989
 
 No session PR was open (dependabot's #892 only); no question has a new owner answer; #219, #223, #226 stay blocked. Nothing was
 pickable, so three Sonnet read-only audits (backend, frontend, infra) gave #981–#988; each was checked against the code before filing.

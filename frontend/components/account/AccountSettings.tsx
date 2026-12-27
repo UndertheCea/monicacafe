@@ -8,6 +8,7 @@ import { CommentFeed } from "@/components/CommentFeed";
 import { FollowedShops } from "@/components/account/FollowedShops";
 import { SavedCoffees } from "@/components/account/SavedCoffees";
 import { useConfirmFocus } from "@/components/account/useConfirmFocus";
+import { accountHashTarget } from "@/lib/accountHash";
 import { COMMENT_LIST_PAGE } from "@/lib/comments";
 import { MY_COMMENTS } from "@/lib/dashboard/queries";
 import {
@@ -64,6 +65,16 @@ export function AccountSettings({ locale }: { locale: Locale }) {
     const to = accountLoginRedirect(status, leaving, signedOut);
     if (to) router.replace(to);
   }, [status, leaving, signedOut, router]);
+  // The sections a fragment names don't exist while "Loading…" shows, so the browser can't scroll to one (#975).
+  const hashHandled = useRef(false);
+  useEffect(() => {
+    if (status !== "authenticated" || hashHandled.current) return;
+    hashHandled.current = true;
+    if (window.scrollY !== 0) return; // already scrolled: leave the visitor there
+    const id = accountHashTarget(window.location.hash, JUMP_LINKS.map(([section]) => section));
+    // Instant: no motion, and in place before the lists above load and grow.
+    if (id) document.getElementById(id)?.scrollIntoView({ behavior: "instant" });
+  }, [status]);
   if (status !== "authenticated") return <Notice>{t(locale, "dash.loading")}</Notice>;
   const onLeave = setLeaving;
   return (

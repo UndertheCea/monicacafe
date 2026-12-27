@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 158 — 2026-12-27 — contact filter false positives, open-a-shop form through session loss, form errors that clear, restore read key (eight slices)
-PR: #PR
+PR: #996
 
 No session PR was open (dependabot's #892 only); no question has a new owner answer; #219, #223, #226 stay blocked. #987 and #988 were
 pickable; three Sonnet read-only audits (backend, frontend, infra) gave #990–#995, each reproduced or checked against the code before filing.

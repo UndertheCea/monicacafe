@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { NeedsJs } from "@/components/NeedsJs";
 import { ShopProfileForm } from "@/components/dashboard/ShopProfileForm";
 import { t } from "@/lib/i18n/dict";
 import { getLocale } from "@/lib/i18n/server";
@@ -19,6 +20,7 @@ export default async function ShopProfilePage() {
         {t(locale, "cf.back")}
       </Link>
       <PageTitle className="mb-6 mt-4">{t(locale, "shop.editTitle")}</PageTitle>
+      <NeedsJs locale={locale} />
       <ShopProfileForm locale={locale} />
     </div>
     </Page>

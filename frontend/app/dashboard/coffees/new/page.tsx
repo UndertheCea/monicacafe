@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { NeedsJs } from "@/components/NeedsJs";
 import { NewCoffeeForm } from "@/components/dashboard/NewCoffeeForm";
 import { t } from "@/lib/i18n/dict";
 import { getLocale } from "@/lib/i18n/server";
@@ -20,6 +21,7 @@ export default async function NewCoffeePage() {
       </Link>
       <PageTitle className="mt-4">{t(locale, "cf.newTitle")}</PageTitle>
       <p className="mb-6 mt-1 text-muted">{t(locale, "cf.newSub")}</p>
+      <NeedsJs locale={locale} />
       <NewCoffeeForm locale={locale} />
     </div>
     </Page>

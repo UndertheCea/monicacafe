@@ -15,6 +15,42 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 157 — 2026-12-27 — contact filter separators and units, need-JS seller pages, map gestures, S3 backup sizes, restore profiles (six slices)
+PR: #989
+
+No session PR was open (dependabot's #892 only); no question has a new owner answer; #219, #223, #226 stay blocked. Nothing was
+pickable, so three Sonnet read-only audits (backend, frontend, infra) gave #981–#988; each was checked against the code before filing.
+#987 (open-shop form keeps text through session loss) and #988 (month-year then altitude reads as a landline) are filed for later.
+
+### Shipped (one line per slice: area — what — key files)
+- #981 backend — `twfmt.normalise` maps every Zs space (U+1680 too) to ' ' and U+2028 / U+2029 to '\n', so numbers and "line id"
+  split by them are caught like ASCII-split ones (`contact.go`, `contact_test.go`).
+- #982 backend — `measurementRe` exempts bar / sec(s) / rpm / msnm / meter(s) / metre(s) / click(s) after "@"; `@9barista` and
+  `@1900coffee` stay refused.
+- #983 frontend — /dashboard/shop, /dashboard/coffees/new, /dashboard/coffees/[id] and /preview render `<NeedsJs>`; `needsJs.test.mjs`
+  discovers every dashboard page. Sonnet.
+- #984 frontend — `mapGestureOptions(mobile)` (`lib/mapControls.ts`) for both maps: no one-finger panning on touch screens, with the
+  two-finger hint now also on the location picker; `insideDisabledFieldset` makes a click or pin drag on a locked form do nothing (the
+  pin snaps back). Follow-up: on touch screens the top controls move below the hint (`TOUCH_HINT_CLEARANCE`, important because
+  leaflet.css is unlayered); /map had the same overlap.
+- #985 cross-cutting — `backup.sh` reads dump sizes from one `list-objects-v2` (`[Key,Size]`) instead of `head-object` per dump, which
+  needs `s3:GetObject` and so stopped every run after the first with the key BACKUP.md describes; `backup_selftest.sh` case 13 runs S3
+  mode against a fake `aws` that refuses head-object (fails on the old script), plus the shrink guard from listing sizes.
+- #986 cross-cutting — BACKUP.md's "Start again" uses `--profile prod` (and `--profile worker`), then `ps backup`;
+  `restoreProfilesDocs.test.mjs`. Sonnet.
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, build, vet, `go test ./...`; integration tests with `-race` on a local PostgreSQL 16 (`test_db.sh`): all pass.
+  #981's new rows fail on the old code.
+- Frontend `tsc`, lint, `npm test` (715 pass), `npm run build`; `check_brief.sh`; `backup_selftest.sh`; shellcheck on the changed scripts.
+- #984 driven in Chromium against a local API + `next start` as a signed-in seller: at 390 px (iPhone 13 emulation) the map has no
+  one-finger drag and shows the hint, with the zoom control below it; at 1440 px dragging stays on and there is no hint.
+- Not run: Docker stack / smoke / e2e (CI's `stack`); backup against real AWS; #983 with JS off in a browser (source test only).
+
+### Decisions / deferred (anything the next session or the owner should know)
+- The backup key really needs only write / list / delete on its bucket now.
+- Unicode line separators count as line breaks for the contact filter; single-line fields still accept them (not refused).
+
 ## Session 156 — 2026-12-27 — fragment expansion cap, export report handling, kept focus, account fragments, alert and restore docs (six slices)
 PR: #980
 

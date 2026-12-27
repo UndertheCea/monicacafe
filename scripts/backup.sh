@@ -212,11 +212,16 @@ store_put() { # local file, name
     bg aws_s3 s3 cp --only-show-errors "$1" "s3://$BACKUP_S3_BUCKET/$prefix$2"
   fi
 }
-store_size() { # name -> bytes
+store_sizes() { # "name bytes" per stored dump, oldest first
   if [ "$mode" = local ]; then
-    wc -c <"$target/$1" | tr -d ' '
+    for f in $(store_list); do printf '%s %s\n' "$f" "$(wc -c <"$target/$f" | tr -d ' ')"; done
   else
-    aws_s3 s3api head-object --bucket "$BACKUP_S3_BUCKET" --key "$prefix$1" --query ContentLength --output text
+    # Sizes from the listing, not head-object per dump: HeadObject needs read access
+    # (s3:GetObject), which the backup key is told not to have (#985).
+    rows=$(aws_s3 s3api list-objects-v2 --bucket "$BACKUP_S3_BUCKET" --prefix "$prefix" \
+      --delimiter / --query 'Contents[].[Key,Size]' --output text) || return 1
+    printf '%s\n' "$rows" | sed -e '/^None$/d' -e "s|^$prefix||" \
+      | awk -F'\t' '$1 ~ /^monicacafe_.*\.dump/ { print $1 " " $2 }' | sort
   fi
 }
 store_rm() { # name
@@ -291,17 +296,19 @@ bytes=$(wc -c <"$work/$name" | tr -d ' ')
 # the check and the good ones would be pruned from then on (#348). Only dumps from
 # the newest shrink-accepted marker on count (#380): after a deliberate deletion the
 # older, bigger dumps stay for retention but are no longer the baseline.
-earlier=$(store_list) || die "could not list the stored dumps"
+earlier=$(store_sizes) || die "could not list the stored dumps"
 newest_marker=$(store_markers) || die "could not list the shrink markers"
 newest_marker=$(echo "$newest_marker" | sed '/^$/d' | tail -n 1)
 baseline_from=""
 [ -z "$newest_marker" ] || baseline_from="monicacafe_${newest_marker#shrink_accepted_}"
-prev=""
-prev_bytes=0
-for f in $(echo "$earlier" | grep '^monicacafe_[0-9]\{8\}_' | awk -v from="$baseline_from" '$0 >= from' || true); do
-  size=$(store_size "$f") || die "could not read the size of $f"
-  if [ "$size" -gt "$prev_bytes" ]; then prev="$f"; prev_bytes="$size"; fi
-done
+largest=$(echo "$earlier" | grep '^monicacafe_[0-9]\{8\}_' | awk -v from="$baseline_from" '
+  $1 < from { next }
+  $2 !~ /^[0-9]+$/ { bad = $1; exit }
+  $2 + 0 > max { max = $2 + 0; name = $1 }
+  END { if (bad != "") { print "BAD " bad; exit 1 } print name " " max + 0 }') \
+  || die "could not read the size of ${largest#BAD }"
+prev=${largest% *}
+prev_bytes=${largest##* }
 
 store_put "$work/$name" "$name"
 

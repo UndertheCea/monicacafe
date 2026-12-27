@@ -6,6 +6,7 @@ import { BROWSE_FILTER_OPTIONS, COFFEES, SEARCH_TERMS } from "@/lib/api";
 import { cardSearchFields, findSearchMatch, optionalSearchTerms } from "@/lib/searchMatch";
 import Link from "next/link";
 import { beyondEnd, pastLastPage } from "@/lib/pagination";
+import { KeepFocus } from "@/components/FollowFocus";
 import { PastLastPage } from "@/components/PastLastPage";
 import { PAGE_SIZE, pageHref, parseCoffeeSearch, type SearchParams } from "@/lib/coffeeFilters";
 import { clearFiltersHref, filterFormKey, hasFiltersBesidesSearch, sortForApi } from "@/lib/coffeeQuery";
@@ -151,7 +152,7 @@ export default async function CoffeesPage({ searchParams }: { searchParams: Prom
             <Card className="p-10 text-center text-muted">
               <p>{q ? t(locale, "coffees.emptySearch", { q }) : t(locale, "coffees.empty")}</p>
               {(q || filtered) && (
-                <div className="mt-4 flex flex-wrap justify-center gap-x-6 gap-y-2">
+                <KeepFocus className="mt-4 flex flex-wrap justify-center gap-x-6 gap-y-2">
                   {q && (
                     <Link
                       href={pageHref({ ...sp, q: undefined }, 1)}
@@ -168,7 +169,7 @@ export default async function CoffeesPage({ searchParams }: { searchParams: Prom
                       {t(locale, "coffees.clearFilters")}
                     </Link>
                   )}
-                </div>
+                </KeepFocus>
               )}
             </Card>
           ) : (

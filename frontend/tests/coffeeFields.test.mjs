@@ -8,6 +8,7 @@ import {
   isOptionalField,
   problemField,
   variantField,
+  clearedByGrindChange,
 } from "../lib/dashboard/coffeeFields.ts";
 import { formFieldFor } from "../lib/formErrors.ts";
 
@@ -62,4 +63,16 @@ test("optional fields are the ones inside the fold; option-row controls get thei
   assert.equal(isOptionalField("brew"), true);
   assert.equal(isOptionalField("notes"), false);
   assert.equal(variantField(2, "price"), "variant-2-price");
+});
+
+test("clearedByGrindChange: only duplicate errors on the given weight fields (#993)", () => {
+  const dup = { key: "cf.error.duplicate" };
+  const bad = { key: "cf.error.weight" };
+  const cases = [
+    [{}, ["weight"], []],
+    [{ weight: dup }, ["weight"], ["weight"]],
+    [{ weight: bad }, ["weight"], []],
+    [{ "variant-0-weight": bad, "variant-1-weight": dup, "variant-1-price": dup }, ["variant-0-weight", "variant-1-weight"], ["variant-1-weight"]],
+  ];
+  for (const [errors, fields, want] of cases) assert.deepEqual(clearedByGrindChange(errors, fields), want);
 });

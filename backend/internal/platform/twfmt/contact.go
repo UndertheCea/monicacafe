@@ -312,10 +312,40 @@ func breakDates(s string) string {
 	return b.String()
 }
 
+// monthYearAltRe is a month-year ("03-2025", "3/2025") followed by white
+// space and an altitude with its unit ("1900m", "1900 masl", "1900公尺").
+// Joined, the digits read as a landline ("0320251900", #988); group 1 is the
+// space between them.
+var monthYearAltRe = regexp.MustCompile(`(?:0?[1-9]|1[0-2])[./-](?:19|20)\d\d(\s+)\d{3,4}\s*(?:masl|m|公尺)`)
+
+// breakMonthYearAltitude replaces the space between a month-year that stands
+// on its own and the altitude after it with a mark that ends a digit run. The
+// unit must end the word, so "1800 mobile" is not an altitude.
+func breakMonthYearAltitude(s string) string {
+	idx := monthYearAltRe.FindAllStringSubmatchIndex(s, -1)
+	if idx == nil {
+		return s
+	}
+	var b strings.Builder
+	last := 0
+	for _, m := range idx {
+		if (m[0] > 0 && isASCIIDigit(s[m[0]-1])) || (m[1] < len(s) && isASCIILetter(s[m[1]])) {
+			continue
+		}
+		b.WriteString(s[last:m[2]])
+		b.WriteString("|")
+		last = m[3]
+	}
+	b.WriteString(s[last:])
+	return b.String()
+}
+
 func isASCIIDigit(c byte) bool { return c >= '0' && c <= '9' }
 
+func isASCIILetter(c byte) bool { return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' }
+
 func hasPhoneNumber(s string) bool {
-	s = breakDates(s)
+	s = breakMonthYearAltitude(breakDates(s))
 	for _, run := range digitRun.FindAllString(s, -1) {
 		groups := digitGroup.FindAllString(run, -1)
 		for i := range groups {

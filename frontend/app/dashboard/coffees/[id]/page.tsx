@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { NeedsJs } from "@/components/NeedsJs";
 import { VariantManager } from "@/components/dashboard/VariantManager";
 import { t } from "@/lib/i18n/dict";
 import { getLocale } from "@/lib/i18n/server";
@@ -20,6 +21,7 @@ export default async function ManageCoffeePage({ params }: { params: Promise<{ i
         {t(locale, "cf.back")}
       </Link>
       <PageTitle className="mb-6 mt-4">{t(locale, "cf.manageTitle")}</PageTitle>
+      <NeedsJs locale={locale} />
       <VariantManager coffeeId={id} locale={locale} />
     </div>
     </Page>

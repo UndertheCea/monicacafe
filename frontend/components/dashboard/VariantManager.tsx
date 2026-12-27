@@ -12,6 +12,7 @@ import {
   type DashboardVariant,
   type EditableCoffee,
 } from "@/lib/dashboard/queries";
+import { clearedByGrindChange } from "@/lib/dashboard/coffeeFields";
 import { canManageCoffee } from "@/lib/dashboard/preview";
 import { LIMITS, parseWhole, variantProblems, type VariantDraft } from "@/lib/dashboard/validate";
 import { afterReload, latestReload, mergeCoffeeFields, reloadGuard, replaceVariant, withoutVariant, type EditorLoad } from "@/lib/dashboard/editorState";
@@ -516,7 +517,14 @@ function AddVariantForm({
       <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-[1.4fr_1fr_1fr_1fr_auto] sm:items-end">
         <label className="col-span-2 block text-xs font-medium text-muted sm:col-span-1">
           {t(locale, "cf.grind")}
-          <Select value={row.grind} onChange={(e) => setRow({ ...row, grind: e.target.value })} className="mt-1">
+          <Select
+            value={row.grind}
+            onChange={(e) => {
+              setRow({ ...row, grind: e.target.value });
+              clearedByGrindChange(fe.errors.fields, ["weight"]).forEach(fe.clearField);
+            }}
+            className="mt-1"
+          >
             {GRINDS.map((g) => (
               <option key={g} value={g}>
                 {t(locale, `grind.${g}`)}

@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { SignInAgain } from "./SignInAgain";
+import { useUnsavedChanges } from "./useSellerSession";
 import { CREATE_SHOP } from "@/lib/dashboard/queries";
-import { createShopConflict, shopSlugErrorKey } from "@/lib/dashboard/createShop";
+import { createShopConflict, createShopDirty, shopSlugErrorKey } from "@/lib/dashboard/createShop";
 import { LIMITS, normaliseShopSlug, runes, suggestSlug } from "@/lib/dashboard/validate";
 import { toApiError } from "@/lib/graphql";
 import { dashWriteError } from "@/lib/dashboard/writeError";
@@ -17,19 +19,37 @@ import { shopNameErrorKey, textInputErrorKey } from "@/lib/textInput";
 type ShopField = "name" | "city" | "slug" | "description";
 const ORDER: readonly ShopField[] = ["name", "city", "slug", "description"];
 
-export function CreateShopForm({ locale, onCreated }: { locale: Locale; onCreated: () => void }) {
+type Props = {
+  locale: Locale;
+  onCreated: () => void;
+  /** The session ended with the form open (#987): it stays mounted, disabled, under an inline sign-in. */
+  locked?: boolean;
+  email?: string | null;
+};
+
+export function CreateShopForm({ locale, onCreated, locked = false, email }: Props) {
   const { request, reload } = useAuth();
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [slugTouched, setSlugTouched] = useState(false);
+  const [cityText, setCityText] = useState("");
+  const [descriptionText, setDescriptionText] = useState("");
   const fe = useFormErrors<ShopField>("create-shop", ORDER);
   const [busy, setBusy] = useState(false);
+  // A hand-typed URL name counts; one suggested from the name adds nothing the name doesn't.
+  const dirty = createShopDirty({
+    name,
+    city: cityText,
+    slug: slugTouched ? slug : "",
+    description: descriptionText,
+  });
+  useUnsavedChanges(dirty && !busy, t(locale, "dash.unsavedConfirm"));
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const fd = new FormData(e.currentTarget);
-    const city = String(fd.get("city") ?? "").trim();
-    const description = String(fd.get("description") ?? "").trim();
+    if (locked) return; // Enter in a field can't submit a disabled form, but be sure
+    const city = cityText.trim();
+    const description = descriptionText.trim();
     const cleanSlug = normaliseShopSlug(slug);
     if (!name.trim()) return fe.failField("name", { key: "dash.error.required" });
     if (!city) return fe.failField("city", { key: "dash.error.required" });
@@ -80,10 +100,14 @@ export function CreateShopForm({ locale, onCreated }: { locale: Locale; onCreate
   }
 
   return (
-    <Card as="section" className="p-6">
-      <SectionTitle>{t(locale, "dash.openTitle")}</SectionTitle>
-      <p className="mt-1 text-sm text-muted">{t(locale, "dash.openSub")}</p>
-      <form onSubmit={onSubmit} noValidate className="mt-5 grid gap-4 sm:grid-cols-2">
+    <Card as="section" className="space-y-5 p-6">
+      <div>
+        <SectionTitle>{t(locale, "dash.openTitle")}</SectionTitle>
+        <p className="mt-1 text-sm text-muted">{t(locale, "dash.openSub")}</p>
+      </div>
+      <SignInAgain locked={locked} locale={locale} email={email} />
+      <form onSubmit={onSubmit} noValidate>
+        <fieldset disabled={locked} className="m-0 grid min-w-0 gap-4 border-0 p-0 sm:grid-cols-2">
         <div className="sm:col-span-2 empty:hidden">
           <FormSummary formId="create-shop" locale={locale} errors={fe.errors} order={ORDER} />
         </div>
@@ -108,7 +132,11 @@ export function CreateShopForm({ locale, onCreated }: { locale: Locale; onCreate
               autoComplete="off"
               {...p}
               name="city"
-              onChange={() => fe.clearField("city")}
+              value={cityText}
+              onChange={(e) => {
+                setCityText(e.target.value);
+                fe.clearField("city");
+              }}
               required
               placeholder={t(locale, "dash.cityPlaceholder")}
             />
@@ -150,6 +178,8 @@ export function CreateShopForm({ locale, onCreated }: { locale: Locale; onCreate
             <Textarea
               {...p}
               name="description"
+              value={descriptionText}
+              onChange={(e) => setDescriptionText(e.target.value)}
               rows={4}
             />
           )}
@@ -162,6 +192,7 @@ export function CreateShopForm({ locale, onCreated }: { locale: Locale; onCreate
             {busy ? t(locale, "auth.submitting") : t(locale, "dash.createShop")}
           </Button>
         </div>
+        </fieldset>
       </form>
     </Card>
   );

@@ -52,10 +52,13 @@ Plaintext only exists in memory: an encrypted dump is streamed from `pg_dump` in
 
 Needs the dump file, the private key, and PostgreSQL 17 client tools (`pg_restore`, `psql`) and `age`. The easiest place is the compose `backup` image.
 
+**The server's backup key cannot read** (write/list/delete only, see setup), so restoring needs a second key with **read + list** on the backup bucket only. Create it at the provider and keep it off the server, beside the private key; steps 1 and 4 use it.
+
 ```bash
 # 0. your shell hasn't read .env: set the bucket and prefix the backups were written with
 #    (BACKUP_S3_PREFIX defaults to monicacafe/; keep its trailing slash)
 BACKUP_S3_BUCKET=…  BACKUP_S3_PREFIX=monicacafe/
+export AWS_ACCESS_KEY_ID=…  AWS_SECRET_ACCESS_KEY=…     # the read + list key
 
 # 1. fetch the dump you want (newest, normally)
 aws s3 ls "s3://$BACKUP_S3_BUCKET/$BACKUP_S3_PREFIX"                      # add --endpoint-url for non-AWS
@@ -82,8 +85,9 @@ Then:
 # from a local backup directory
 docker compose --profile prod run --rm --no-deps backup sh /monicacafe/scripts/restore_media.sh /backups/media
 # or straight from the backup bucket (uses BACKUP_S3_* to read, S3_* to write): the bucket and
-# prefix come from the container's .env, the prefix's trailing slash added like backup.sh does
-docker compose --profile prod run --rm --no-deps backup sh /monicacafe/scripts/restore_media.sh --from-backup-bucket
+# prefix come from the container's .env, the prefix's trailing slash added like backup.sh does.
+# The -e pair replaces the server's key, which cannot read, with the read + list key.
+docker compose --profile prod run --rm --no-deps -e BACKUP_S3_ACCESS_KEY=… -e BACKUP_S3_SECRET_KEY=… backup sh /monicacafe/scripts/restore_media.sh --from-backup-bucket
 ```
 
 If the images have to wait, keep `MEDIA_CLEANUP_DRY_RUN=true` until they are back. Restore the database and the images from the same night where you can: an image uploaded after the dump is not referenced by it, and the sweep deletes it after `MEDIA_CLEANUP_MIN_AGE`.

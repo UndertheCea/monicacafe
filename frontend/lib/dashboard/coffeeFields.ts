@@ -70,3 +70,14 @@ export function problemField(
       return "name";
   }
 }
+
+/**
+ * The weight fields whose error a grind change clears (#993): only those holding the "grind + weight already
+ * exists" message, which the new grind may have fixed. Other weight errors are about the number typed.
+ */
+export function clearedByGrindChange<F extends string>(
+  errors: Partial<Record<F, { key: string }>>,
+  weightFields: readonly F[],
+): F[] {
+  return weightFields.filter((f) => errors[f]?.key === "cf.error.duplicate");
+}

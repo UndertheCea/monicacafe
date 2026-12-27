@@ -27,7 +27,7 @@ import { pick, t, type Locale, type MessageKey } from "@/lib/i18n/core";
 import { nextLoadKey } from "@/lib/retry";
 import { focusIndexAfterRemoval, freshKeys, removeAt } from "@/lib/dashboard/optionRows";
 import { brewOptions, coffeeBadInput, detailsMessage } from "./CoffeeDetailsForm";
-import { COFFEE_API_ALIASES, COFFEE_ORDER, OPTIONAL_ORDER, isOptionalField, problemField, variantField } from "@/lib/dashboard/coffeeFields";
+import { clearedByGrindChange, COFFEE_API_ALIASES, COFFEE_ORDER, OPTIONAL_ORDER, isOptionalField, problemField, variantField } from "@/lib/dashboard/coffeeFields";
 import type { CoffeeFieldKey } from "./coffeeFormErrors";
 import { FormSummary, fieldMessage } from "@/components/FormSummary";
 import { placeError, type FormErrors } from "@/lib/formErrors";
@@ -412,7 +412,16 @@ export function NewCoffeeForm({ locale }: { locale: Locale }) {
                     <div className="grid grid-cols-2 gap-3 sm:grid-cols-[1.4fr_1fr_1fr_1fr_auto] sm:items-end">
                       <label className="col-span-2 block text-xs font-medium text-muted sm:col-span-1">
                         {t(locale, "cf.grind")}
-                        <Select value={r.grind} onChange={(e) => setRow(i, { grind: e.target.value })} className="mt-1">
+                        <Select
+                          value={r.grind}
+                          onChange={(e) => {
+                            setRow(i, { grind: e.target.value });
+                            // Any row: the duplicate is shown on the later one of the pair.
+                            const weights = rows.map((_, j) => variantField(j, "weight"));
+                            clearedByGrindChange(fe.errors.fields, weights).forEach(fe.clearField);
+                          }}
+                          className="mt-1"
+                        >
                           {GRINDS.map((g) => (
                             <option key={g} value={g}>
                               {t(locale, `grind.${g}`)}

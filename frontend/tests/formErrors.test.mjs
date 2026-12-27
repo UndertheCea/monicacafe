@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  afterEdit,
   fieldDomId,
   firstInvalid,
   formFieldFor,
@@ -64,4 +65,16 @@ test("summaryRole: announced once, by focus or by role (#711)", () => {
   assert.equal(summaryRole(undefined), undefined);
   // A field takes focus: the summary is announced as an alert.
   assert.equal(summaryRole("login-email"), "alert");
+});
+
+test("afterEdit drops the edited field's error and the form message only", () => {
+  const m = { key: "auth.error.email" };
+  const cases = [
+    [{ fields: { email: m, password: m } }, "email", { fields: { email: undefined, password: m } }],
+    [{ fields: {}, form: m }, "email", { fields: { email: undefined } }],
+    [{ fields: { password: m }, form: m }, "email", { fields: { password: m, email: undefined } }],
+  ];
+  for (const [before, field, want] of cases) assert.deepEqual(afterEdit(before, field), want);
+  const untouched = { fields: { password: m } };
+  assert.equal(afterEdit(untouched, "email"), untouched);
 });

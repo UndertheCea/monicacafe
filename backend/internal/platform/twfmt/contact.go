@@ -80,6 +80,11 @@ func normalise(s string) string {
 			r = ' '
 		case r == 0x3002: // 。 as in "foo。com"
 			r = '.'
+		case r == '.' && sentenceGoesOnAfter(rs, i+1):
+			// "sweet. Net weight 200 g": a full stop, a space and a capitalised
+			// word the sentence goes on after ends a sentence; it isn't a spaced
+			// "foo . net" (#990).
+			r = ' '
 		case unicode.In(r, unicode.Cf, unicode.Mn, unicode.Me) || isBlankLooking(r):
 			// Format characters and combining marks (U+034F, variation
 			// selectors) display as nothing between two digits (#935).
@@ -98,6 +103,27 @@ func normalise(s string) string {
 // "COM" isn't one, so "foo。COM" still reads as a domain.
 func sentenceStartsAt(rs []rune, i int) bool {
 	return i+1 < len(rs) && rs[i] >= 'A' && rs[i] <= 'Z' && rs[i+1] >= 'a' && rs[i+1] <= 'z'
+}
+
+// sentenceGoesOnAfter reports white space at rs[i], then a capitalised word
+// (sentenceStartsAt) followed by a space and another letter: "· Net weight".
+// A lone "mybeans. Com" or "mybeans . com" stays a spaced domain.
+func sentenceGoesOnAfter(rs []rune, i int) bool {
+	j := i
+	for j < len(rs) && unicode.IsSpace(rs[j]) {
+		j++
+	}
+	if j == i || !sentenceStartsAt(rs, j) {
+		return false
+	}
+	for j < len(rs) && unicode.IsLetter(rs[j]) {
+		j++
+	}
+	k := j
+	for k < len(rs) && unicode.IsSpace(rs[k]) {
+		k++
+	}
+	return k > j && k < len(rs) && unicode.IsLetter(rs[k])
 }
 
 var numeralDigits = map[rune]rune{
@@ -151,7 +177,7 @@ var (
 	// "@roaster_tw" on its own: an @ in front of a handle-like word.
 	bareHandleRe = regexp.MustCompile(`(?:^|[^a-z0-9._%+-])@([a-z0-9._]{3,})`)
 	// "@1900m", "@94c", "@1800": an @ before a measurement, not a handle (#438).
-	measurementRe = regexp.MustCompile(`^\d+(?:\.\d+)?(?:m|masl|msnm|meters?|metres?|c|g|ml|s|secs?|cc|k|bar|rpm|clicks?)?\.?$`)
+	measurementRe = regexp.MustCompile(`^\d+(?:\.\d+)?(?:m|masl|msnm|meters?|metres?|c|g|ml|s|secs?|mins?|minutes?|h|hrs?|hours?|cc|k|bar|rpm|clicks?)?\.?$`)
 	// "ig coffee.lab", "line moni_123": a platform then a token with a dot,
 	// underscore or digit in it.
 	// "line" and "threads" are English words, so they go through wordNetNameRe.
@@ -288,8 +314,9 @@ var digitGroup = regexp.MustCompile(`\d+`)
 // before the number ("NT$450 0912…") doesn't hide it.
 // A calendar date, "2025.03.01" / "2025-3-8" / "2025/03/01". Two of them in a
 // row ("2025.03.01 - 2025.04.30") would otherwise join into one digit run that
-// holds a landline-shaped window ("03 01 2025 04", #945).
-var calendarDateRe = regexp.MustCompile(`(?:19|20)\d\d[./-](?:0?[1-9]|1[0-2])[./-](?:0?[1-9]|[12]\d|3[01])`)
+// holds a landline-shaped window ("03 01 2025 04", #945). Years 100–119 are
+// Taiwan's ROC (民國) years, "114.03.05" (#991).
+var calendarDateRe = regexp.MustCompile(`(?:(?:19|20)\d\d|1[01]\d)[./-](?:0?[1-9]|1[0-2])[./-](?:0?[1-9]|[12]\d|3[01])`)
 
 // breakDates replaces each calendar date that stands on its own (no digit
 // right before or after it) with a mark that ends a digit run.
@@ -312,10 +339,40 @@ func breakDates(s string) string {
 	return b.String()
 }
 
+// monthYearAltRe is a month-year ("03-2025", "3/2025") followed by white
+// space and an altitude with its unit ("1900m", "1900 masl", "1900公尺").
+// Joined, the digits read as a landline ("0320251900", #988); group 1 is the
+// space between them.
+var monthYearAltRe = regexp.MustCompile(`(?:0?[1-9]|1[0-2])[./-](?:19|20)\d\d(\s+)\d{3,4}\s*(?:masl|m|公尺)`)
+
+// breakMonthYearAltitude replaces the space between a month-year that stands
+// on its own and the altitude after it with a mark that ends a digit run. The
+// unit must end the word, so "1800 mobile" is not an altitude.
+func breakMonthYearAltitude(s string) string {
+	idx := monthYearAltRe.FindAllStringSubmatchIndex(s, -1)
+	if idx == nil {
+		return s
+	}
+	var b strings.Builder
+	last := 0
+	for _, m := range idx {
+		if (m[0] > 0 && isASCIIDigit(s[m[0]-1])) || (m[1] < len(s) && isASCIILetter(s[m[1]])) {
+			continue
+		}
+		b.WriteString(s[last:m[2]])
+		b.WriteString("|")
+		last = m[3]
+	}
+	b.WriteString(s[last:])
+	return b.String()
+}
+
 func isASCIIDigit(c byte) bool { return c >= '0' && c <= '9' }
 
+func isASCIILetter(c byte) bool { return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' }
+
 func hasPhoneNumber(s string) bool {
-	s = breakDates(s)
+	s = breakMonthYearAltitude(breakDates(s))
 	for _, run := range digitRun.FindAllString(s, -1) {
 		groups := digitGroup.FindAllString(run, -1)
 		for i := range groups {

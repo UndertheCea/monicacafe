@@ -15,6 +15,41 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 158 — 2026-12-27 — contact filter false positives, open-a-shop form through session loss, form errors that clear, restore read key (eight slices)
+PR: #996
+
+No session PR was open (dependabot's #892 only); no question has a new owner answer; #219, #223, #226 stay blocked. #987 and #988 were
+pickable; three Sonnet read-only audits (backend, frontend, infra) gave #990–#995, each reproduced or checked against the code before filing.
+An audit's Postgres 18 `PGDATA` note for DEPLOY.md's upgrade steps was not verified against the image, so it isn't filed.
+
+### Shipped (one line per slice: area — what — key files)
+- #988 backend — `breakMonthYearAltitude`: a month-year then a 3–4 digit altitude with m / masl / 公尺 ends the digit run
+  (`批次 03-2025 1900m` allowed; `02-2024-1800` and `02-2024 1800 mobile` refused) (`twfmt/contact.go`).
+- #987 frontend — `CreateShopForm` stays mounted, disabled, under `SignInAgain` when the session ends (Dashboard uses `useSellerSession`;
+  `LoginNeeded` only when there's no form to keep); fields are controlled, `createShopDirty` (tested) drives `useUnsavedChanges`.
+- #990 backend — `normalise` reads ". " before a capitalised word the sentence goes on after as a space (`sweet. Net weight 200 g.`);
+  `mybeans . com`, `mybeans. com`, `visit mybeans. Com` stay refused.
+- #991 backend — `calendarDateRe` takes ROC (民國) years 100–119, so `114.03.05 - 114.04.05` doesn't read as a landline.
+- #992 backend — `measurementRe` takes min(s) / minute(s) / h / hr(s) / hour(s) after "@"; `@4mincafe` stays refused.
+- #993 frontend — `clearedByGrindChange` (`lib/dashboard/coffeeFields.ts`): a grind change clears only `cf.error.duplicate` weight
+  errors, in VariantManager's add form and on every NewCoffeeForm row. Sonnet.
+- #994 frontend — `afterEdit` (`lib/formErrors.ts`) + `useFormErrors().editField`: AuthForm drops the edited field's error and the
+  form message on change. Sonnet.
+- #995 cross-cutting — BACKUP.md Restore asks for a read + list key kept off the server (step 1 via `AWS_ACCESS_KEY_ID`, step 4 via
+  `run -e BACKUP_S3_ACCESS_KEY=… -e BACKUP_S3_SECRET_KEY=…`); `restore_media.sh` header; `restoreReadKeyDocs.test.mjs`. Sonnet.
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, build, vet, `go test ./...`; integration tests with `-race` on a local PostgreSQL 16 (`test_db.sh`): all pass. New contact
+  rows fail on the old code; `FuzzValidators` 15 s clean.
+- Frontend `tsc`, lint, `npm test` (720 pass), `npm run build`; `docker compose config`; `check_brief.sh`.
+- #987 in Chromium against a local API + `next start`: at 390 and 1440 px a sign-out broadcast keeps the typed shop (fieldset disabled,
+  inline sign-in); a link asks only when something was typed. #994: /register's email error clears while retyping.
+- Not run: Docker stack / smoke / e2e (CI's `stack`, no Docker daemon here); #993 in a browser (helper test only); shellcheck (not
+  installed; #995 changed only comments); a real restore with a read-only key.
+
+### Decisions / deferred (anything the next session or the owner should know)
+- ". Capitalised word …" ends a sentence for the contact filter like 。 did (#438): `mybeans. Com today` now passes; reports are the backstop.
+
 ## Session 157 — 2026-12-27 — contact filter separators and units, need-JS seller pages, map gestures, S3 backup sizes, restore profiles (six slices)
 PR: #989
 

@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 156 — 2026-12-27 — fragment expansion cap, export report handling, kept focus, account fragments, alert and restore docs (six slices)
-PR: #TBD
+PR: #980
 
 No session PR was open (dependabot's #892 only); no question has a new owner answer; #219, #223, #226 stay blocked. Nothing was
 pickable, so three Sonnet read-only audits (backend, frontend, infra) gave #974–#979; each was checked against the code before filing.

@@ -149,7 +149,7 @@ func TestMyDataExport(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Moderation of the shop and its coffees is in the shop's events, with the reason but not the admin (#924);
-	// actions on other shops are not.
+	// actions on other shops are not, nor is how reports were handled (#979).
 	var adminID string
 	if err := pool.QueryRow(t.Context(), `SELECT id FROM users WHERE email = $1`, "exb+"+run+"@example.com").Scan(&adminID); err != nil {
 		t.Fatal(err)
@@ -158,10 +158,15 @@ func TestMyDataExport(t *testing.T) {
 	if _, err := pool.Exec(t.Context(), `INSERT INTO audit_log (actor_id, action, target_type, target_id, reason, created_at) VALUES
 		($1, 'SUSPEND_SHOP', 'SHOP', $2, 'shop reason '||$4::text, now() - interval '2 seconds'),
 		($1, 'UNPUBLISH_COFFEE', 'COFFEE', $3, 'coffee reason '||$4::text, now() - interval '1 second'),
-		($1, 'SUSPEND_SHOP', 'SHOP', gen_random_uuid(), 'other shop '||$4::text, now())`, adminID, shop.CreateShop.ID, coffeeID, run); err != nil {
+		($1, 'SUSPEND_SHOP', 'SHOP', gen_random_uuid(), 'other shop '||$4::text, now()),
+		($1, 'DISMISS_REPORT', 'SHOP', $2, 'report note '||$4::text, now()),
+		($1, 'ACTION_REPORT', 'COFFEE', $3, 'report note '||$4::text, now())`, adminID, shop.CreateShop.ID, coffeeID, run); err != nil {
 		t.Fatal(err)
 	}
 	doc, raw = export(seller)
+	if strings.Contains(raw, "_REPORT") || strings.Contains(raw, "report note") {
+		t.Errorf("seller export shows how reports were handled:\n%s", raw)
+	}
 	ev := doc["shop"].(map[string]any)["events"].([]any)
 	if len(ev) != 2 || ev[0].(map[string]any)["reason"] != "shop reason "+run || ev[1].(map[string]any)["targetId"] != coffeeID ||
 		ev[1].(map[string]any)["action"] != "UNPUBLISH_COFFEE" {

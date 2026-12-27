@@ -80,6 +80,11 @@ func normalise(s string) string {
 			r = ' '
 		case r == 0x3002: // 。 as in "foo。com"
 			r = '.'
+		case r == '.' && sentenceGoesOnAfter(rs, i+1):
+			// "sweet. Net weight 200 g": a full stop, a space and a capitalised
+			// word the sentence goes on after ends a sentence; it isn't a spaced
+			// "foo . net" (#990).
+			r = ' '
 		case unicode.In(r, unicode.Cf, unicode.Mn, unicode.Me) || isBlankLooking(r):
 			// Format characters and combining marks (U+034F, variation
 			// selectors) display as nothing between two digits (#935).
@@ -98,6 +103,27 @@ func normalise(s string) string {
 // "COM" isn't one, so "foo。COM" still reads as a domain.
 func sentenceStartsAt(rs []rune, i int) bool {
 	return i+1 < len(rs) && rs[i] >= 'A' && rs[i] <= 'Z' && rs[i+1] >= 'a' && rs[i+1] <= 'z'
+}
+
+// sentenceGoesOnAfter reports white space at rs[i], then a capitalised word
+// (sentenceStartsAt) followed by a space and another letter: "· Net weight".
+// A lone "mybeans. Com" or "mybeans . com" stays a spaced domain.
+func sentenceGoesOnAfter(rs []rune, i int) bool {
+	j := i
+	for j < len(rs) && unicode.IsSpace(rs[j]) {
+		j++
+	}
+	if j == i || !sentenceStartsAt(rs, j) {
+		return false
+	}
+	for j < len(rs) && unicode.IsLetter(rs[j]) {
+		j++
+	}
+	k := j
+	for k < len(rs) && unicode.IsSpace(rs[k]) {
+		k++
+	}
+	return k > j && k < len(rs) && unicode.IsLetter(rs[k])
 }
 
 var numeralDigits = map[rune]rune{
@@ -151,7 +177,7 @@ var (
 	// "@roaster_tw" on its own: an @ in front of a handle-like word.
 	bareHandleRe = regexp.MustCompile(`(?:^|[^a-z0-9._%+-])@([a-z0-9._]{3,})`)
 	// "@1900m", "@94c", "@1800": an @ before a measurement, not a handle (#438).
-	measurementRe = regexp.MustCompile(`^\d+(?:\.\d+)?(?:m|masl|msnm|meters?|metres?|c|g|ml|s|secs?|cc|k|bar|rpm|clicks?)?\.?$`)
+	measurementRe = regexp.MustCompile(`^\d+(?:\.\d+)?(?:m|masl|msnm|meters?|metres?|c|g|ml|s|secs?|mins?|minutes?|h|hrs?|hours?|cc|k|bar|rpm|clicks?)?\.?$`)
 	// "ig coffee.lab", "line moni_123": a platform then a token with a dot,
 	// underscore or digit in it.
 	// "line" and "threads" are English words, so they go through wordNetNameRe.
@@ -288,8 +314,9 @@ var digitGroup = regexp.MustCompile(`\d+`)
 // before the number ("NT$450 0912…") doesn't hide it.
 // A calendar date, "2025.03.01" / "2025-3-8" / "2025/03/01". Two of them in a
 // row ("2025.03.01 - 2025.04.30") would otherwise join into one digit run that
-// holds a landline-shaped window ("03 01 2025 04", #945).
-var calendarDateRe = regexp.MustCompile(`(?:19|20)\d\d[./-](?:0?[1-9]|1[0-2])[./-](?:0?[1-9]|[12]\d|3[01])`)
+// holds a landline-shaped window ("03 01 2025 04", #945). Years 100–119 are
+// Taiwan's ROC (民國) years, "114.03.05" (#991).
+var calendarDateRe = regexp.MustCompile(`(?:(?:19|20)\d\d|1[01]\d)[./-](?:0?[1-9]|1[0-2])[./-](?:0?[1-9]|[12]\d|3[01])`)
 
 // breakDates replaces each calendar date that stands on its own (no digit
 // right before or after it) with a mark that ends a digit run.

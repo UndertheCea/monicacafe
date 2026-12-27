@@ -3,7 +3,7 @@
 import "leaflet/dist/leaflet.css";
 import { useEffect, useRef, useState } from "react";
 import { roundCoord, type Coords } from "@/lib/dashboard/validate";
-import { insideDisabledFieldset, mapGestureOptions, type MapControlLabels } from "@/lib/mapControls";
+import { TOUCH_HINT_CLEARANCE, insideDisabledFieldset, mapGestureOptions, type MapControlLabels } from "@/lib/mapControls";
 
 const TAIWAN_CENTER: [number, number] = [23.7, 120.96];
 
@@ -144,7 +144,7 @@ export function LocationPicker({
   }, [value, status, pinLabel]);
 
   return (
-    <div className="relative isolate overflow-hidden rounded-box ring-1 ring-line">
+    <div className={`relative isolate overflow-hidden rounded-box ring-1 ring-line ${touch ? TOUCH_HINT_CLEARANCE : ""}`}>
       <div ref={el} role="region" aria-label={ariaLabel} className="z-0 h-72 w-full cursor-crosshair bg-paper" />
       {touch && status === "ready" && (
         <p className="pointer-events-none absolute inset-x-0 top-0 z-[500] bg-white/90 px-3 py-1 text-center text-xs text-muted">

@@ -39,3 +39,6 @@ export function mapGestureOptions(mobile: boolean) {
 export function insideDisabledFieldset(el: { closest(selector: string): unknown } | null | undefined): boolean {
   return !!el?.closest("fieldset:disabled");
 }
+
+/** Pushes Leaflet's top controls below the two-finger hint, which would cover the zoom "+" (#984). */
+export const TOUCH_HINT_CLEARANCE = "[&_.leaflet-top]:top-6!"; // important: leaflet.css is unlayered, so it beats a layered utility

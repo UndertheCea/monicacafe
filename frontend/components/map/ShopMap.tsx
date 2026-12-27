@@ -3,7 +3,7 @@
 import "leaflet/dist/leaflet.css";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { hasCoords, type ShopPin } from "@/lib/api";
-import { mapGestureOptions, type MapControlLabels } from "@/lib/mapControls";
+import { TOUCH_HINT_CLEARANCE, mapGestureOptions, type MapControlLabels } from "@/lib/mapControls";
 import { googleMapsUrl } from "@/lib/directions";
 
 // Taiwan main island, used when there are no pins to fit.
@@ -135,7 +135,7 @@ export function ShopMap({
 
   // isolate (#539): the hint's z-index only has to clear Leaflet's panes, never the sticky header.
   return (
-    <div className="relative isolate overflow-hidden rounded-box ring-1 ring-line">
+    <div className={`relative isolate overflow-hidden rounded-box ring-1 ring-line ${touch ? TOUCH_HINT_CLEARANCE : ""}`}>
       <div ref={el} role="region" aria-label={ariaLabel} className="z-0 h-[50vh] min-h-[320px] sm:h-[60vh] w-full bg-paper" />
       {touch && status === "ready" && (
         <p className="pointer-events-none absolute inset-x-0 top-0 z-[500] bg-white/90 px-3 py-1 text-center text-xs text-muted">

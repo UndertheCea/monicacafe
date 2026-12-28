@@ -86,9 +86,19 @@ func NeedsRehash(hash string) bool {
 	return err == nil && cost < BcryptCost
 }
 
-// CheckPassword reports whether pw matches the bcrypt hash.
+// CheckPassword reports whether pw matches the bcrypt hash. bcrypt compares
+// only the first 72 bytes, so a longer input (a stored password plus any
+// suffix) would otherwise match; no stored hash comes from a longer password,
+// as new ones are capped at maxPasswordBytes (#1006). The comparison still
+// runs on the first 72 bytes so the answer takes the same time.
 func CheckPassword(hash, pw string) bool {
-	return bcrypt.CompareHashAndPassword([]byte(hash), []byte(pw)) == nil
+	in := []byte(pw)
+	tooLong := len(in) > maxPasswordBytes
+	if tooLong {
+		in = in[:maxPasswordBytes]
+	}
+	ok := bcrypt.CompareHashAndPassword([]byte(hash), in) == nil
+	return ok && !tooLong
 }
 
 // dummyHash is compared against when a login email is unknown so that

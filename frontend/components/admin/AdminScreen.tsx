@@ -18,6 +18,7 @@ import {
   mergeAdminPage,
   nextReloadVersion,
   adminListKey,
+  adminTargetName,
   auditActionKey,
   auditTargetKey,
   isAdminViewer,
@@ -420,6 +421,7 @@ function ReportTarget({ r, locale }: { r: AdminReport; locale: Locale }) {
       {href && (
         <Link href={href} target="_blank" className="block text-xs font-semibold text-ink underline-offset-4 hover:underline">
           {t(locale, "admin.view")}
+          <span className="sr-only">{t(locale, "common.newTab")}</span>
         </Link>
       )}
     </div>
@@ -452,6 +454,9 @@ function ReportRow({
     trigger.current = e.currentTarget;
     onAct(a);
   };
+  // Every row has the same button text, so each name says which report it acts on (#1009).
+  const name = adminTargetName(r);
+  const label = (named: MessageKey, unnamed: MessageKey) => (name === null ? t(locale, unnamed) : t(locale, named, { name }));
   return (
     <>
       <tr ref={row} data-row={r.id}>
@@ -468,14 +473,32 @@ function ReportRow({
         </td>
         <td className={tdCls}>
           <div data-row-action className="flex flex-wrap gap-2">
-            <Button size="sm" variant="secondary" disabled={busy} onClick={(e) => act("DISMISS", e)}>
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={busy}
+              aria-label={label("admin.dismissNamed", "admin.dismissUnnamed")}
+              onClick={(e) => act("DISMISS", e)}
+            >
               {t(locale, "admin.dismiss")}
             </Button>
-            <Button size="sm" variant="secondary" disabled={busy} onClick={(e) => act("ACTIONED", e)}>
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={busy}
+              aria-label={label("admin.markActionedNamed", "admin.markActionedUnnamed")}
+              onClick={(e) => act("ACTIONED", e)}
+            >
               {t(locale, "admin.markActioned")}
             </Button>
             {(r.comment || r.shop || r.coffee) && (
-              <Button size="sm" variant="danger" disabled={busy} onClick={(e) => act("REMOVE", e)}>
+              <Button
+                size="sm"
+                variant="danger"
+                disabled={busy}
+                aria-label={label("admin.removeNamed", "admin.removeUnnamed")}
+                onClick={(e) => act("REMOVE", e)}
+              >
                 {t(locale, "admin.remove")}
               </Button>
             )}
@@ -544,6 +567,7 @@ function UsersSection({ locale, onModerated, version }: { locale: Locale; onMode
                 <SuspendRow
                   key={u.id}
                   rowId={u.id}
+                  name={u.displayName}
                   locale={locale}
                   suspended={u.suspended}
                   canAct={u.role !== "ADMIN"}
@@ -622,6 +646,7 @@ function ShopsSection({ locale, onModerated, version }: { locale: Locale; onMode
                 <SuspendRow
                   key={s.id}
                   rowId={s.id}
+                  name={s.name}
                   locale={locale}
                   suspended={s.suspended}
                   canAct
@@ -649,6 +674,7 @@ function ShopsSection({ locale, onModerated, version }: { locale: Locale; onMode
                           className="block text-ink underline-offset-4 hover:underline"
                         >
                           {s.name}
+                          <span className="sr-only">{t(locale, "common.newTab")}</span>
                         </Link>
                         <span className="block font-mono text-xs text-muted">{s.slug}</span>
                       </td>
@@ -668,6 +694,7 @@ function ShopsSection({ locale, onModerated, version }: { locale: Locale; onMode
 /** A user or shop row: its own cells, then status and suspend / reinstate (reason required). */
 function SuspendRow({
   rowId,
+  name,
   locale,
   cells,
   suspended,
@@ -681,6 +708,8 @@ function SuspendRow({
 }: {
   /** `data-row`, so "load more" can focus the first row it added (#510). */
   rowId: string;
+  /** The user or shop, for the button's accessible name (#1009). */
+  name: string;
   locale: Locale;
   cells: ReactNode;
   suspended: boolean;
@@ -707,7 +736,14 @@ function SuspendRow({
         </td>
         <td className={tdCls}>
           {canAct && (
-            <Button ref={trigger} size="sm" variant={suspended ? "secondary" : "danger"} disabled={busy} onClick={() => (setSuspend(!suspended), onAct())}>
+            <Button
+              ref={trigger}
+              size="sm"
+              variant={suspended ? "secondary" : "danger"}
+              disabled={busy}
+              aria-label={t(locale, suspended ? "admin.unsuspendNamed" : "admin.suspendNamed", { name })}
+              onClick={() => (setSuspend(!suspended), onAct())}
+            >
               {t(locale, suspended ? "admin.unsuspend" : "admin.suspend")}
             </Button>
           )}
@@ -819,12 +855,20 @@ function TakenDownRow({
         <td className={tdCls}>
           <Link href={`/shops/${encodeURIComponent(c.shop.slug)}`} target="_blank" className="text-ink underline-offset-4 hover:underline">
             {c.shop.name}
+            <span className="sr-only">{t(locale, "common.newTab")}</span>
           </Link>
         </td>
         <td className={tdCls}>{c.takenDownAt ? date(c.takenDownAt) : "—"}</td>
         <td className={tdCls}>
           <div data-row-action>
-            <Button ref={trigger} size="sm" variant="secondary" disabled={busy} onClick={onAct}>
+            <Button
+              ref={trigger}
+              size="sm"
+              variant="secondary"
+              disabled={busy}
+              aria-label={t(locale, "admin.restoreNamed", { name: c.name })}
+              onClick={onAct}
+            >
               {t(locale, "admin.restore")}
             </Button>
           </div>

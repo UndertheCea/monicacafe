@@ -19,6 +19,7 @@ jobs:
     name: Backend (go build / vet / test)
     runs-on: ubuntu-latest
     services:
+      # Same tag as compose (frontend/tests/ciImages.test.mjs, #1011); seaweedfs below too.
       postgres:
         image: postgres:17.12-alpine
         env:

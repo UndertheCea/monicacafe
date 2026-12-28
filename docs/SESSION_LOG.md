@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 161 — 2026-12-28 — baseline markers, backup catch-up, S3 key shape, scalar input errors, search / reserved-name Unicode, seller form guards (nine slices)
-PR: #TBD
+PR: #1022
 
 No session PR was open (dependabot's #892 only); no question has a new owner answer; #219, #223, #226 stay blocked. Nothing was
 pickable, so three Sonnet read-only audits (backend, frontend, infra) gave #1013–#1021; each was checked against the code before filing.

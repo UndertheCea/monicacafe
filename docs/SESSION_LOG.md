@@ -15,6 +15,33 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 159 — 2026-12-28 — nested search pricing, Postgres upgrade + metadata strip docs, errors that clear on edit (seven slices)
+PR: #TBD
+
+No session PR was open (dependabot's #892 only); no question has a new owner answer; #219, #223, #226 stay blocked. Nothing was
+pickable, so three Sonnet read-only audits (backend, frontend, infra) gave #997–#1003; each was checked against the code before filing.
+
+### Shipped (one line per slice: area — what — key files)
+- #1003 backend — `complexityRoot`: `Shop.coffees` with a non-blank `filter.search` adds `scanQueryCost` per parent, so
+  `shops(limit:100){nodes{coffees(filter:{search})}}` is refused (the audit's aliased form ran ~12,000 statements); a shop page's
+  search still fits (`graph/server.go`, `TestQueryShapeAndCost`, two cases fail on the old code).
+- #997 cross-cutting — DEPLOY.md metadata strip uses `-all= --icc_profile:all …` so phone P3 photos keep colour; `stripIccDocs.test.mjs`. Sonnet.
+- #998 cross-cutting — DEPLOY.md Postgres upgrade: for 18+ mount the new volume at `/var/lib/postgresql`. Sonnet.
+- #999 cross-cutting — same steps: `up -d --build`, then `pg_dump --version` and one backup by hand; `postgresUpgradeDocs.test.mjs`. Sonnet.
+- #1000 frontend — `CreateShopForm`: description edits clear its error; `clearedByNameChange(slugTouched)` clears a followed slug's
+  error on a name edit (`lib/dashboard/createShop.ts`, tested).
+- #1001 frontend — `NewCoffeeForm.discardDraft` calls `fe.clear()`.
+- #1002 frontend — `ReportButton`: note edits clear the error (`errorsClearOnEdit.test.mjs`).
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, build, vet, `go test -race ./...` with integration tests on a local PostgreSQL 16 (`test_db.sh`).
+- Frontend `tsc`, lint, `npm test` (727 pass; new tests fail on the old code), `npm run build`; `check_brief.sh`.
+- Not run: Docker stack / smoke / e2e (CI's `stack`, no Docker daemon here); the Postgres 18 mount and exiftool commands (no Docker /
+  exiftool; #998 is checked against docker-library/postgres's entrypoint only); #1000–#1002 in a browser (wiring + source tests only).
+
+### Decisions / deferred (anything the next session or the owner should know)
+- The audit also proposed skipping `resolveSearch` when `ShopID` is set; not done (it changes which words match), pricing alone closes it.
+
 ## Session 158 — 2026-12-27 — contact filter false positives, open-a-shop form through session loss, form errors that clear, restore read key (eight slices)
 PR: #996
 

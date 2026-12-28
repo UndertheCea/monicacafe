@@ -360,6 +360,14 @@ func TestSearchTerms(t *testing.T) {
 		{"Narin\u0303o", []string{"Nariño"}, false},
 		{"\u3000Costa\u3000Rica\u3000", []string{"Costa", "Rica"}, false},
 		{"耶加雪菲　淺焙", []string{"耶加雪菲", "淺焙"}, false},
+		// #1018: format characters stored text refuses are dropped; the ZWJ stays.
+		{"\u200bGuji", []string{"Guji"}, false},
+		{"Guji\u200e", []string{"Guji"}, false},
+		{"\u00adGuji \u2066Yirga\u2069", []string{"Guji", "Yirga"}, false},
+		{"\ufeff", nil, false},
+		{"\u200b \u200b", nil, false},
+		{"Gu\u200bji", []string{"Guji"}, false},
+		{"👩\u200d🌾", []string{"👩\u200d🌾"}, false},
 	}
 	for _, tc := range cases {
 		got, err := searchTerms(tc.in)

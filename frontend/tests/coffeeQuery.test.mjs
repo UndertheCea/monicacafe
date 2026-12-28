@@ -70,6 +70,11 @@ test("parseSearchParam trims, collapses and caps the search", () => {
   for (const [input, want] of cases) assert.equal(parseSearchParam(input), want, JSON.stringify(input));
   // Capped by code points, not UTF-16 units, and never ends on a space.
   assert.equal(parseSearchParam("咖".repeat(150)), "咖".repeat(SEARCH_MAX_CHARS));
+  // #1018: format characters go (as in the API's searchTerms); the ZWJ stays.
+  assert.equal(parseSearchParam("\u200bGuji\u200e"), "Guji");
+  assert.equal(parseSearchParam("Gu\u00adji \u2066Yirga\u2069"), "Guji Yirga");
+  assert.equal(parseSearchParam("\ufeff"), undefined);
+  assert.equal(parseSearchParam("👩\u200d🌾"), "👩\u200d🌾");
   assert.equal([...parseSearchParam("☕".repeat(120))].length, SEARCH_MAX_CHARS);
   assert.equal(parseSearchParam("a".repeat(99) + " bcd"), "a".repeat(99));
 });

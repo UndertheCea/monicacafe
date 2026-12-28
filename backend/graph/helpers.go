@@ -1209,7 +1209,7 @@ const (
 func searchTerms(s string) ([]string, error) {
 	// NFKC: a zh-TW IME in full-width mode types "Ｇｕｊｉ", and a paste may carry
 	// a combining accent; both should match the stored "Guji" / "Nariño" (#521).
-	s = strings.TrimSpace(norm.NFKC.String(s))
+	s = strings.TrimSpace(strings.Map(dropFormatRune, norm.NFKC.String(s)))
 	if utf8.RuneCountInString(s) > maxSearchLen {
 		return nil, errBadInput("search", fmt.Sprintf("search must be at most %d characters", maxSearchLen))
 	}
@@ -1227,6 +1227,17 @@ func searchTerms(s string) ([]string, error) {
 		return nil, errBadInput("search", fmt.Sprintf("search may have at most %d words", maxSearchTerms))
 	}
 	return out, nil
+}
+
+// dropFormatRune removes format (Cf) characters other than the zero-width
+// joiner from a search: a zero-width space or bidi mark pasted with a word can
+// match nothing, because stored text refuses them (badTextRune), and a lone
+// U+FEFF would be a word of its own (#1018).
+func dropFormatRune(r rune) rune {
+	if r != '\u200d' && unicode.Is(unicode.Cf, r) {
+		return -1
+	}
+	return r
 }
 
 // coffeeSearchTerms is searchTerms for the coffee search, where synonyms

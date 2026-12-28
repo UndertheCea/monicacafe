@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { bagCountKey, cartLineName, cartProblem, cartRemoveDone, groupByShop, lineQuantityChoices, orphanProblem, shouldReloadCart, shownCart, type CartData, type CartLine, type CartProblem } from "@/lib/cart";
-import { cartStatus, chosenQuantity, focusAfterReload, focusTargetAfterRemove, quantityChanged } from "@/lib/cartUi";
+import { cartStatus, chosenQuantity, focusAfterReload, focusTargetAfterRemove, problemAfterPick, quantityChanged } from "@/lib/cartUi";
 import { ACCEPT_CART_PRICE, CART, REMOVE_FROM_CART, UPDATE_CART_ITEM } from "@/lib/cartQueries";
 import { getCartSnapshot, getServerCartSnapshot, setCartSnapshot, subscribeCart } from "@/lib/cartStore";
 import { rateLimitMessage } from "@/lib/errors";
@@ -254,6 +254,7 @@ export function CartView({ locale }: { locale: Locale }) {
                       onChange={(e) => {
                         if (busy !== null) return;
                         setDrafts((d) => ({ ...d, [l.id]: Number(e.target.value) }));
+                        setProblem((p) => problemAfterPick(p, l.id));
                       }}
                       className="mt-1"
                     >

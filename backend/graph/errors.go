@@ -12,7 +12,10 @@ import (
 	"github.com/99designs/gqlgen/graphql"
 	"github.com/99designs/gqlgen/graphql/errcode"
 	chimiddleware "github.com/go-chi/chi/v5/middleware"
+	"github.com/vektah/gqlparser/v2/ast"
 	"github.com/vektah/gqlparser/v2/gqlerror"
+
+	"github.com/underthecea/monicacafe/backend/internal/platform/money"
 )
 
 // Error codes exposed to clients in the `extensions.code` field.
@@ -166,6 +169,21 @@ func ErrorPresenter(ctx context.Context, err error) *gqlerror.Error {
 		// A gqlerror wrapping one of our errors (e.g. from a field resolver).
 		if errors.As(gqlErr.Err, &ae) {
 			return ErrorPresenter(ctx, gqlErr.Err)
+		}
+		// An argument the TWD scalar refused (#1016): gqlgen parses arguments
+		// before the resolver runs, so this is the caller's input, named by the
+		// last element of the error's path (the argument).
+		var me *money.InputError
+		if errors.As(gqlErr.Err, &me) {
+			out := gqlerror.WrapPath(gqlErr.Path, me)
+			out.Message = me.Error()
+			out.Extensions = map[string]any{"code": CodeBadInput}
+			if n := len(gqlErr.Path); n > 0 {
+				if name, ok := gqlErr.Path[n-1].(ast.PathName); ok {
+					out.Extensions["field"] = string(name)
+				}
+			}
+			return out
 		}
 		if gqlErr.Extensions != nil && gqlErr.Extensions["code"] != nil {
 			return gqlErr

@@ -8,7 +8,7 @@ The order of the work ahead, and why, is in [`docs/ROADMAP.md`](docs/ROADMAP.md)
 Rewrite "Status", "Last session" and "Current focus" every session; keep this file under 250 lines
 (`scripts/check_brief.sh` enforces it in CI).
 
-Last updated: 2026-12-27 (after Session 158)
+Last updated: 2026-12-28 (after Session 159)
 
 ---
 
@@ -78,8 +78,8 @@ in the seller's case (#111, #294); on the coffee page it is plain. Rules for any
 
 ## Last session
 
-**Session 158**: contact filter: month-year before altitude (#988), ". Net weight", ROC date ranges, @4min (#990–#992); open-a-shop
-form survives session loss + asks before leaving (#987); grind change clears duplicate error (#993); auth field errors clear (#994); restore read key (#995).
+**Session 159**: a nested `Shop.coffees` keyword search is priced as a scan (#1003); DEPLOY.md: metadata strip keeps ICC (#997),
+Postgres 18+ volume path, `--build` + a hand-run backup after a major upgrade (#998, #999); errors clear on edit (#1000–#1002).
 
 ## Current focus
 
@@ -89,7 +89,7 @@ form survives session loss + asks before leaving (#987); grind change clears dup
    using `ReserveStock` in the order transaction and River for hold expiry; pay with `ecpay.CheckoutForm` / `ParseNotification` /
    `ParsePaymentInfo`, reconcile with `QueryTrade`. **#12** (commission) and **#201** (legal) gate payouts and launch.
 2. **Hosting waits on #199** (HTTPS compose #219, blocked; checklist in `docs/DEPLOY.md`). Then a `worker` service.
-3. Nothing pickable left; the next session audits again. Restores use a read + list key kept off the server (#995). Backup keys need no read access (#985). Query limits count expanded fragments first (`expandsPast`, #978). Shop row locks after `LockShopForWrite` are NO KEY UPDATE (#965). `InTx` callbacks must be safe to re-run (#953). Sessions 43, 45–156 audited the code; option writes after `LockCoffee` take `LockVariant` first (#815). Stage 1 waits on
+3. Nothing pickable left; the next session audits again. Nested searches cost a scan per shop (#1003). Restores use a read + list key kept off the server (#995). Backup keys need no read access (#985). Query limits count expanded fragments first (`expandsPast`, #978). Shop row locks after `LockShopForWrite` are NO KEY UPDATE (#965). `InTx` callbacks must be safe to re-run (#953). Sessions 43, 45–156 audited the code; option writes after `LockCoffee` take `LockVariant` first (#815). Stage 1 waits on
    #219, #223, #226. Orders wait on #205; they take stock with `ReserveLines` (refuses non-public coffees, #326) and give it back with `ReleaseHold` (River job).
 4. Production: `TRUSTED_PROXIES` to the real proxies only; never publish :3000 / :4000 / :9100 (the BFF trusts X-Real-IP);
    `DB_MAX_CONNS` × API instances below `max_connections`; map tile provider (#10); owner: secret scanning + a branch

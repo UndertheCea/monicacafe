@@ -133,7 +133,7 @@ export function ReportButton({
               label={t(locale, "report.note")}
               error={noteTooLong ? t(locale, "report.noteTooLong", { max: REPORT_NOTE_MAX }) : undefined}
             >
-              {(p) => <Textarea {...p} value={note} onChange={(e) => setNote(e.target.value)} rows={3} />}
+              {(p) => <Textarea {...p} value={note} onChange={(e) => (setNote(e.target.value), setError(null))} rows={3} />}
             </Field>
             {error && (
               <p role="alert" className="text-danger">

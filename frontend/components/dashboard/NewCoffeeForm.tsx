@@ -181,6 +181,8 @@ export function NewCoffeeForm({ locale }: { locale: Locale }) {
     (formRef.current?.elements.namedItem("name") as HTMLInputElement | null)?.focus();
     setRows([emptyRow()]);
     setRowKeys(newKeys(1));
+    // The old errors belonged to the discarded draft; `variant-0-*` would sit on the new blank row (#1001).
+    fe.clear();
     setFilled(0);
     setFieldsDirty(false);
     setRestored(false);

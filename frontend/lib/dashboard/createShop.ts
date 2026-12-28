@@ -37,3 +37,11 @@ export interface CreateShopFields {
 export function createShopDirty(f: CreateShopFields): boolean {
   return [f.name, f.city, f.slug, f.description].some((v) => v.trim() !== "");
 }
+
+/**
+ * The fields whose errors a shop-name edit clears (#1000): the name, and the URL name too while it still follows
+ * the name (not typed by hand), because the edit gives it a new value and an old "taken" error would sit on it.
+ */
+export function clearedByNameChange(slugTouched: boolean): ("name" | "slug")[] {
+  return slugTouched ? ["name"] : ["name", "slug"];
+}

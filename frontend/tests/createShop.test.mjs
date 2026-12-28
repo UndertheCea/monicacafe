@@ -1,7 +1,7 @@
 // createShop conflict mapping (lib/dashboard/createShop.ts, #392). Run with `npm test`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createShopConflict, createShopDirty } from "../lib/dashboard/createShop.ts";
+import { clearedByNameChange, createShopConflict, createShopDirty } from "../lib/dashboard/createShop.ts";
 
 test("createShopConflict", () => {
   const cases = [
@@ -24,4 +24,16 @@ test("createShopDirty (#987)", () => {
     { name: "only a description", f: { ...empty, description: "We roast light." }, want: true },
   ];
   for (const c of cases) assert.equal(createShopDirty(c.f), c.want, c.name);
+});
+
+test("clearedByNameChange (#1000)", () => {
+  assert.deepEqual(clearedByNameChange(false), ["name", "slug"], "URL name follows the name");
+  assert.deepEqual(clearedByNameChange(true), ["name"], "hand-typed URL name keeps its error");
+});
+
+test("CreateShopForm clears the description's error on edit (#1000)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../components/dashboard/CreateShopForm.tsx", import.meta.url), "utf8");
+  assert.match(src, /setDescriptionText\(e\.target\.value\);\s*fe\.clearField\("description"\)/);
+  assert.match(src, /clearedByNameChange\(slugTouched\)/);
 });

@@ -204,11 +204,20 @@ start on the old data directory, and CI (which starts from an empty volume) woul
 2. In one change, bump both `postgres:` images in `docker-compose.yml`, the CI service image in
    `.github/workflows/ci.yml` and `postgresqlNN-client` in `scripts/backup.Dockerfile` (`pg_dump` refuses a newer server).
 3. Stop the stack and keep the old volume: Docker can't rename volumes, so point `postgres` at a new one instead
-   (e.g. `postgres_data_18` under `volumes:` and in the service's mount) and leave the old one untouched. Start
-   `postgres` on the new, empty volume with `SEED_DEMO_DATA=false`. `initdb.sh` applies the migrations on first start and `restore.sh` restores only into an
-   empty database, so empty `public` first (`docs/BACKUP.md`, Restore step 2), then restore the backup with
-   `scripts/restore.sh` (step 3) and start the rest.
-4. Delete the old volume only after a few days of normal running.
+   (e.g. `postgres_data_18` under `volumes:` and in the service's mount) and leave the old one untouched. For
+   Postgres 18 and later, mount the new volume at `/var/lib/postgresql` (`postgres_data_18:/var/lib/postgresql`), not
+   at `/var/lib/postgresql/data` as `docker-compose.yml` does for 17: the image keeps its data in a subfolder per
+   major (`/var/lib/postgresql/18/docker`) and refuses to start with a volume at the old path. Start `postgres` on
+   the new, empty volume with `SEED_DEMO_DATA=false`. `initdb.sh` applies the migrations on first start and
+   `restore.sh` restores only into an empty database, so empty `public` first (`docs/BACKUP.md`, Restore step 2), then
+   restore the backup with `scripts/restore.sh` (step 3).
+4. Start the rest and rebuild the images: `docker compose --profile prod up -d --build` (add `--profile worker` if you
+   run the worker). Without `--build`, `backup` reuses its old image, and the older `pg_dump` in it refuses the new
+   server.
+5. Check the backup by hand. `docker compose --profile prod run --rm backup pg_dump --version` must show the new
+   major. Then run one backup: `docker compose --profile prod run --rm backup sh /monicacafe/scripts/backup.sh`. It
+   must exit without an error and end with a JSON line (`{"file":…}`).
+6. Delete the old volume only after a few days of normal running.
 
 ## Changing the media URL (e.g. putting a CDN in front)
 
@@ -237,11 +246,13 @@ export AWS_ACCESS_KEY_ID=$S3_ACCESS_KEY AWS_SECRET_ACCESS_KEY=$S3_SECRET_KEY AWS
 mkdir media-mirror && aws s3 sync "s3://$S3_BUCKET" media-mirror --endpoint-url "$S3_ENDPOINT"
 
 # 2. See what is there (any GPS* line is a leak), then strip every tag in place.
-#    -all= removes everything; -tagsfromfile @ -Orientation:all keeps the rotation so photos stay upright;
+#    -all= removes everything; --icc_profile:all keeps the ICC colour profile (phones' Display P3 photos would
+#    otherwise lose colour; the browser stripper keeps it too); -tagsfromfile @ -Orientation:all keeps the
+#    rotation so photos stay upright;
 #    -overwrite_original keeps the file name, so the stored URLs stay valid.
 exiftool -r -ext jpg -ext jpeg -ext png -ext webp -if '$GPSLatitude' -p '$Directory/$FileName' media-mirror
 exiftool -r -ext jpg -ext jpeg -ext png -ext webp -overwrite_original \
-  -all= -tagsfromfile @ -Orientation media-mirror
+  -all= --icc_profile:all -tagsfromfile @ -Orientation media-mirror
 
 # 3. Check nothing is left, then upload back with the same content types.
 exiftool -r -ext jpg -ext jpeg -ext png -ext webp -if '$GPSLatitude or $Make or $Model or $XMP:all' -p '$Directory/$FileName' media-mirror

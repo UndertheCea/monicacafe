@@ -3,6 +3,7 @@ package graph
 import (
 	"context"
 	"fmt"
+	"strings"
 	"unicode/utf8"
 
 	"github.com/99designs/gqlgen/complexity"
@@ -96,8 +97,14 @@ func complexityRoot() generated.ComplexityRoot {
 	c.Query.AdminTakenDownCoffees = paged(1)
 	c.Query.Reports = func(child int, _ *model.ReportStatus, limit, _ *int) int { return paged(1)(child, limit, nil) }
 
-	c.Shop.Coffees = func(child int, _ *model.CoffeeFilter, _ *model.CoffeeSort, limit, _ *int) int {
-		return paged(perParentQueryCost)(child, limit, nil)
+	c.Shop.Coffees = func(child int, filter *model.CoffeeFilter, _ *model.CoffeeSort, limit, _ *int) int {
+		base := perParentQueryCost
+		// A keyword search runs resolveSearch's catalogue-wide probes for every
+		// parent shop, so a nested one is priced like the root search (#1003).
+		if filter != nil && filter.Search != nil && strings.TrimSpace(*filter.Search) != "" {
+			base += scanQueryCost
+		}
+		return paged(base)(child, limit, nil)
 	}
 	c.Shop.RecentComments = paged(perParentQueryCost)
 	c.User.Comments = paged(perParentQueryCost)

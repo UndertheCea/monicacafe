@@ -5,7 +5,7 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { SignInAgain } from "./SignInAgain";
 import { useUnsavedChanges } from "./useSellerSession";
 import { CREATE_SHOP } from "@/lib/dashboard/queries";
-import { createShopConflict, createShopDirty, shopSlugErrorKey } from "@/lib/dashboard/createShop";
+import { clearedByNameChange, createShopConflict, createShopDirty, shopSlugErrorKey } from "@/lib/dashboard/createShop";
 import { LIMITS, normaliseShopSlug, runes, suggestSlug } from "@/lib/dashboard/validate";
 import { toApiError } from "@/lib/graphql";
 import { dashWriteError } from "@/lib/dashboard/writeError";
@@ -119,7 +119,7 @@ export function CreateShopForm({ locale, onCreated, locked = false, email }: Pro
               value={name}
               onChange={(e) => {
                 setName(e.target.value);
-                fe.clearField("name");
+                for (const f of clearedByNameChange(slugTouched)) fe.clearField(f);
                 if (!slugTouched) setSlug(suggestSlug(e.target.value));
               }}
               required
@@ -179,7 +179,10 @@ export function CreateShopForm({ locale, onCreated, locked = false, email }: Pro
               {...p}
               name="description"
               value={descriptionText}
-              onChange={(e) => setDescriptionText(e.target.value)}
+              onChange={(e) => {
+                setDescriptionText(e.target.value);
+                fe.clearField("description");
+              }}
               rows={4}
             />
           )}

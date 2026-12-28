@@ -53,6 +53,11 @@ func TestQueryShapeAndCost(t *testing.T) {
 		{name: "default page size is priced", query: `{ coffees { nodes { id } } }`, depth: 3, cost: scanQueryCost + 20*2},
 		{name: "limit above the maximum is clamped like the resolver", query: `{ coffees(limit: 100000) { nodes { id } } }`, depth: 3, cost: scanQueryCost + 100*2},
 		{name: "limit from a variable", query: `query($n: Int) { coffees(limit: $n) { nodes { id } } }`, vars: map[string]any{"n": int64(50)}, depth: 3, cost: scanQueryCost + 50*2},
+		// A nested keyword search probes the catalogue once per shop (#1003).
+		{name: "nested search is priced as a scan", query: `{ shop(slug: "x") { coffees(filter: {search: "geisha"}, limit: 10) { total } } }`, depth: 3, cost: 1 + perParentQueryCost + scanQueryCost + 10*1},
+		{name: "nested blank search is a plain list", query: `{ shop(slug: "x") { coffees(filter: {search: "  "}, limit: 10) { total } } }`, depth: 3, cost: 1 + perParentQueryCost + 10*1},
+		{name: "nested search for a page of shops", query: `{ shops(limit: 100) { nodes { coffees(filter: {search: "a b c d e f g h"}, limit: 1) { total } } } }`, depth: 4, refused: true},
+		{name: "a shop page's search fits", query: `query($q: String) { shop(slug: "x") { coffees(filter: {search: $q}) { total nodes { id name } } } }`, vars: map[string]any{"q": "geisha"}, depth: 4},
 		{name: "similar prices its scan", query: `query { coffee(id: "x") { similar(limit: 4) { id } } }`, depth: 3, cost: 1 + similarQueryCost + 4},
 		{name: "fragments are followed", query: `{ coffees(limit: 2) { nodes { ...C } } } fragment C on Coffee { id ... on Coffee { shop { name } } }`, depth: 4, cost: scanQueryCost + 2*(1+1+2)},
 		{

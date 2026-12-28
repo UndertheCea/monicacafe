@@ -304,6 +304,27 @@ export function coffeeDetailsPatch(before: CoffeeDetails, after: CoffeeDetails):
   return p;
 }
 
+/**
+ * Whether the details form has edits (#1021): anything coffeeDetailsPatch would send, and also edits it can't
+ * send, a cleared required field (variety, producer, region, altitude) or a number that doesn't parse ("18o0",
+ * "19"), which coffeeDetailsProblem reports on save. Without this the form read as clean: Save looked disabled
+ * and leaving dropped the edit with no prompt. A reformatted number ("1,800" for 1800) stays clean.
+ */
+export function coffeeDetailsDirty(before: CoffeeDetails, after: CoffeeDetails): boolean {
+  if (Object.keys(coffeeDetailsPatch(before, after)).length > 0) return true;
+  if ((after.varietyId || null) !== (before.varietyId || null)) return true;
+  if (after.producer.trim() !== before.producer.trim() || after.region.trim() !== before.region.trim()) return true;
+  const now = parseAltitude(after.altitudeMin, after.altitudeMax);
+  const was = parseAltitude(before.altitudeMin, before.altitudeMax);
+  if (now === "invalid" || was === "invalid") {
+    if (now !== was && (after.altitudeMin.trim() !== before.altitudeMin.trim() || after.altitudeMax.trim() !== before.altitudeMax.trim())) return true;
+  } else if (now.minM !== was.minM || now.maxM !== was.maxM) {
+    return true;
+  }
+  const yearNow = parseHarvestYear(after.harvestYear);
+  return yearNow === "invalid" && after.harvestYear.trim() !== before.harvestYear.trim();
+}
+
 // ── Shop profile ─────────────────────────────────────────────────────────────
 
 /** Rough bounding box of Taiwan incl. Penghu, Kinmen, Matsu, Green and Orchid Islands. */

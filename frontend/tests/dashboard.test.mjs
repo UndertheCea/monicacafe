@@ -4,6 +4,7 @@ import { test } from "node:test";
 import {
   apiDetailsProblem,
   coffeeTextHasBadChars,
+  coffeeDetailsDirty,
   coffeeDetailsPatch,
   coffeeDetailsProblem,
   filledOptionalCount,
@@ -172,6 +173,26 @@ test("coffeeDetailsProblem", () => {
   ];
   for (const [patch, want] of cases) {
     assert.equal(coffeeDetailsProblem({ ...baseCoffee, ...patch }, ROASTS), want, JSON.stringify(patch));
+  }
+});
+
+test("coffeeDetailsDirty counts cleared and unparseable fields as edits (#1021)", () => {
+  const cases = [
+    [{}, false],
+    [{ altitudeMin: "1,800" }, false],
+    [{ producer: " Kochere Washing Station " }, false],
+    [{ altitudeMin: "18o0" }, true],
+    [{ altitudeMax: "abc" }, true],
+    [{ altitudeMin: "", altitudeMax: "" }, true],
+    [{ harvestYear: "19" }, true],
+    [{ harvestYear: "" }, true],
+    [{ producer: "" }, true],
+    [{ region: "  " }, true],
+    [{ varietyId: null }, true],
+    [{ name: "Kochere 2" }, true],
+  ];
+  for (const [edit, want] of cases) {
+    assert.equal(coffeeDetailsDirty(baseCoffee, { ...baseCoffee, ...edit }), want, JSON.stringify(edit));
   }
 });
 

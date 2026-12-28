@@ -582,10 +582,16 @@ var ReservedBuckets = []string{
 var bucketName = regexp.MustCompile(`^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$`)
 
 // checkS3Bucket refuses a bucket name S3 wouldn't accept or one that shadows a
-// route. Only checked when uploads are on (S3_ACCESS_KEY set).
+// route, and an access key SigV4 can't carry. Only checked when uploads are on
+// (S3_ACCESS_KEY set).
 func (c Config) checkS3Bucket() error {
 	if c.S3AccessKey == "" {
 		return nil
+	}
+	// SigV4 sends Credential=<key>/<date>/<region>/s3/aws4_request: a '/' in the
+	// key (a base64 value often has one) makes every signed request malformed (#1015).
+	if strings.ContainsAny(c.S3AccessKey, "/ ") {
+		return fmt.Errorf("config: S3_ACCESS_KEY must not contain '/' or spaces (SigV4 splits the credential at '/'); generate one with openssl rand -hex 20")
 	}
 	if !bucketName.MatchString(c.S3Bucket) || strings.Contains(c.S3Bucket, "..") {
 		return fmt.Errorf("config: S3_BUCKET must be an S3 bucket name (3-63 lowercase letters, digits, '-' or '.'), got %q", c.S3Bucket)

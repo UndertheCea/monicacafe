@@ -4,9 +4,9 @@
 # retried the next night (a failure also pings BACKUP_PING_URL/fail from backup.sh,
 # and the compose healthcheck goes unhealthy after 26 h without a success); the
 # container keeps running. A start also runs one
-# backup at once when the last success is more than 24 h old (a host that is down
-# at BACKUP_HOUR would otherwise never back up, #1010), or when BACKUP_RUN_NOW=true
-# (to check the setup).
+# backup at once when the last success, or before the first one the first start, is
+# more than 24 h old (a host that is down at BACKUP_HOUR would otherwise never back
+# up, #1010, #1014), or when BACKUP_RUN_NOW=true (to check the setup).
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 hour="${BACKUP_HOUR:-3}"
@@ -33,10 +33,14 @@ run() {
 # Strip a leading zero so arithmetic never reads "08" as octal.
 num() { n="${1#0}"; echo "${n:-0}"; }
 
-# Is there a recorded success, and is it more than 24 h old?
+# Is the last success more than 24 h old? With none recorded yet, count from the
+# first start (.loop_started, as backup_healthcheck.sh does), so a new setup does
+# not run at once but one that has never succeeded still catches up (#1014).
 overdue() {
-  [ -n "${BACKUP_MARKER:-}" ] && [ -f "$BACKUP_MARKER" ] || return 1
-  last=$(cat "$BACKUP_MARKER" 2>/dev/null) || return 1
+  [ -n "${BACKUP_MARKER:-}" ] || return 1
+  f="$BACKUP_MARKER"
+  [ -f "$f" ] || f="$(dirname "$BACKUP_MARKER")/.loop_started"
+  last=$(cat "$f" 2>/dev/null) || return 1
   case "$last" in ""|*[!0-9]*) return 1 ;; esac
   [ $(( $(date +%s) - last )) -gt 86400 ]
 }
@@ -50,7 +54,7 @@ fi
 if [ "${BACKUP_RUN_NOW:-false}" = "true" ]; then
   run
 elif overdue; then
-  echo "backup_loop: the last successful backup is more than 24h old, running one now"
+  echo "backup_loop: no successful backup for more than 24h, running one now"
   run
 fi
 while :; do

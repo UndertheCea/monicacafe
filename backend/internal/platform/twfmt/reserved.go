@@ -24,7 +24,9 @@ var reservedWords = []string{"admin", "administrator", "moderator", "official", 
 // IsReservedDisplayName reports whether name contains a reserved platform or
 // staff word, ignoring case, spacing, punctuation and full-width forms.
 func IsReservedDisplayName(name string) bool {
-	nfkc := dropInvisibleMarks(foldConfusables(norm.NFKC.String(name)))
+	// NFKD, not NFKC: decomposed, the accent in "Moni Café" / "Adḿin" is a
+	// combining mark that dropInvisibleMarks removes (#1017).
+	nfkc := dropInvisibleMarks(foldConfusables(norm.NFKD.String(name)))
 	var b strings.Builder
 	for _, r := range nfkc {
 		if unicode.IsLetter(r) || unicode.IsDigit(r) {
@@ -50,7 +52,7 @@ func IsReservedDisplayName(name string) bool {
 // dropInvisibleMarks removes format characters (zero-width joiner, …) and
 // combining marks (U+034F, variation selectors, …), which render as nothing
 // between two letters but would split "Ad\u200dmin" into two words (#934).
-// NFKC has already composed ordinary accented letters.
+// NFKD has split accented letters into a letter + mark, so accents go too (#1017).
 func dropInvisibleMarks(s string) string {
 	return strings.Map(func(r rune) rune {
 		if unicode.In(r, unicode.Cf, unicode.Mn, unicode.Me) {

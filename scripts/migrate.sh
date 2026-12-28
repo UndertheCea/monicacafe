@@ -97,7 +97,7 @@ baseline_marker() {
     012) col coffees harvest_year ;;
     013) col coffees body ;;
     014) col coffees shop_position ;;
-    015) echo "NOT $(col coffees acidity)" ;;
+    015) echo "NOT $(col coffees acidity) AND $(col coffees shop_position)" ;;
     016) echo "EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'coffees' AND column_name = 'roast_level' AND is_nullable = 'YES')" ;;
     017) echo "to_regclass('public.audit_log') IS NOT NULL" ;;
     018) echo "to_regclass('public.upload_grants') IS NOT NULL" ;;

@@ -13,6 +13,14 @@ import (
 // the site costs more; the cap keeps quantity × price far from int64 overflow.
 const Max TWD = 10_000_000
 
+// InputError is an amount the TWD scalar refused: the client's mistake, which
+// the API answers as BAD_USER_INPUT rather than an internal error (#1016).
+type InputError struct{ msg string }
+
+func (e *InputError) Error() string { return e.msg }
+
+func inputErr(format string, a ...any) error { return &InputError{msg: fmt.Sprintf(format, a...)} }
+
 // TWD is a whole-dollar New Taiwan Dollar amount (no decimals).
 type TWD int64
 
@@ -45,29 +53,29 @@ func (t *TWD) UnmarshalGQL(v any) error {
 		n = int64(x)
 	case float64:
 		if math.IsNaN(x) || math.IsInf(x, 0) || x != math.Trunc(x) {
-			return fmt.Errorf("TWD must be a whole number of NT$, got %v", x)
+			return inputErr("TWD must be a whole number of NT$, got %v", x)
 		}
 		if x < 0 || x > float64(Max) {
-			return fmt.Errorf("TWD must be between 0 and %d", int64(Max))
+			return inputErr("TWD must be between 0 and %d", int64(Max))
 		}
 		n = int64(x)
 	case json.Number:
 		i, err := strconv.ParseInt(string(x), 10, 64)
 		if err != nil {
-			return fmt.Errorf("TWD must be a whole number of NT$, got %q", string(x))
+			return inputErr("TWD must be a whole number of NT$, got %q", string(x))
 		}
 		n = i
 	case string:
 		i, err := strconv.ParseInt(x, 10, 64)
 		if err != nil {
-			return fmt.Errorf("TWD must be a whole number of NT$, got %q", x)
+			return inputErr("TWD must be a whole number of NT$, got %q", x)
 		}
 		n = i
 	default:
-		return fmt.Errorf("TWD must be a number, got %T", v)
+		return inputErr("TWD must be a number, got %T", v)
 	}
 	if n < 0 || n > int64(Max) {
-		return fmt.Errorf("TWD must be between 0 and %d", int64(Max))
+		return inputErr("TWD must be between 0 and %d", int64(Max))
 	}
 	*t = TWD(n)
 	return nil

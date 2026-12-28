@@ -70,3 +70,12 @@ export function tileLines(parts: { variety?: string | null; process?: string | n
   const first = [clean(parts.variety), clean(parts.process)].filter(Boolean).join(" · ");
   return [first, clean(parts.origin)].filter(Boolean);
 }
+
+/**
+ * The card tile's accessible name (#1020): everything printed on it. A `role="img"` element's children are
+ * presentational, so screen readers only get the label. Blank lines and a line repeating the name are skipped.
+ */
+export function tileLabel(name: string, lines: readonly string[]): string {
+  const rest = lines.map((s) => s.trim()).filter((s) => s && s !== name.trim());
+  return [name, ...rest].join(" · ");
+}

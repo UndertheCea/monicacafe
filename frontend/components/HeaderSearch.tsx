@@ -5,6 +5,7 @@ import { type FormEvent, type Ref, useLayoutEffect, useRef } from "react";
 import { headerSearchValue, searchHref } from "@/lib/coffeeQuery";
 import { t, type Locale } from "@/lib/i18n/core";
 import { Input } from "@/components/ui";
+import { confirmLeave } from "@/components/dashboard/useSellerSession";
 
 /**
  * Header search: a plain GET form to /coffees (works without JavaScript). With
@@ -35,7 +36,10 @@ export function HeaderSearch({
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const q = new FormData(e.currentTarget).get("q");
-    router.push(searchHref(typeof q === "string" ? q : undefined));
+    const href = searchHref(typeof q === "string" ? q : undefined);
+    // router.push passes the link guard by, so ask here; staying keeps the panel and the typed text (#1019).
+    if (!confirmLeave(href)) return;
+    router.push(href);
     onDone?.();
   }
 

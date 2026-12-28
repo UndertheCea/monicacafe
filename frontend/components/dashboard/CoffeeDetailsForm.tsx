@@ -9,6 +9,7 @@ import { UPDATE_COFFEE, type EditableCoffee } from "@/lib/dashboard/queries";
 import { omitFields } from "@/lib/dashboard/editorState";
 import {
   LIMITS,
+  coffeeDetailsDirty,
   coffeeDetailsPatch,
   apiDetailsProblem,
   coffeeDetailsProblem,
@@ -145,7 +146,7 @@ export function CoffeeDetailsForm({
     loadOptions().then(setOpts, () => setOptsFailed(true));
   }, [attempt]);
 
-  const unsaved = Object.keys(coffeeDetailsPatch(saved, { ...draft, flavorNotes: parseFlavorNotes(draft.notes) })).length > 0;
+  const unsaved = coffeeDetailsDirty(saved, { ...draft, flavorNotes: parseFlavorNotes(draft.notes) }); // #1021
   useUnsavedChanges(unsaved && !busy, t(locale, "dash.unsavedConfirm"));
 
   if (optsFailed) {
@@ -159,7 +160,7 @@ export function CoffeeDetailsForm({
 
   const next: CoffeeDetails = { ...draft, flavorNotes: parseFlavorNotes(draft.notes) };
   const patch = coffeeDetailsPatch(saved, next);
-  const dirty = Object.keys(patch).length > 0;
+  const dirty = coffeeDetailsDirty(saved, next); // a cleared or unparseable field counts, so Save reports it (#1021)
   const set = (p: Partial<typeof draft>) => {
     setDraft((d) => ({ ...d, ...p }));
     setSaveMsg(null);
@@ -177,7 +178,7 @@ export function CoffeeDetailsForm({
       if (isOptionalField(field)) setMoreOpen(true);
       return fe.failField(field, detailsMessage(problem));
     }
-    if (!dirty || busy) return; // the button is aria-disabled, not disabled, so focus stays on it (#423)
+    if (!dirty || busy || Object.keys(patch).length === 0) return; // the button is aria-disabled, not disabled, so focus stays on it (#423)
     const sentDraft = draft;
     setBusy(true);
     setSaveMsg(null);

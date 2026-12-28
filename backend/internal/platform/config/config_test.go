@@ -85,6 +85,11 @@ func TestValidate(t *testing.T) {
 		{"no Meilisearch key", func(c *Config) { c.MeiliKey = "" }, ""},
 		{"published S3 access key", func(c *Config) { c.S3AccessKey = "monica_s3" }, "S3_ACCESS_KEY"},
 		{"no S3 access key = uploads off", func(c *Config) { c.S3AccessKey = ""; c.S3SecretKey = "" }, ""},
+		// SigV4 splits Credential=<key>/<date>/… at '/' (#1015).
+		{"S3 access key with a slash (base64)", func(c *Config) { c.S3AccessKey = "Kd3m/Q8vXz2+a" }, "S3_ACCESS_KEY"},
+		{"S3 access key with a space", func(c *Config) { c.S3AccessKey = "Kd3m Q8vXz2" }, "S3_ACCESS_KEY"},
+		{"S3 access key, hex", func(c *Config) { c.S3AccessKey = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b" }, ""},
+		{"S3 access key, AWS style", func(c *Config) { c.S3AccessKey = "AKIAIOSFODNN7EXAMPLE" }, ""},
 		// nginx routes /<S3_BUCKET>/ to the image store (#476).
 		{"other bucket name", func(c *Config) { c.S3Bucket = "moni-photos.v2" }, ""},
 		{"bucket unset with uploads on", func(c *Config) { c.S3Bucket = "" }, "S3_BUCKET"},

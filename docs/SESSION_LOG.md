@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 159 — 2026-12-28 — nested search pricing, Postgres upgrade + metadata strip docs, errors that clear on edit (seven slices)
-PR: #TBD
+PR: #1004
 
 No session PR was open (dependabot's #892 only); no question has a new owner answer; #219, #223, #226 stay blocked. Nothing was
 pickable, so three Sonnet read-only audits (backend, frontend, infra) gave #997–#1003; each was checked against the code before filing.

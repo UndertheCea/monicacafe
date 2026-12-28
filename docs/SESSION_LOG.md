@@ -15,6 +15,34 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 160 — 2026-12-28 — panic logs, bcrypt length, cart error clearing, admin a11y, backup catch-up, CI image tags (seven slices)
+PR: #PRNUM
+
+No session PR was open (dependabot's #892 only); no question has a new owner answer; #219, #223, #226 stay blocked. Nothing was
+pickable, so three Sonnet read-only audits (backend, frontend, infra) gave #1005–#1011; each was checked against the code before filing.
+
+### Shipped (one line per slice: area — what — key files)
+- #1005 backend — `RecoverFunc` logs `stack`, `path`, `request_id`; the recovered error is marked (`IsRecoveredPanic`) so the presenter
+  doesn't report it again as `internal_error`; wiring moved from `cmd/server` to `graph.Reporting` (`graph/reporting_test.go`).
+- #1006 backend — `auth.CheckPassword` refuses input past 72 bytes (still one bcrypt comparison); table test.
+- #1007 frontend — `problemAfterPick` (`lib/cartUi.ts`): picking a new quantity clears that cart line's error.
+- #1008 frontend — admin `_blank` links carry `common.newTab`; `tests/newTab.test.mjs` scans app/ + components/. Sonnet.
+- #1009 frontend — admin row buttons get aria-labels naming the target (`adminTargetName` in `lib/moderation.ts`, 9 keys). Sonnet.
+- #1010 cross-cutting — `backup_loop.sh` runs one backup at start when the last success is > 24 h old; `.loop_started` written once and
+  read only before the first success (`backup_healthcheck.sh`); `backup_selftest.sh` cases 14–15; BACKUP.md. Sonnet.
+- #1011 cross-cutting — `tests/ciImages.test.mjs`: ci.yml's postgres / seaweedfs tags equal compose's.
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, build, vet, `go test -race ./...` with integration tests on a local PostgreSQL 16 (`test_db.sh`).
+- Frontend `tsc`, lint, `npm test` (737 pass), `npm run build`; `backup_selftest.sh`; `check_brief.sh`.
+- Not run: Docker stack / smoke / e2e (CI's `stack`); #1007–#1009 in a browser or screen reader (helper + source tests only); shellcheck
+  (not installed; CI runs it).
+
+### Decisions / deferred (anything the next session or the owner should know)
+- A backup container restarting repeatedly while the last success is > 24 h old tries a backup on each start (accepted).
+- Not filed: CSP reports sharing nginx's `/api/` auth rate-limit zone (unreproduced), admin search results not announced, ECPay
+  `10200047` replies (no capture of the format).
+
 ## Session 159 — 2026-12-28 — nested search pricing, Postgres upgrade + metadata strip docs, errors that clear on edit (seven slices)
 PR: #1004
 

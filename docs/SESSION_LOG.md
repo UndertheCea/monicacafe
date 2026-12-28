@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 160 — 2026-12-28 — panic logs, bcrypt length, cart error clearing, admin a11y, backup catch-up, CI image tags (seven slices)
-PR: #PRNUM
+PR: #1012
 
 No session PR was open (dependabot's #892 only); no question has a new owner answer; #219, #223, #226 stay blocked. Nothing was
 pickable, so three Sonnet read-only audits (backend, frontend, infra) gave #1005–#1011; each was checked against the code before filing.

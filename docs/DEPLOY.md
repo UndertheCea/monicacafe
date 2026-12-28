@@ -237,11 +237,13 @@ export AWS_ACCESS_KEY_ID=$S3_ACCESS_KEY AWS_SECRET_ACCESS_KEY=$S3_SECRET_KEY AWS
 mkdir media-mirror && aws s3 sync "s3://$S3_BUCKET" media-mirror --endpoint-url "$S3_ENDPOINT"
 
 # 2. See what is there (any GPS* line is a leak), then strip every tag in place.
-#    -all= removes everything; -tagsfromfile @ -Orientation:all keeps the rotation so photos stay upright;
+#    -all= removes everything; --icc_profile:all keeps the ICC colour profile (phones' Display P3 photos would
+#    otherwise lose colour; the browser stripper keeps it too); -tagsfromfile @ -Orientation:all keeps the
+#    rotation so photos stay upright;
 #    -overwrite_original keeps the file name, so the stored URLs stay valid.
 exiftool -r -ext jpg -ext jpeg -ext png -ext webp -if '$GPSLatitude' -p '$Directory/$FileName' media-mirror
 exiftool -r -ext jpg -ext jpeg -ext png -ext webp -overwrite_original \
-  -all= -tagsfromfile @ -Orientation media-mirror
+  -all= --icc_profile:all -tagsfromfile @ -Orientation media-mirror
 
 # 3. Check nothing is left, then upload back with the same content types.
 exiftool -r -ext jpg -ext jpeg -ext png -ext webp -if '$GPSLatitude or $Make or $Model or $XMP:all' -p '$Directory/$FileName' media-mirror

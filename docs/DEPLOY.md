@@ -204,11 +204,20 @@ start on the old data directory, and CI (which starts from an empty volume) woul
 2. In one change, bump both `postgres:` images in `docker-compose.yml`, the CI service image in
    `.github/workflows/ci.yml` and `postgresqlNN-client` in `scripts/backup.Dockerfile` (`pg_dump` refuses a newer server).
 3. Stop the stack and keep the old volume: Docker can't rename volumes, so point `postgres` at a new one instead
-   (e.g. `postgres_data_18` under `volumes:` and in the service's mount) and leave the old one untouched. Start
-   `postgres` on the new, empty volume with `SEED_DEMO_DATA=false`. `initdb.sh` applies the migrations on first start and `restore.sh` restores only into an
-   empty database, so empty `public` first (`docs/BACKUP.md`, Restore step 2), then restore the backup with
-   `scripts/restore.sh` (step 3) and start the rest.
-4. Delete the old volume only after a few days of normal running.
+   (e.g. `postgres_data_18` under `volumes:` and in the service's mount) and leave the old one untouched. For
+   Postgres 18 and later, mount the new volume at `/var/lib/postgresql` (`postgres_data_18:/var/lib/postgresql`), not
+   at `/var/lib/postgresql/data` as `docker-compose.yml` does for 17: the image keeps its data in a subfolder per
+   major (`/var/lib/postgresql/18/docker`) and refuses to start with a volume at the old path. Start `postgres` on
+   the new, empty volume with `SEED_DEMO_DATA=false`. `initdb.sh` applies the migrations on first start and
+   `restore.sh` restores only into an empty database, so empty `public` first (`docs/BACKUP.md`, Restore step 2), then
+   restore the backup with `scripts/restore.sh` (step 3).
+4. Start the rest and rebuild the images: `docker compose --profile prod up -d --build` (add `--profile worker` if you
+   run the worker). Without `--build`, `backup` reuses its old image, and the older `pg_dump` in it refuses the new
+   server.
+5. Check the backup by hand. `docker compose --profile prod run --rm backup pg_dump --version` must show the new
+   major. Then run one backup: `docker compose --profile prod run --rm backup sh /monicacafe/scripts/backup.sh`. It
+   must exit without an error and end with a JSON line (`{"file":…}`).
+6. Delete the old volume only after a few days of normal running.
 
 ## Changing the media URL (e.g. putting a CDN in front)
 

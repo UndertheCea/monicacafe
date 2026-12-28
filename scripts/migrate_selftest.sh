@@ -9,8 +9,8 @@
 #    then brought up to date with MIGRATE_BASELINE, ending with the same columns
 #    as the fresh one. Run again, it changes nothing.
 # 3. A failing migration rolls back: nothing it created is left, nothing is recorded.
-# 4. Every migration has a baseline marker, false just before it runs and true
-#    after (#352), so MIGRATE_BASELINE works at any version.
+# 4. Every migration has a baseline marker, false at every version before it and
+#    true after (#352, #1013), so MIGRATE_BASELINE works at any version.
 # 5. Migrations in a folder whose path has a space, a quote and a backslash
 #    apply (a checkout under "My Projects", #523).
 set -euo pipefail
@@ -99,21 +99,40 @@ fi
 left=$(psql "$(db $fresh)" -X -At -c "SELECT (to_regclass('selftest_half_done') IS NOT NULL)::int + (SELECT count(*) FROM schema_migrations WHERE version LIKE '999%')")
 [[ "$left" == "0" ]] && ok "a failing migration is rolled back and not recorded" || bad "a failing migration left $left things behind"
 
-# 4 ─ every migration's baseline marker (#352)
+# 4 ─ every migration's baseline marker (#352): false at every version before
+# its migration (not only just before it: 015's "no acidity" also held before 013
+# added the column, #1013) and true after.
 marker_fail=0
+conds=()
 for f in "${migrations[@]}"; do
   v=$(basename "$f" | cut -c1-3)
   if ! cond=$(MIGRATE_PRINT_MARKER="$v" "$root/scripts/migrate.sh" 2>/dev/null); then
-    bad "migration $v has no baseline marker in scripts/migrate.sh"; marker_fail=1; continue
+    bad "migration $v has no baseline marker in scripts/migrate.sh"; marker_fail=1; cond="NULL"
   fi
-  before=$(psql "$(db $marks)" -X -At -c "SELECT $cond" 2>&1)
+  conds+=("$cond")
+done
+# Every marker ahead of position $1 (0-based, the next migration to apply) must
+# not hold. One that errors (its table isn't there yet) doesn't hold either:
+# migrate.sh refuses the baseline then.
+later_false() {
+  local j got
+  for (( j = $1; j < ${#conds[@]}; j++ )); do
+    got=$(psql "$(db $marks)" -X -At -c "SELECT ${conds[$j]}" 2>/dev/null) || got="error"
+    if [[ "$got" == "t" ]]; then
+      bad "marker for $(basename "${migrations[$j]}" | cut -c1-3) already holds before $(basename "${migrations[$1]}")"; marker_fail=1
+    fi
+  done
+}
+for i in "${!migrations[@]}"; do
+  f="${migrations[$i]}"
+  later_false "$i"
   psql "$(db $marks)" -X -q -v ON_ERROR_STOP=1 -f "$f" >/dev/null 2>&1 || bad "applying $(basename "$f") by hand"
-  after=$(psql "$(db $marks)" -X -At -c "SELECT $cond" 2>&1)
-  if [[ "$before" != "f" || "$after" != "t" ]]; then
-    bad "marker for $v is '$before' before and '$after' after it (want f, t)"; marker_fail=1
+  after=$(psql "$(db $marks)" -X -At -c "SELECT ${conds[$i]}" 2>&1)
+  if [[ "$after" != "t" ]]; then
+    bad "marker for $(basename "$f" | cut -c1-3) is '$after' after it (want t)"; marker_fail=1
   fi
 done
-(( marker_fail == 0 )) && ok "all $total baseline markers are false before their migration and true after"
+(( marker_fail == 0 )) && ok "all $total baseline markers are false at every earlier version and true after"
 
 # 5 ─ an awkward checkout path (#523)
 oddir="$scratch/my proj's \\dir/migrations"

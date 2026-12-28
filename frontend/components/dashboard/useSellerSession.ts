@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import type { SessionUser } from "@/lib/auth/session";
-import { sellerSessionView, shouldConfirmLeave } from "@/lib/dashboard/session";
+import { mayLeave, sellerSessionView, shouldConfirmLeave } from "@/lib/dashboard/session";
 
 /**
  * useAuth() for dashboard forms (#228): when the session ends while a form is
@@ -44,10 +44,18 @@ function onClickCapture(e: MouseEvent) {
 }
 
 /**
+ * The link guard's question for code that navigates with router.push (#1019):
+ * false when a form is dirty and the user chooses to stay.
+ */
+export function confirmLeave(href: string): boolean {
+  return mayLeave(dirtyForms.size, href, window.location.href, () => window.confirm(messageText));
+}
+
+/**
  * Asks before leaving a form with unsaved changes (#228): the browser's own
  * prompt on reload / close, and a confirm() on in-app links (dashboard, header
- * drawer). Submitting the form itself navigates with router.push, which this
- * doesn't intercept.
+ * drawer). router.push isn't intercepted: the form's own submit relies on that,
+ * and other callers that leave the page use confirmLeave().
  */
 export function useUnsavedChanges(dirty: boolean, message: string) {
   useEffect(() => {

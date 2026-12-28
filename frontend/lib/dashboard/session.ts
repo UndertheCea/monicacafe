@@ -39,6 +39,16 @@ export function shouldConfirmLeave(
   return to.pathname !== from.pathname || to.search !== from.search;
 }
 
+/**
+ * Whether a navigation made in code (the header search's router.push, #1019)
+ * may go ahead: straight away when no form is dirty or the link rule above
+ * wants no prompt, otherwise it is whatever `ask` answers.
+ */
+export function mayLeave(dirtyCount: number, href: string, current: string, ask: () => boolean): boolean {
+  if (dirtyCount === 0 || !shouldConfirmLeave(href, current)) return true;
+  return ask();
+}
+
 /** One saved draft of the new-coffee form: its named fields plus option rows. */
 export interface CoffeeDraft {
   fields: Record<string, string>;

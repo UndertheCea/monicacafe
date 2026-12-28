@@ -7,14 +7,9 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"runtime/debug"
 	"strconv"
 	"syscall"
 	"time"
-
-	"github.com/99designs/gqlgen/graphql"
-	chimiddleware "github.com/go-chi/chi/v5/middleware"
-	"github.com/vektah/gqlparser/v2/gqlerror"
 
 	"github.com/underthecea/monicacafe/backend/graph"
 	"github.com/underthecea/monicacafe/backend/internal/auth"
@@ -120,26 +115,10 @@ func run() error {
 	// Complexity, depth, parser and cache limits live in graph.NewServer (#207).
 	srv := graph.NewServer(resolver, cfg.AppEnv != "production")
 	srv.Use(graph.ObserveOperations(m))
-	// Internal errors and resolver panics are reported (the client only ever
-	// sees "internal server error"); the wrappers keep the originals' behaviour.
-	srv.SetErrorPresenter(func(ctx context.Context, err error) *gqlerror.Error {
-		out := graph.ErrorPresenter(ctx, err)
-		if out != nil && out.Extensions["code"] == graph.CodeInternal {
-			ev := errreport.Event{Kind: "internal_error", Message: err.Error(), Method: http.MethodPost, Path: "/graphql",
-				RequestID: chimiddleware.GetReqID(ctx)}
-			if graphql.HasOperationContext(ctx) {
-				ev.Operation = graphql.GetOperationContext(ctx).OperationName
-			}
-			reporter.Report(ev)
-		}
-		return out
-	})
-	srv.SetRecoverFunc(func(ctx context.Context, p any) error {
-		m.Panic()
-		reporter.Report(errreport.Event{Kind: "panic", Message: middleware.PanicText(p), Stack: string(debug.Stack()),
-			Method: http.MethodPost, Path: "/graphql", RequestID: chimiddleware.GetReqID(ctx)})
-		return graph.RecoverFunc(ctx, p)
-	})
+	// Internal errors and resolver panics are reported once each (#1005).
+	present, recoverFn := graph.Reporting(reporter, m.Panic)
+	srv.SetErrorPresenter(present)
+	srv.SetRecoverFunc(recoverFn)
 
 	checker := &health.Checker{
 		Database: pool.Ping,

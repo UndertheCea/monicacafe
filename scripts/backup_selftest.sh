@@ -3,7 +3,8 @@
 # pg_dump on PATH writes a dump of FAKE_DUMP_BYTES bytes into a temporary
 # BACKUP_TARGET directory. Checks that a shrunk dump stops pruning on every
 # run (not just the first), that BACKUP_ACCEPT_SHRINK=true lets one run prune,
-# and that a normal run prunes old days. Runs in CI (backend job).
+# and that a normal run prunes old days; also the loop's start-up catch-up and the
+# healthcheck (#1010). Runs in CI (backend job).
 #
 #   ./scripts/backup_selftest.sh
 set -eu
@@ -256,5 +257,49 @@ head -c 10000 /dev/zero >"$tmp/bucket/monicacafe/monicacafe_20260101_030000_thu.
 # The listing's sizes still drive the shrink guard: a tiny dump fails the run.
 [ "$(s3run 100)" != 0 ] || fail "S3: a dump under 50% of the largest should fail"
 grep -q 'may have been emptied' "$tmp/err" || fail "S3 shrink guard not named: $(cat "$tmp/err")"
+
+# 14. The healthcheck (#1010): .loop_started counts only before the first success.
+mkdir -p "$tmp/hc"
+health() { rc=0; BACKUP_MARKER="$tmp/hc/.last_success" sh "$here/backup_healthcheck.sh" 2>"$tmp/err" || rc=$?; echo "$rc"; }
+now=$(date +%s)
+old=$((now - 100 * 3600))
+[ "$(health)" = 1 ] || fail "healthcheck passes with no marker at all"
+echo "$now" >"$tmp/hc/.loop_started"
+[ "$(health)" = 0 ] || fail "a new setup should get a full window: $(cat "$tmp/err")"
+echo "$old" >"$tmp/hc/.loop_started"
+[ "$(health)" = 1 ] || fail "a setup that never succeeded should become unhealthy"
+echo "$old" >"$tmp/hc/.last_success"
+echo "$now" >"$tmp/hc/.loop_started"
+[ "$(health)" = 1 ] || fail "a fresh .loop_started hid an old last success (#1010)"
+echo "$now" >"$tmp/hc/.last_success"
+[ "$(health)" = 0 ] || fail "healthcheck fails right after a success: $(cat "$tmp/err")"
+
+# 15. backup_loop.sh at start (#1010): an overdue backup runs before the first sleep,
+# a recent one does not, and BACKUP_RUN_NOW on top of an overdue one runs only once.
+loop_start() { # $1: age of the last success in seconds; extra env as further args. Sets $runs.
+  rm -rf "$tmp/loop" && mkdir -p "$tmp/loop/store"
+  echo $(($(date +%s) - $1)) >"$tmp/loop/.last_success"
+  echo 1000 >"$tmp/loop/.loop_started"
+  shift
+  env PATH="$tmp/bin:$PATH" FAKE_DUMP_BYTES=1000 DATABASE_URL=postgres://x@localhost/x \
+    BACKUP_TARGET="$tmp/loop/store" BACKUP_ALLOW_PLAINTEXT=true BACKUP_TARGET_ANY=true \
+    BACKUP_MARKER="$tmp/loop/.last_success" BACKUP_HOUR=3 "$@" \
+    sh "$here/backup_loop.sh" >"$tmp/loop.out" 2>&1 &
+  pid=$!
+  i=0
+  while ! grep -q 'next backup in' "$tmp/loop.out" && [ "$i" -lt 100 ]; do sleep 0.1; i=$((i + 1)); done
+  grep -q 'next backup in' "$tmp/loop.out" || { kill "$pid"; fail "backup_loop.sh never got to sleep: $(cat "$tmp/loop.out")"; }
+  # Only what ran before the first sleep.
+  runs=$(sed '/next backup in/,$d' "$tmp/loop.out" | grep -c '"file":' || true)
+  kill -TERM "$pid"
+  wait "$pid" || true
+}
+loop_start $((25 * 3600))
+[ "$runs" = 1 ] || fail "an overdue backup should run before sleeping: $(cat "$tmp/loop.out")"
+[ "$(cat "$tmp/loop/.loop_started")" = 1000 ] || fail ".loop_started was overwritten"
+loop_start 3600
+[ "$runs" = 0 ] || fail "a recent success should not dump at start: $(cat "$tmp/loop.out")"
+loop_start $((25 * 3600)) BACKUP_RUN_NOW=true
+[ "$runs" = 1 ] || fail "BACKUP_RUN_NOW with an overdue backup should run once, ran $runs: $(cat "$tmp/loop.out")"
 
 echo "backup_selftest: ok"

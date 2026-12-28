@@ -157,6 +157,26 @@ export function reportTargetHref(r: ReportTargetLinks): string | null {
   return null;
 }
 
+/** Characters (code points) of a comment quoted in a report button's accessible name. */
+export const ADMIN_NAME_MAX = 40;
+
+/**
+ * What a report is about, for the accessible names of its buttons (#1009): the start of the comment, or the shop's
+ * or coffee's name. null when the target has been deleted.
+ */
+export function adminTargetName(r: {
+  comment: { body: string } | null;
+  shop: { name: string } | null;
+  coffee: { name: string } | null;
+}): string | null {
+  if (r.comment) {
+    const chars = [...r.comment.body.replace(/\s+/g, " ").trim()];
+    if (chars.length <= ADMIN_NAME_MAX) return chars.join("") || null;
+    return `${chars.slice(0, ADMIN_NAME_MAX).join("").trimEnd()}…`;
+  }
+  return r.shop?.name ?? r.coffee?.name ?? null;
+}
+
 /**
  * The open-report list after one is resolved: the API closes every open
  * report on the same target, so all their rows go. The total drops by

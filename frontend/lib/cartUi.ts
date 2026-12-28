@@ -77,3 +77,12 @@ export function cartStatus(
 export function noteFor<T extends { variantId: string }>(note: T | null, chosenId: string): T | null {
   return note?.variantId === chosenId ? note : null;
 }
+
+/**
+ * The line problem to keep after the buyer picks a new quantity on `lineId`:
+ * that line's error goes (the pick is the correction), another line's stays
+ * (#1007).
+ */
+export function problemAfterPick<T extends { line: string }>(problem: T | null, lineId: string): T | null {
+  return problem?.line === lineId ? null : problem;
+}

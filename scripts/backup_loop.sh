@@ -3,8 +3,10 @@
 # the compose `backup` service's command (#220). A failed run is logged and
 # retried the next night (a failure also pings BACKUP_PING_URL/fail from backup.sh,
 # and the compose healthcheck goes unhealthy after 26 h without a success); the
-# container keeps running. BACKUP_RUN_NOW=true also
-# runs one backup at start (to check the setup).
+# container keeps running. A start also runs one
+# backup at once when the last success is more than 24 h old (a host that is down
+# at BACKUP_HOUR would otherwise never back up, #1010), or when BACKUP_RUN_NOW=true
+# (to check the setup).
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 hour="${BACKUP_HOUR:-3}"
@@ -31,11 +33,26 @@ run() {
 # Strip a leading zero so arithmetic never reads "08" as octal.
 num() { n="${1#0}"; echo "${n:-0}"; }
 
-# Tells scripts/backup_healthcheck.sh when this container began (a new container gets a full window).
+# Is there a recorded success, and is it more than 24 h old?
+overdue() {
+  [ -n "${BACKUP_MARKER:-}" ] && [ -f "$BACKUP_MARKER" ] || return 1
+  last=$(cat "$BACKUP_MARKER" 2>/dev/null) || return 1
+  case "$last" in ""|*[!0-9]*) return 1 ;; esac
+  [ $(( $(date +%s) - last )) -gt 86400 ]
+}
+
+# Tells scripts/backup_healthcheck.sh when backups were first expected, for the time
+# before the first success. Written once: a restart must not open a new window (#1010).
 if [ -n "${BACKUP_MARKER:-}" ]; then
-  mkdir -p "$(dirname "$BACKUP_MARKER")" && date +%s >"$(dirname "$BACKUP_MARKER")/.loop_started"
+  started="$(dirname "$BACKUP_MARKER")/.loop_started"
+  [ -s "$started" ] || { mkdir -p "$(dirname "$BACKUP_MARKER")" && date +%s >"$started"; }
 fi
-if [ "${BACKUP_RUN_NOW:-false}" = "true" ]; then run; fi
+if [ "${BACKUP_RUN_NOW:-false}" = "true" ]; then
+  run
+elif overdue; then
+  echo "backup_loop: the last successful backup is more than 24h old, running one now"
+  run
+fi
 while :; do
   # Seconds since Taipei midnight (UTC+8, no DST), then until the next HH:00.
   now=$(TZ=UTC-8 date +%H:%M:%S)

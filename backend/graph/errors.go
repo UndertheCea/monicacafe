@@ -5,11 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"runtime/debug"
 	"strings"
 	"time"
 
 	"github.com/99designs/gqlgen/graphql"
 	"github.com/99designs/gqlgen/graphql/errcode"
+	chimiddleware "github.com/go-chi/chi/v5/middleware"
 	"github.com/vektah/gqlparser/v2/gqlerror"
 )
 
@@ -60,6 +62,10 @@ type apiError struct {
 	// available is the number of bags a cart line can still take, set when
 	// a cart write asks for more than that (#291).
 	available *int
+	// recovered marks the error RecoverFunc returns for a resolver panic:
+	// the panic was already reported, so the presenter doesn't report the
+	// same failure again as an internal error (#1005).
+	recovered bool
 }
 
 // errNotEnough: the cart asked for more bags than it can take; available is
@@ -194,8 +200,18 @@ func isTokenLimitError(e *gqlerror.Error) bool {
 	return e.Extensions["code"] == errcode.ParseFailed && strings.HasPrefix(e.Message, "exceeded token limit")
 }
 
-// RecoverFunc converts resolver panics into internal errors.
+// RecoverFunc converts resolver panics into internal errors. The log line
+// carries the stack, the field path and the request id, so a panic can be
+// found without an error reporter (#1005).
 func RecoverFunc(ctx context.Context, p any) error {
-	slog.ErrorContext(ctx, "graphql resolver panic", "panic", p)
-	return &apiError{code: CodeInternal, message: "internal server error"}
+	slog.ErrorContext(ctx, "graphql resolver panic", "panic", p, "path", graphql.GetPath(ctx).String(),
+		"request_id", chimiddleware.GetReqID(ctx), "stack", string(debug.Stack()))
+	return &apiError{code: CodeInternal, message: "internal server error", recovered: true}
+}
+
+// IsRecoveredPanic reports whether err is the error RecoverFunc returned for
+// a resolver panic (possibly wrapped by gqlgen).
+func IsRecoveredPanic(err error) bool {
+	var ae *apiError
+	return errors.As(err, &ae) && ae.recovered
 }

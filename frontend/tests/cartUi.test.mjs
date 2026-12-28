@@ -2,7 +2,16 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { addToCartMode, cartStatus, chosenQuantity, focusAfterReload, focusTargetAfterRemove, noteFor, quantityChanged } from "../lib/cartUi.ts";
+import {
+  addToCartMode,
+  cartStatus,
+  chosenQuantity,
+  focusAfterReload,
+  focusTargetAfterRemove,
+  noteFor,
+  problemAfterPick,
+  quantityChanged,
+} from "../lib/cartUi.ts";
 
 test("addToCartMode shows the sign-in link until the visitor is known to be signed in", () => {
   assert.equal(addToCartMode("loading"), "login");
@@ -68,4 +77,16 @@ test("noteFor shows an add's answer only under the option it was sent for (#959)
   const src = readFileSync(new URL("../components/cart/AddToCart.tsx", import.meta.url), "utf8");
   assert.match(src, /const note = noteFor\(lastNote, chosen\.id\);/);
   assert.equal(src.match(/variantId: chosen\.id,\s*kind: /g).length, 2);
+});
+
+test("problemAfterPick clears only the edited line's error (#1007)", () => {
+  const p = { line: "a", p: { key: "cart.err.tooMany" } };
+  assert.equal(problemAfterPick(p, "a"), null);
+  assert.equal(problemAfterPick(p, "b"), p);
+  assert.equal(problemAfterPick(null, "a"), null);
+});
+
+test("CartView's quantity picker clears that line's error (#1007)", () => {
+  const src = readFileSync(new URL("../components/cart/CartView.tsx", import.meta.url), "utf8");
+  assert.match(src, /setProblem\(\(p\) => problemAfterPick\(p, l\.id\)\)/);
 });

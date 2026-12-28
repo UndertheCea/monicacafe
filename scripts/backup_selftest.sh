@@ -274,12 +274,15 @@ echo "$now" >"$tmp/hc/.loop_started"
 echo "$now" >"$tmp/hc/.last_success"
 [ "$(health)" = 0 ] || fail "healthcheck fails right after a success: $(cat "$tmp/err")"
 
-# 15. backup_loop.sh at start (#1010): an overdue backup runs before the first sleep,
+# 15. backup_loop.sh at start (#1010, #1014): an overdue backup runs before the first sleep,
 # a recent one does not, and BACKUP_RUN_NOW on top of an overdue one runs only once.
-loop_start() { # $1: age of the last success in seconds; extra env as further args. Sets $runs.
+# $1: age of the last success in seconds, or "none" for no marker; extra env as
+# further args. $started_at: what .loop_started holds, empty for no file. Sets $runs.
+started_at=1000
+loop_start() {
   rm -rf "$tmp/loop" && mkdir -p "$tmp/loop/store"
-  echo $(($(date +%s) - $1)) >"$tmp/loop/.last_success"
-  echo 1000 >"$tmp/loop/.loop_started"
+  [ "$1" = none ] || echo $(($(date +%s) - $1)) >"$tmp/loop/.last_success"
+  [ -z "$started_at" ] || echo "$started_at" >"$tmp/loop/.loop_started"
   shift
   env PATH="$tmp/bin:$PATH" FAKE_DUMP_BYTES=1000 DATABASE_URL=postgres://x@localhost/x \
     BACKUP_TARGET="$tmp/loop/store" BACKUP_ALLOW_PLAINTEXT=true BACKUP_TARGET_ANY=true \
@@ -301,5 +304,15 @@ loop_start 3600
 [ "$runs" = 0 ] || fail "a recent success should not dump at start: $(cat "$tmp/loop.out")"
 loop_start $((25 * 3600)) BACKUP_RUN_NOW=true
 [ "$runs" = 1 ] || fail "BACKUP_RUN_NOW with an overdue backup should run once, ran $runs: $(cat "$tmp/loop.out")"
+# No success yet (#1014): the first start counts instead.
+started_at=$(($(date +%s) - 25 * 3600))
+loop_start none
+[ "$runs" = 1 ] || fail "a setup with no success for 25h should run once at start, ran $runs: $(cat "$tmp/loop.out")"
+started_at=$(date +%s)
+loop_start none
+[ "$runs" = 0 ] || fail "a new setup should not dump at start: $(cat "$tmp/loop.out")"
+started_at=""
+loop_start none
+[ "$runs" = 0 ] || fail "a first ever start should not dump at once: $(cat "$tmp/loop.out")"
 
 echo "backup_selftest: ok"

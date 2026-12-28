@@ -15,6 +15,35 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 161 — 2026-12-28 — baseline markers, backup catch-up, S3 key shape, scalar input errors, search / reserved-name Unicode, seller form guards (nine slices)
+PR: #TBD
+
+No session PR was open (dependabot's #892 only); no question has a new owner answer; #219, #223, #226 stay blocked. Nothing was
+pickable, so three Sonnet read-only audits (backend, frontend, infra) gave #1013–#1021; each was checked against the code before filing.
+
+### Shipped (one line per slice: area — what — key files)
+- #1013 cross-cutting — the 015 baseline marker also needs `shop_position` (it held at 012 and earlier); `migrate_selftest.sh` checks every
+  marker is false at every earlier version (failed on 015 before the fix).
+- #1014 cross-cutting — `backup_loop.sh` `overdue()` falls back to `.loop_started` before the first success; `backup_selftest.sh` cases. Sonnet.
+- #1015 backend — `config.Validate` refuses an `S3_ACCESS_KEY` with '/' or a space (SigV4 splits the credential at '/'); `.env.example`
+  names `openssl rand -hex 20`.
+- #1016 backend — `money.InputError` from `TWD.UnmarshalGQL`; `ErrorPresenter` answers BAD_USER_INPUT with the argument as `field`,
+  not INTERNAL + a report (`graph/scalar_input_test.go`, literals and variables, no DB).
+- #1017 backend — `IsReservedDisplayName` uses NFKD so accents drop ("Moni Café", "Adḿin"); `reserved_test.go` rows.
+- #1018 backend + frontend — `searchTerms` and `parseSearchParam` drop Cf characters except U+200D.
+- #1019 frontend — `HeaderSearch` asks through `confirmLeave` (`mayLeave` in `lib/dashboard/session.ts`, tested). Sonnet.
+- #1020 frontend — the card tile's aria-label is the name plus its printed lines (`tileLabel`). Sonnet.
+- #1021 frontend — `coffeeDetailsDirty` (cleared required field / unparseable number counts) drives unsaved + Save; an empty patch is never sent.
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, build, vet, `go test -race ./...` with integration tests on a local PostgreSQL 16 (`test_db.sh`); `migrate_selftest.sh`, `backup_selftest.sh`.
+- Frontend `tsc`, lint, `npm test` (742 pass), `npm run build`; `docker compose config`; `check_brief.sh`.
+- Not run: Docker stack / smoke / e2e (no Docker daemon; CI's `stack`); #1019–#1021 in a browser or screen reader (helper + source tests
+  only); shellcheck (not installed; CI runs it).
+
+### Decisions / deferred (anything the next session or the owner should know)
+- In-app Back / Forward isn't covered by the unsaved-changes prompt (only reload / close, links and now the header search); not filed.
+
 ## Session 160 — 2026-12-28 — panic logs, bcrypt length, cart error clearing, admin a11y, backup catch-up, CI image tags (seven slices)
 PR: #1012
 

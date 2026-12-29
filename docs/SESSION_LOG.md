@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 162 — 2026-12-29 — Back / Forward guard, form dirty state, name box sync, NFC text, admin search announcements (five slices)
-PR: #PRNUM
+PR: #1028
 
 No session PR was open (dependabot's #892 only); no question has a new owner answer; #219, #223, #226 stay blocked. Nothing was
 pickable, so three Sonnet read-only audits (backend, frontend, infra; infra found nothing) plus two gaps noted in Sessions 160–161

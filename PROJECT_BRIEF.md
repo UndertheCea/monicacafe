@@ -8,7 +8,7 @@ The order of the work ahead, and why, is in [`docs/ROADMAP.md`](docs/ROADMAP.md)
 Rewrite "Status", "Last session" and "Current focus" every session; keep this file under 250 lines
 (`scripts/check_brief.sh` enforces it in CI).
 
-Last updated: 2026-12-28 (after Session 161)
+Last updated: 2026-12-29 (after Session 162)
 
 ---
 
@@ -78,8 +78,8 @@ in the seller's case (#111, #294); on the coffee page it is plain. Rules for any
 
 ## Last session
 
-**Session 161**: baseline markers checked at every earlier version (#1013); backups catch up before a first success (#1014); S3 keys without '/' (#1015);
-bad TWD args → BAD_USER_INPUT (#1016); accented reserved names (#1017); format chars out of searches (#1018); header search, details-form dirty, tile labels (#1019–#1021).
+**Session 162**: Back / Forward asks before leaving unsaved seller forms (Navigation API, #1023); erased option fields leave a blank
+new-coffee form clean (#1024); /account name box follows a newer stored name (#1025); text stored NFC (#1026); /admin search counts read out (#1027).
 
 ## Current focus
 
@@ -89,7 +89,7 @@ bad TWD args → BAD_USER_INPUT (#1016); accented reserved names (#1017); format
    using `ReserveStock` in the order transaction and River for hold expiry; pay with `ecpay.CheckoutForm` / `ParseNotification` /
    `ParsePaymentInfo`, reconcile with `QueryTrade`. **#12** (commission) and **#201** (legal) gate payouts and launch.
 2. **Hosting waits on #199** (HTTPS compose #219, blocked; checklist in `docs/DEPLOY.md`). Then a `worker` service.
-3. Nothing pickable left; the next session audits again. In-app Back / Forward isn't guarded by the unsaved-changes prompt (not filed). Backup starts catch up when the last success (or first start) is > 24 h old (#1010, #1014). Nested searches cost a scan per shop (#1003). Restores use a read + list key kept off the server (#995). Backup keys need no read access (#985). Query limits count expanded fragments first (`expandsPast`, #978). Shop row locks after `LockShopForWrite` are NO KEY UPDATE (#965). `InTx` callbacks must be safe to re-run (#953). Sessions 43, 45–156 audited the code; option writes after `LockCoffee` take `LockVariant` first (#815). Stage 1 waits on
+3. Nothing pickable left; the next session audits again. Back / Forward is guarded only where the Navigation API exists (#1023). Backup starts catch up when the last success (or first start) is > 24 h old (#1010, #1014). Nested searches cost a scan per shop (#1003). Restores use a read + list key kept off the server (#995). Backup keys need no read access (#985). Query limits count expanded fragments first (`expandsPast`, #978). Shop row locks after `LockShopForWrite` are NO KEY UPDATE (#965). `InTx` callbacks must be safe to re-run (#953). Sessions 43, 45–156 audited the code; option writes after `LockCoffee` take `LockVariant` first (#815). Stage 1 waits on
    #219, #223, #226. Orders wait on #205; they take stock with `ReserveLines` (refuses non-public coffees, #326) and give it back with `ReleaseHold` (River job).
 4. Production: `TRUSTED_PROXIES` to the real proxies only; never publish :3000 / :4000 / :9100 (the BFF trusts X-Real-IP);
    `DB_MAX_CONNS` × API instances below `max_connections`; map tile provider (#10); owner: secret scanning + a branch

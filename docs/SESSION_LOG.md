@@ -15,6 +15,36 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 162 — 2026-12-29 — Back / Forward guard, form dirty state, name box sync, NFC text, admin search announcements (five slices)
+PR: #PRNUM
+
+No session PR was open (dependabot's #892 only); no question has a new owner answer; #219, #223, #226 stay blocked. Nothing was
+pickable, so three Sonnet read-only audits (backend, frontend, infra; infra found nothing) plus two gaps noted in Sessions 160–161
+gave #1023–#1027; each was checked against the code before filing.
+
+### Shipped (one line per slice: area — what — key files)
+- #1023 frontend — `useUnsavedChanges` cancels a Navigation API `traverse` to another page when the seller stays
+  (`shouldConfirmTraverse` in `lib/dashboard/session.ts`); no history entries pushed; browsers without the API unchanged.
+- #1024 frontend — `NewCoffeeForm`'s `fieldsDirty` comes from the named fields only (`namedFieldsTyped`): the form onChange saw stale
+  option rows, so typing then erasing a price left a blank form "unsaved". Restored drafts use it too. Sonnet.
+- #1025 frontend — `ProfileForm` follows a newer stored display name while the box is untouched (`followName` in `lib/auth/account.ts`),
+  so Save can't revert a rename made on another device. Sonnet.
+- #1026 backend — `cleanTextMode` and `cleanFlavorNotes` store NFC (decomposed "Narin\u0303o" now matches the NFKC-folded search);
+  full-width punctuation kept; table cases in `graph/helpers_test.go`.
+- #1027 frontend — /admin `Section` keeps an sr-only polite live region; users / shops fill it after a submitted search
+  (`searchResultCount` in `lib/moderation.ts`, `admin.searchFound`).
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, build, vet, `go test -race ./...` with integration tests on a local PostgreSQL 16 (`test_db.sh`).
+- Frontend `tsc`, lint, `npm test` (746 pass), `npm run build`; `check_brief.sh`.
+- The Navigation API mechanism (#1023) was checked in Playwright's Chromium on a test page (`cancelable=true`, `preventDefault` keeps
+  the page); not in the real dashboard. #1024, #1025, #1027 by helper + source tests only (no browser / screen reader).
+- Not run: Docker stack / smoke / e2e (no Docker daemon; CI's `stack`); shellcheck (CI runs it).
+
+### Decisions / deferred (anything the next session or the owner should know)
+- Rows stored before #1026 keep their bytes (no production data yet); a migration with `normalize(col, NFC)` would cover old dev rows.
+- Safari / Firefox versions without the Navigation API still leave on Back / Forward without asking (#1023).
+
 ## Session 161 — 2026-12-28 — baseline markers, backup catch-up, S3 key shape, scalar input errors, search / reserved-name Unicode, seller form guards (nine slices)
 PR: #1022
 

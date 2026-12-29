@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { Drawer } from "@/components/Drawer";
@@ -10,13 +12,14 @@ import { t, type Locale, type MessageKey } from "@/lib/i18n/core";
 import {
   REPORT_NOTE_MAX,
   REPORT_REASONS,
-  canReport,
   canSubmitReport,
   reportErrorKey,
   reportFailureShown,
+  reportView,
   type ReportReason,
 } from "@/lib/moderation";
 import { REPORT } from "@/lib/moderationQueries";
+import { authHref } from "@/lib/navMenu";
 
 const TITLE = { COMMENT: "report.titleComment", SHOP: "report.titleShop", COFFEE: "report.titleCoffee" } as const;
 
@@ -41,6 +44,7 @@ export function ReportButton({
   locale: Locale;
 }) {
   const { user, request } = useAuth();
+  const pathname = usePathname();
   const id = useId();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState<ReportReason | null>(null);
@@ -58,7 +62,9 @@ export function ReportButton({
     if (done) doneRef.current?.focus();
   }, [done]);
 
-  if (!canReport(user ? { id: user.id, shopId: user.shop?.id } : null, { authorId, shopId })) return null;
+  const view = reportView(user ? { id: user.id, shopId: user.shop?.id } : null, { authorId, shopId }, open);
+  if (view === "hidden") return null;
+  const signedOut = view === "signIn";
 
   const noteTooLong = [...note.trim()].length > REPORT_NOTE_MAX;
   // The draft (reason / note) stays until a report goes through; a failed
@@ -76,7 +82,7 @@ export function ReportButton({
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!canSubmitReport(reason, note) || busy || !reason) return;
+    if (signedOut || !canSubmitReport(reason, note) || busy || !reason) return;
     setBusy(true);
     setError(null);
     const sentIn = opening.current;
@@ -135,12 +141,22 @@ export function ReportButton({
             >
               {(p) => <Textarea {...p} value={note} onChange={(e) => (setNote(e.target.value), setError(null))} rows={3} />}
             </Field>
-            {error && (
+            {signedOut ? (
               <p role="alert" className="text-danger">
-                {t(locale, error.key, error.vars)}
+                {t(locale, "report.error.signIn")}{" "}
+                <Link href={authHref("/login", pathname)} className="font-semibold text-ink underline underline-offset-4">
+                  {t(locale, "nav.login")}
+                </Link>
               </p>
+            ) : (
+              error && (
+                <p role="alert" className="text-danger">
+                  {t(locale, error.key, error.vars)}
+                </p>
+              )
             )}
-            <Button type="submit" pending={busy} disabled={!canSubmitReport(reason, note)}>
+            {/* aria-disabled, not disabled: the focused button keeps focus when the session ends. */}
+            <Button type="submit" pending={busy} aria-disabled={signedOut || undefined} disabled={!canSubmitReport(reason, note)}>
               {busy ? t(locale, "report.sending") : t(locale, "report.submit")}
             </Button>
           </form>

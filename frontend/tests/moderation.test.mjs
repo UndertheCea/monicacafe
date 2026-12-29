@@ -16,6 +16,7 @@ import {
   auditActionKey,
   auditTargetKey,
   canReport,
+  reportView,
   canSubmitReport,
   reportFailureShown,
   isAdminViewer,
@@ -323,4 +324,17 @@ test("ReportButton: a late failure is dropped once the drawer closed (#956)", ()
   assert.match(src, /const close = \(\) => \{\s*opening\.current \+= 1;/);
   assert.match(src, /const sentIn = opening\.current;/);
   assert.match(src, /if \(!reportFailureShown\(sentIn, opening\.current\)\) return;/);
+});
+
+test("reportView: an open drawer stays when the session ends (#1033)", () => {
+  const me = { id: "u1", shopId: "s1" };
+  const cases = [
+    ["signed in", me, { authorId: "u2" }, false, "action"],
+    ["signed in, drawer open", me, { authorId: "u2" }, true, "action"],
+    ["own comment", me, { authorId: "u1" }, true, "hidden"],
+    ["own shop", me, { shopId: "s1" }, false, "hidden"],
+    ["signed out", null, { authorId: "u2" }, false, "hidden"],
+    ["signed out while open", null, { authorId: "u2" }, true, "signIn"],
+  ];
+  for (const [name, viewer, target, open, want] of cases) assert.equal(reportView(viewer, target, open), want, name);
 });

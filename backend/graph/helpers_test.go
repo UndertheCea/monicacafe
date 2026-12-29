@@ -175,6 +175,24 @@ func TestCleanFlavorNotes(t *testing.T) {
 	}
 }
 
+// Notes are stored composed, so a decomposed copy of a note is the same note (#1026).
+func TestCleanFlavorNotesNFC(t *testing.T) {
+	cases := []struct {
+		in   []string
+		want []string
+	}{
+		{[]string{"Cafe\u0301", "Caf\u00e9"}, []string{"Caf\u00e9"}},
+		{[]string{" Pin\u0303a "}, []string{"Pi\u00f1a"}},
+		{[]string{"莓果（熟）"}, []string{"莓果（熟）"}},
+	}
+	for _, c := range cases {
+		got, err := cleanFlavorNotes(c.in)
+		if err != nil || strings.Join(got, "|") != strings.Join(c.want, "|") {
+			t.Errorf("cleanFlavorNotes(%q) = %q, %v; want %q", c.in, got, err, c.want)
+		}
+	}
+}
+
 // A note holding a separator the dashboard splits on is refused (#666).
 func TestCleanFlavorNotesSeparators(t *testing.T) {
 	for _, tt := range []struct {
@@ -749,7 +767,7 @@ func TestCleanProvenance(t *testing.T) {
 		{"region too long", nil, s(strings.Repeat("區", 101)), "", "", "region"},
 		{"producer only a joiner", s("\u200d"), nil, "", "", "producer"},
 		{"region only a combining mark", nil, s(" \u0301 "), "", "", "region"},
-		{"accented producer", s("Jose\u0301"), nil, "Jose\u0301", "", ""},
+		{"accented producer", s("Jose\u0301"), nil, "Jos\u00e9", "", ""},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			p, r, err := cleanProvenance(tt.producer, tt.region)
@@ -969,7 +987,9 @@ func TestCleanText(t *testing.T) {
 		{"only variation selector", "\ufe0f", false, "", true},
 		{"only combining accents", "\u0301\u0301", false, "", true},
 		{"ZWJ around spaces", "\u200d \u200d", true, "", true},
-		{"accented letter", "e\u0301", false, "e\u0301", false},
+		{"accented letter composed (#1026)", "e\u0301", false, "\u00e9", false},
+		{"decomposed region composed (#1026)", "Narin\u0303o", true, "Nari\u00f1o", false},
+		{"full-width punctuation kept (#1026)", "（水洗）", false, "（水洗）", false},
 		{"too long", "abcdef", false, "", true},
 	}
 	for _, c := range cases {

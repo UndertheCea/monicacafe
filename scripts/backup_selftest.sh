@@ -315,4 +315,24 @@ started_at=""
 loop_start none
 [ "$runs" = 0 ] || fail "a first ever start should not dump at once: $(cat "$tmp/loop.out")"
 
+# 16. A tiny dump stored later the same day (a run while the database was empty) never
+# wins over that day's good one (#1037), in the daily slots and in the weekly one.
+days="$tmp/days"
+mkdir -p "$days"
+dump() { head -c "$2" /dev/zero >"$days/monicacafe_$1.dump"; }
+dump 20260104_030000_sun 1000 # a Sunday older than the 7 latest days: weekly keep only
+dump 20260104_140000_sun 10
+for d in 05_030000_mon 06_030000_tue 07_030000_wed 08_030000_thu 09_030000_fri 10_030000_sat; do
+  dump "202601$d" 1000
+done
+dump 20260112_030000_mon 1000 # "yesterday"
+dump 20260112_140000_mon 10
+[ "$(run 1000 BACKUP_TARGET="$days")" = 0 ] || fail "a normal run after a tiny dump failed: $(cat "$tmp/err")"
+[ -f "$days/monicacafe_20260112_030000_mon.dump" ] || fail "a 10-byte dump won over the same day's 1000-byte one (#1037)"
+[ -f "$days/monicacafe_20260104_030000_sun.dump" ] || fail "the weekly slot dropped Sunday's good dump (#1037)"
+# The new dump is kept even when it is the day's small one, next to the large one.
+[ "$(run 10 BACKUP_TARGET="$days" BACKUP_ACCEPT_SHRINK=true)" = 0 ] || fail "accepted shrink failed: $(cat "$tmp/err")"
+[ "$(find "$days" -name "monicacafe_$(TZ=UTC-8 date +%Y%m%d)_*.dump" | wc -l | tr -d ' ')" = 2 ] \
+  || fail "expected today's good and new dumps: $(ls "$days")"
+
 echo "backup_selftest: ok"

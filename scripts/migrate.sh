@@ -150,6 +150,8 @@ esac
 # By the clock, not by attempts: a host that drops packets makes each attempt
 # take connect_timeout, not a moment (#352).
 case "$wait_s" in ""|*[!0-9]*) die "MIGRATE_WAIT must be a number of seconds, got '$wait_s'" ;; esac
+# Leading zeros dropped: shell arithmetic reads "08" as bad octal and "010" as 8 (#1043).
+wait_s=${wait_s#"${wait_s%%[!0]*}"}; wait_s=${wait_s:-0}
 PGCONNECT_TIMEOUT="${PGCONNECT_TIMEOUT:-5}"; export PGCONNECT_TIMEOUT
 wait_start=$(date +%s)
 until q "SELECT 1" >/dev/null 2>&1; do

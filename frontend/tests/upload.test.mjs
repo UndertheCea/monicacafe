@@ -1,6 +1,7 @@
 // Image upload helpers (lib/dashboard/upload.ts). Run with `npm test`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { readFileSync } from "node:fs";
 import {
   appendImage,
   MAX_IMAGE_BYTES,
@@ -15,6 +16,7 @@ import {
   removeAt,
   scaledSize,
   uploadErrorKey,
+  uploadDoneKey,
 } from "../lib/dashboard/upload.ts";
 
 test("imageFileProblem", () => {
@@ -151,4 +153,21 @@ test("needsJpegFallback: only when WebP was asked for, something else came back,
   assert.equal(needsJpegFallback("image/webp", { type: "image/webp", size: big }), false, "WebP worked");
   assert.equal(needsJpegFallback("image/jpeg", { type: "image/jpeg", size: big }), false, "JPEG was asked for");
   assert.equal(needsJpegFallback("image/webp", null), false);
+});
+
+test("uploadDoneKey names what was saved (#1034)", () => {
+  assert.equal(uploadDoneKey("COFFEE_PHOTO"), "img.photoAdded");
+  assert.equal(uploadDoneKey("SHOP_LOGO"), "img.logoUpdated");
+  assert.equal(uploadDoneKey("SHOP_BANNER"), "img.bannerUpdated");
+});
+
+test("a finished upload is announced in a status region that stays mounted, cleared on the next pick (#1034)", () => {
+  const read = (f) => readFileSync(new URL(`../components/dashboard/${f}`, import.meta.url), "utf8");
+  assert.match(read("ImageUploader.tsx"), /if \(!chosen\) return;\s*onPick\?\.\(\);/);
+  for (const [f, set] of [["CoffeeGallery.tsx", "setAnnounced"], ["ShopImages.tsx", "setUploaded"]]) {
+    const src = read(f);
+    assert.match(src, /<p role="status" className="sr-only">/, f);
+    assert.match(src, new RegExp(`onPick=\\{\\(\\) => ${set}\\(null\\)\\}`), f);
+    assert.match(src, new RegExp(`await save\\(.*\\);[\\s\\S]*?${set}\\(.*uploadDoneKey\\(`), f);
+  }
 });

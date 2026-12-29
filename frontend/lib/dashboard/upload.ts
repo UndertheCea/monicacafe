@@ -124,3 +124,9 @@ export function appendImage(list: readonly string[], item: string, max = MAX_COF
 export function galleryLocked(saving: boolean, uploading: boolean, count: number, max = MAX_COFFEE_IMAGES): boolean {
   return saving || (uploading && count < max);
 }
+
+/** What a polite status region says once an upload is saved (#1034). */
+export function uploadDoneKey(kind: "SHOP_LOGO" | "SHOP_BANNER" | "COFFEE_PHOTO"): "img.logoUpdated" | "img.bannerUpdated" | "img.photoAdded" {
+  if (kind === "SHOP_LOGO") return "img.logoUpdated";
+  return kind === "SHOP_BANNER" ? "img.bannerUpdated" : "img.photoAdded";
+}

@@ -5,7 +5,7 @@ import { photoChangeError, type DashWriteError } from "@/lib/dashboard/writeErro
 import { toApiError } from "@/lib/graphql";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { UPDATE_COFFEE, type EditableCoffee } from "@/lib/dashboard/queries";
-import { MAX_COFFEE_IMAGES, appendImage, galleryLocked, moveItem, removeAt } from "@/lib/dashboard/upload";
+import { MAX_COFFEE_IMAGES, appendImage, galleryLocked, moveItem, removeAt, uploadDoneKey } from "@/lib/dashboard/upload";
 import { photoMoveStatus, type MoveStatus } from "@/lib/dashboard/moveStatus";
 import { pickFields } from "@/lib/dashboard/editorState";
 import { t, type Locale } from "@/lib/i18n/core";
@@ -26,7 +26,9 @@ export function CoffeeGallery({
   const { request } = useAuth();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<DashWriteError | null>(null);
-  const [moved, setMoved] = useState<MoveStatus | null>(null); // screen-reader announcement of a photo reorder (#710)
+  // Screen-reader announcement of a photo reorder (#710) or a finished upload (#1034): the uploader can't hold it,
+  // the last allowed photo unmounts it.
+  const [announced, setAnnounced] = useState<MoveStatus | { key: ReturnType<typeof uploadDoneKey>; vars?: undefined } | null>(null);
   const [uploading, setUploading] = useState(false);
   const urls = coffee.imageUrls;
   // The uploader's callback outlives the render that created it: read the newest list from here (#388).
@@ -74,9 +76,9 @@ export function CoffeeGallery({
   // the first or last place disables that arrow: focus goes to its other one.
   async function move(src: string, from: number, to: number) {
     if (locked) return;
-    setMoved(null);
+    setAnnounced(null);
     const ok = await change(moveItem(urls, from, to));
-    if (ok) setMoved(photoMoveStatus(to, urls.length)); // on failure the error alert speaks (#710)
+    if (ok) setAnnounced(photoMoveStatus(to, urls.length)); // on failure the error alert speaks (#710)
     focusRowToggle(src, "[data-move]");
   }
 
@@ -84,7 +86,7 @@ export function CoffeeGallery({
     <Card as="section" aria-labelledby={`gallery-${coffee.id}`} className="p-4 sm:p-6">
       <h3 ref={heading} id={`gallery-${coffee.id}`} tabIndex={-1} className="font-bold text-ink">{t(locale, "img.galleryTitle")}</h3>
       <p role="status" className="sr-only">
-        {moved && t(locale, moved.key, moved.vars)}
+        {announced && t(locale, announced.key, announced.vars)}
       </p>
       <p className="mt-1 text-sm text-muted">{t(locale, "img.galleryHint", { max: MAX_COFFEE_IMAGES })}</p>
       {urls.length > 0 && (
@@ -151,10 +153,12 @@ export function CoffeeGallery({
             locale={locale}
             disabled={busy}
             onBusyChange={setUploading}
+            onPick={() => setAnnounced(null)}
             label={t(locale, "img.addPhoto")}
             onUploaded={async (u) => {
               await save(appendImage(latest.current, u));
               setError(null); // an old "couldn't save" goes once a save succeeds (#643)
+              setAnnounced({ key: uploadDoneKey("COFFEE_PHOTO") });
             }}
           />
         ) : (

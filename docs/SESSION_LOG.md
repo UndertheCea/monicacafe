@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 164 — 2026-12-29 — seller sign-out view, filter lengths after cleaning, ECPay failed-trade amount, zero-padded script numbers, reference_gaps flags, search test flake (six slices)
-PR: #TBD
+PR: #1046
 
 No session PR was open (dependabot's #892 only); no question has a new owner answer; #219, #223, #226 stay blocked. Nothing was
 pickable, so four Sonnet read-only audits (backend, frontend, infra, then a targeted round on admin / worker / storage / CSP / scripts)

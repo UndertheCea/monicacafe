@@ -8,6 +8,7 @@ import {
   parseDraft,
   sellerSessionView,
   shouldConfirmLeave,
+  shouldConfirmTraverse,
 } from "../lib/dashboard/session.ts";
 
 test("sellerSessionView keeps a form that had a session", () => {
@@ -58,4 +59,22 @@ test("drafts: key per user, empty drafts aren't kept, malformed ones are dropped
   for (const bad of [null, "", "{", "[]", '{"fields":[],"rows":[]}', '{"fields":{"a":1},"rows":[]}', '{"fields":{},"rows":[{"grind":1}]}']) {
     assert.equal(parseDraft(bad), null, String(bad));
   }
+});
+
+test("shouldConfirmTraverse: only a cancelable Back / Forward to another page while dirty (#1023)", () => {
+  const cur = "http://localhost/dashboard/coffees/1";
+  const ev = (o) => ({ navigationType: "traverse", cancelable: true, hashChange: false, destination: "http://localhost/dashboard", ...o });
+  const cases = [
+    [1, ev({}), true],
+    [0, ev({}), false],
+    [2, ev({ cancelable: false }), false],
+    [1, ev({ navigationType: "push" }), false],
+    [1, ev({ navigationType: "reload" }), false],
+    [1, ev({ hashChange: true, destination: cur + "#notes" }), false],
+    [1, ev({ destination: cur }), false],
+    [1, ev({ destination: cur + "?tab=options" }), true],
+    [1, ev({ destination: "https://example.com/" }), false],
+    [1, ev({ destination: "" }), false],
+  ];
+  for (const [dirty, e, want] of cases) assert.equal(shouldConfirmTraverse(dirty, e, cur), want, JSON.stringify([dirty, e]));
 });

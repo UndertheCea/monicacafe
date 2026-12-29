@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import type { SessionUser } from "@/lib/auth/session";
-import { mayLeave, sellerSessionView, shouldConfirmLeave } from "@/lib/dashboard/session";
+import { mayLeave, sellerSessionView, shouldConfirmLeave, shouldConfirmTraverse } from "@/lib/dashboard/session";
 
 /**
  * useAuth() for dashboard forms (#228): when the session ends while a form is
@@ -43,6 +43,30 @@ function onClickCapture(e: MouseEvent) {
   }
 }
 
+// The slice of the Navigation API's navigate event the Back / Forward guard
+// reads (#1023); TypeScript's DOM types may not carry `navigation` yet.
+interface TraverseEvent extends Event {
+  navigationType: string;
+  cancelable: boolean;
+  hashChange: boolean;
+  destination: { url: string };
+}
+type NavigationLike = EventTarget;
+
+function navigationApi(): NavigationLike | null {
+  return (window as unknown as { navigation?: NavigationLike }).navigation ?? null;
+}
+
+function onNavigate(event: Event) {
+  const e = event as TraverseEvent;
+  const ask = shouldConfirmTraverse(
+    dirtyForms.size,
+    { navigationType: e.navigationType, cancelable: e.cancelable, hashChange: e.hashChange, destination: e.destination?.url ?? "" },
+    window.location.href,
+  );
+  if (ask && !window.confirm(messageText)) e.preventDefault();
+}
+
 /**
  * The link guard's question for code that navigates with router.push (#1019):
  * false when a form is dirty and the user chooses to stay.
@@ -54,8 +78,10 @@ export function confirmLeave(href: string): boolean {
 /**
  * Asks before leaving a form with unsaved changes (#228): the browser's own
  * prompt on reload / close, and a confirm() on in-app links (dashboard, header
- * drawer). router.push isn't intercepted: the form's own submit relies on that,
- * and other callers that leave the page use confirmLeave().
+ * drawer), and on Back / Forward where the browser has the Navigation API
+ * (#1023; elsewhere those still leave unasked). router.push isn't
+ * intercepted: the form's own submit relies on that, and other callers that
+ * leave the page use confirmLeave().
  */
 export function useUnsavedChanges(dirty: boolean, message: string) {
   useEffect(() => {
@@ -65,6 +91,7 @@ export function useUnsavedChanges(dirty: boolean, message: string) {
     if (dirtyForms.size === 0) {
       window.addEventListener("beforeunload", onBeforeUnload);
       document.addEventListener("click", onClickCapture, true);
+      navigationApi()?.addEventListener("navigate", onNavigate);
     }
     dirtyForms.add(id);
     return () => {
@@ -72,6 +99,7 @@ export function useUnsavedChanges(dirty: boolean, message: string) {
       if (dirtyForms.size === 0) {
         window.removeEventListener("beforeunload", onBeforeUnload);
         document.removeEventListener("click", onClickCapture, true);
+        navigationApi()?.removeEventListener("navigate", onNavigate);
       }
     };
   }, [dirty, message]);

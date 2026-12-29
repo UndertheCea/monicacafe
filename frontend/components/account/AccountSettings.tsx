@@ -16,6 +16,7 @@ import {
   cleanDisplayName,
   displayNameChanged,
   deleteAccountErrorKey,
+  followName,
   passwordChangeProblem,
   passwordErrorKey,
 } from "@/lib/auth/account";
@@ -128,6 +129,16 @@ function ProfileForm({ locale }: { locale: Locale }) {
   const { user, request, reload } = useAuth();
   const [name, setName] = useState(user?.displayName ?? "");
   const latestName = useRef(name);
+  // The stored name the box last saw: it can change under an open form (refresh, a rename elsewhere; #1025).
+  const [synced, setSynced] = useState(user?.displayName ?? "");
+  if (user?.displayName !== undefined && user.displayName !== synced) {
+    setSynced(user.displayName);
+    setName(followName(name, synced, user.displayName));
+  }
+  // A followed name bypasses onChange, so onSubmit's after-save check (#895) is told here.
+  useEffect(() => {
+    latestName.current = name;
+  }, [name]);
   const [busy, setBusy] = useState(false);
   const fe = useFormErrors<"displayName">("profile", PROFILE_ORDER);
   const [saved, setSaved] = useState(false);

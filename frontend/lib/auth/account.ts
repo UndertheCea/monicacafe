@@ -29,6 +29,11 @@ export function displayNameChanged(clean: string, current: string | undefined): 
   return clean !== current;
 }
 
+/** The display-name box after the stored name moves from prev to next: an untouched box follows it, an edited one stays (#1025). */
+export function followName(typed: string, prev: string, next: string): string {
+  return typed === prev ? next : typed;
+}
+
 /** Message key for a backend error from changePassword. */
 export function passwordErrorKey(
   code: string,

@@ -147,3 +147,17 @@ test("sign out everywhere: the wait when rate limited, else unavailable / try ag
     assert.deepEqual(sessionsErrorMessage(code), { key: "account.error.sessions" }, code);
   }
 });
+
+test("the display-name box follows the stored name only while untouched (#1025)", async () => {
+  const { followName } = await import("../lib/auth/account.ts");
+  const cases = [
+    ["Mei", "Mei", "Mei Lin", "Mei Lin"],
+    ["Mei L", "Mei", "Mei Lin", "Mei L"],
+    ["", "Mei", "Mei Lin", ""],
+    ["", "", "Mei", "Mei"],
+    ["Mei Lin", "Mei", "Mei Lin", "Mei Lin"],
+  ];
+  for (const [typed, prev, next, want] of cases) {
+    assert.equal(followName(typed, prev, next), want, `${typed} ${prev} -> ${next}`);
+  }
+});

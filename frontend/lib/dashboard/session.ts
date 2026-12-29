@@ -95,6 +95,11 @@ export function makeDraft(entries: Iterable<[string, unknown]>, rows: CoffeeDraf
   return { fields, rows: rows.map((r) => ({ ...r })) };
 }
 
+/** Whether the form's named (uncontrolled) fields hold anything typed; option rows are checked on their own (#1024). */
+export function namedFieldsTyped(entries: Iterable<[string, unknown]>): boolean {
+  return !isEmptyDraft(makeDraft(entries, []));
+}
+
 /** Parses a stored draft; anything malformed or empty is null. */
 export function parseDraft(raw: string | null): CoffeeDraft | null {
   if (!raw) return null;

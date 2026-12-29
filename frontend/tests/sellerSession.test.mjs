@@ -5,6 +5,7 @@ import {
   draftKey,
   isEmptyDraft,
   makeDraft,
+  namedFieldsTyped,
   parseDraft,
   sellerSessionView,
   shouldConfirmLeave,
@@ -77,4 +78,17 @@ test("shouldConfirmTraverse: only a cancelable Back / Forward to another page wh
     [1, ev({ destination: "" }), false],
   ];
   for (const [dirty, e, want] of cases) assert.equal(shouldConfirmTraverse(dirty, e, cur), want, JSON.stringify([dirty, e]));
+});
+
+test("namedFieldsTyped looks only at the named fields, so a cleared form is clean again (#1024)", () => {
+  const cases = [
+    [[], false],
+    [[["name", ""], ["roast", ""], ["notes", "  "]], false],
+    [[["name", ""], ["photo", {}]], false],
+    [[["name", "Yirgacheffe"]], true],
+    [[["name", ""], ["roast", "LIGHT"]], true],
+  ];
+  for (const [entries, want] of cases) {
+    assert.equal(namedFieldsTyped(entries), want, JSON.stringify(entries));
+  }
 });

@@ -21,7 +21,7 @@ import {
 import { query, toApiError } from "@/lib/graphql";
 import { dashWriteError } from "@/lib/dashboard/writeError";
 import { MAX_COFFEES_PER_SHOP } from "@/lib/dashboard/duplicateCoffee";
-import { draftKey, isEmptyDraft, makeDraft, parseDraft } from "@/lib/dashboard/session";
+import { draftKey, isEmptyDraft, makeDraft, namedFieldsTyped, parseDraft } from "@/lib/dashboard/session";
 import { capInput } from "@/lib/textInput";
 import { pick, t, type Locale, type MessageKey } from "@/lib/i18n/core";
 import { nextLoadKey } from "@/lib/retry";
@@ -168,7 +168,7 @@ export function NewCoffeeForm({ locale }: { locale: Locale }) {
         setRowKeys(newKeys(d.rows.length));
       }
       setFilled(filledOptionalCount(optionalFromForm(new FormData(form))));
-      setFieldsDirty(true);
+      setFieldsDirty(namedFieldsTyped(new FormData(form).entries()));
       setRestored(true);
     },
     [key],
@@ -342,7 +342,9 @@ export function NewCoffeeForm({ locale }: { locale: Locale }) {
         onSubmit={onSubmit}
         onChange={(e) => {
           setFilled(filledOptionalCount(optionalFromForm(new FormData(e.currentTarget))));
-          setFieldsDirty(persist(e.currentTarget, rows));
+          persist(e.currentTarget, rows);
+          // Not persist's answer: on an option-row keystroke `rows` is still the old value (#1024).
+          setFieldsDirty(namedFieldsTyped(new FormData(e.currentTarget).entries()));
           // The named inputs share the details fields' names: editing one clears its error.
           const name = (e.target as unknown as { name?: string }).name;
           if (name) fe.clearField(name as CoffeeFieldKey);

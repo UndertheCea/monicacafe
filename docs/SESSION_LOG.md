@@ -15,6 +15,35 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 164 — 2026-12-29 — seller sign-out view, filter lengths after cleaning, ECPay failed-trade amount, zero-padded script numbers, reference_gaps flags, search test flake (six slices)
+PR: #TBD
+
+No session PR was open (dependabot's #892 only); no question has a new owner answer; #219, #223, #226 stay blocked. Nothing was
+pickable, so four Sonnet read-only audits (backend, frontend, infra, then a targeted round on admin / worker / storage / CSP / scripts)
+gave #1040–#1044; each was checked against the code before filing. #1045 is a test flake the race run hit. Six slices,
+not more: the audits found nothing else real.
+
+### Shipped (one line per slice: area — what — key files)
+- #1040 frontend — `sellerSessionView(status, hadSession, signedOut)`: after a deliberate sign-out (this tab, another tab, bfcache
+  restore) seller forms show `LoginNeeded`, not the locked form with the seller's data and email (`lib/dashboard/session.ts`, `useSellerSession`).
+- #1041 backend — `boundedFilterText`: `coffees(filter:{flavorNote})` and `shops(city:)` caps are measured after `filterText` (`graph/helpers.go`).
+- #1042 backend — ECPay `parseTrade` accepts TradeAmt 0 / empty only for a failed status (Amount 0); paid / unpaid keep NT$1+ (`ecpay/query.go`).
+- #1043 cross-cutting — `backup_healthcheck.sh` / `migrate.sh` drop leading zeros ("08" aborted, "010" was octal 8); `backup_selftest.sh` case.
+- #1044 cross-cutting — `reference_gaps.sh` exits 2 with a usage line on any argument other than `--strict`.
+- #1045 backend — `TestCoffeeSearch` run token is letters only (a UnixNano holding "2024" matched the harvest-year case by name).
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, build, vet, `go test -race ./...` with integration tests on a local PostgreSQL 16 (`test_db.sh`): all pass but
+  `TestCoffeeSearch`, which flaked (#1045) and then passed 3 times after the fix; `migrate_selftest.sh`;
+  `backup_selftest.sh`; `migrate.sh` with `MIGRATE_WAIT=08`; `reference_gaps.sh` arguments by hand.
+- Frontend `tsc`, lint, `npm test` (754 pass), `npm run build`; `docker compose config`; `check_brief.sh`.
+- Not run: Docker stack / smoke / e2e (CI's `stack`); #1040 in a browser (no screenshots: no visual change, an existing view is reused).
+- #1042 rests on ECPay's reported reply for an unknown trade (status 10200047, TradeAmt 0); not checked against ECPay's stage server.
+
+### Decisions / deferred (anything the next session or the owner should know)
+- #1040: a sign-out from another tab now drops unsaved edits in that tab's seller form too (the new-coffee draft stays in sessionStorage).
+- Not filed: `seed_dev.sql` re-run resets demo coffees' details by design (dev-only fixed rows).
+
 ## Session 163 — 2026-12-29 — NFC filters + migration, archived-coffee reports, self-suspend IDs, report drawer sign-in, upload announcements, coordinate / password field errors, backup retention, CSP report limit (ten slices)
 PR: #1039
 

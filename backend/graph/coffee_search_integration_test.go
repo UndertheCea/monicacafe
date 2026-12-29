@@ -13,7 +13,9 @@ import (
 // Requires TEST_DATABASE_URL.
 func TestCoffeeSearch(t *testing.T) {
 	url, _ := newTestServer(t)
-	run := fmt.Sprintf("%d", time.Now().UnixNano())
+	// Letters only: a digit run in the names (coffee, shop, slug) could hold
+	// "2024" and match the harvest-year search below (#1045).
+	run := strings.Map(func(r rune) rune { return 'a' + (r - '0') }, fmt.Sprintf("%d", time.Now().UnixNano()))
 	tok := "tok" + run // in every coffee name: isolates this run's coffees
 	seller, _ := register(t, url, "search+"+run+"@example.com")
 	anon := &gqlClient{t: t, url: url}

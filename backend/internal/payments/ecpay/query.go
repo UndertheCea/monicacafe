@@ -38,8 +38,8 @@ type Trade struct {
 	MerchantTradeNo string
 	TradeNo         string // ECPay's; empty until the buyer reached ECPay's page
 	Status          TradeStatus
-	RawStatus       string // TradeStatus as sent, for logs
-	Amount          money.TWD
+	RawStatus       string    // TradeStatus as sent, for logs
+	Amount          money.TWD // 0 only for a failed trade that ECPay reports without one (#1042)
 	PaymentType     string
 	TradeDate       time.Time
 	PaymentDate     time.Time // zero while unpaid
@@ -146,7 +146,12 @@ func (m Merchant) parseTrade(body, merchantTradeNo string) (Trade, error) {
 	default:
 		t.Status = TradeFailed
 	}
-	if t.Amount, err = parseAmount(p["TradeAmt"]); err != nil {
+	// A trade ECPay never saw (the buyer didn't reach its page) can come back
+	// failed with TradeAmt 0 or none; that is still an answer, so the order's
+	// stock hold can be released (#1042). Paid and unpaid trades keep NT$1+.
+	if raw := p["TradeAmt"]; t.Status == TradeFailed && (raw == "" || strings.Trim(raw, "0") == "") {
+		t.Amount = 0
+	} else if t.Amount, err = parseAmount(raw); err != nil {
 		return Trade{}, queryErr("%v", err)
 	}
 	if t.TradeDate, err = parseDate("TradeDate", p["TradeDate"]); err != nil {

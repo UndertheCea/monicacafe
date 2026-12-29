@@ -1407,6 +1407,46 @@ func TestValidateRefs(t *testing.T) {
 	}
 }
 
+// Filter lengths are measured on the cleaned value (#1041).
+func TestBoundedFilterText(t *testing.T) {
+	note30 := strings.Repeat("a", 29) + "é"
+	for _, tc := range []struct {
+		name string
+		in   string
+		max  int
+		ok   bool
+		want string
+	}{
+		{"composed at the cap", note30, 30, true, note30},
+		{"decomposed, at the cap once composed", strings.Repeat("a", 29) + "e\u0301", 30, true, note30},
+		{"spaces and zero-width space around", "  \u200b" + note30 + "\ufeff ", 30, true, note30},
+		{"one over", strings.Repeat("a", 31), 30, false, ""},
+		{"blank is no filter", " \u200b ", 30, true, ""},
+		{"city at the cap with spaces", " " + strings.Repeat("台", 40) + " ", 40, true, strings.Repeat("台", 40)},
+		{"city one over", strings.Repeat("台", 41), 40, false, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := boundedFilterText("flavorNote", tc.in, tc.max)
+			if !tc.ok {
+				if err == nil {
+					t.Fatalf("got %v, want an error", got)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("error %v", err)
+			}
+			if (got == nil) != (tc.want == "") || (got != nil && *got != tc.want) {
+				t.Fatalf("got %v, want %q", got, tc.want)
+			}
+		})
+	}
+	long := strings.Repeat("a", 29) + "e\u0301"
+	if f, err := storeFilter(&model.CoffeeFilter{FlavorNote: &long}); err != nil || f.FlavorNote == nil || *f.FlavorNote != note30 {
+		t.Fatalf("storeFilter flavorNote = %v, %v", f.FlavorNote, err)
+	}
+}
+
 // Exact-match filter values are cleaned the way stored text is (#1029).
 func TestFilterText(t *testing.T) {
 	for _, tc := range []struct {

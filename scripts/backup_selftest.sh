@@ -273,6 +273,12 @@ echo "$now" >"$tmp/hc/.loop_started"
 [ "$(health)" = 1 ] || fail "a fresh .loop_started hid an old last success (#1010)"
 echo "$now" >"$tmp/hc/.last_success"
 [ "$(health)" = 0 ] || fail "healthcheck fails right after a success: $(cat "$tmp/err")"
+# A zero-padded limit is decimal, not octal (#1043): "08" works, "010" is 10 h, not 8.
+echo $((now - 9 * 3600)) >"$tmp/hc/.last_success"
+[ "$(BACKUP_MAX_AGE_HOURS=08 health)" = 1 ] || fail "BACKUP_MAX_AGE_HOURS=08 passed a 9 h old backup"
+grep -q 'limit 8h' "$tmp/err" || fail "BACKUP_MAX_AGE_HOURS=08 misread: $(cat "$tmp/err")"
+[ "$(BACKUP_MAX_AGE_HOURS=010 health)" = 0 ] || fail "BACKUP_MAX_AGE_HOURS=010 read as octal 8: $(cat "$tmp/err")"
+echo "$now" >"$tmp/hc/.last_success"
 
 # 15. backup_loop.sh at start (#1010, #1014): an overdue backup runs before the first sleep,
 # a recent one does not, and BACKUP_RUN_NOW on top of an overdue one runs only once.

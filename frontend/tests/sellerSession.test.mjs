@@ -23,6 +23,14 @@ test("sellerSessionView keeps a form that had a session", () => {
   for (const [status, had, want] of cases) assert.equal(sellerSessionView(status, had), want, `${status}/${had}`);
 });
 
+test("sellerSessionView: a deliberate sign-out shows the login prompt, not the locked form (#1040)", () => {
+  assert.equal(sellerSessionView("anonymous", true, true), "login");
+  assert.equal(sellerSessionView("anonymous", false, true), "login");
+  assert.equal(sellerSessionView("anonymous", true, false), "locked");
+  assert.equal(sellerSessionView("authenticated", true, true), "open");
+  assert.equal(sellerSessionView("loading", true, true), "loading");
+});
+
 test("shouldConfirmLeave: only plain same-origin navigations to another page", () => {
   const cur = "https://moni.cafe/dashboard/coffees/new";
   const cases = [

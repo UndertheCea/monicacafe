@@ -16,7 +16,13 @@ set -euo pipefail
 
 url="${DATABASE_URL:-postgres://monica:monica_secret@localhost:5432/monicacafe}"
 strict=false
-[[ "${1:-}" == "--strict" ]] && strict=true
+# A misspelt flag (--strcit) is an error, not a silent report-only run that a
+# CI step would take as passing (#1044).
+case "$#:${1:-}" in
+  0:) ;;
+  1:--strict) strict=true ;;
+  *) echo "reference_gaps: usage: $0 [--strict]" >&2; exit 2 ;;
+esac
 
 # Assigned first, so a database psql can't reach stops here with psql's own
 # error and status instead of reading as "no reference seed" (#650).

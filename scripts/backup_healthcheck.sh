@@ -12,6 +12,8 @@ marker="${BACKUP_MARKER:-/backups/.last_success}"
 started="$(dirname "$marker")/.loop_started"
 max_hours="${BACKUP_MAX_AGE_HOURS:-26}"
 case "$max_hours" in ""|*[!0-9]*) echo "backup_healthcheck: BACKUP_MAX_AGE_HOURS must be a whole number" >&2; exit 1 ;; esac
+# Leading zeros dropped: shell arithmetic reads "08" as bad octal and "010" as 8 (#1043).
+max_hours=${max_hours#"${max_hours%%[!0]*}"}; max_hours=${max_hours:-0}
 
 f="$marker"
 [ -f "$f" ] || f="$started"

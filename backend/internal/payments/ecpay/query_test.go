@@ -79,6 +79,17 @@ func TestParseTrade(t *testing.T) {
 		{"paid", queryReply(nil), "", TradePaid},
 		{"unpaid", queryReply(func(p map[string]string) { p["TradeStatus"] = "0"; p["PaymentDate"] = ""; p["TradeNo"] = "" }), "", TradeUnpaid},
 		{"failed", queryReply(func(p map[string]string) { p["TradeStatus"] = "10200095"; p["PaymentDate"] = "" }), "", TradeFailed},
+		{"failed, unknown trade, amount 0", queryReply(func(p map[string]string) {
+			p["TradeStatus"] = "10200047"
+			p["TradeAmt"] = "0"
+			p["TradeNo"] = ""
+			p["TradeDate"] = ""
+			p["PaymentDate"] = ""
+		}), "", TradeFailed},
+		{"failed, no amount", queryReply(func(p map[string]string) { p["TradeStatus"] = "10200047"; p["TradeAmt"] = ""; p["PaymentDate"] = "" }), "", TradeFailed},
+		{"failed, bad amount", queryReply(func(p map[string]string) { p["TradeStatus"] = "10200047"; p["TradeAmt"] = "-1"; p["PaymentDate"] = "" }), "TradeAmt", 0},
+		{"paid, amount 0", queryReply(func(p map[string]string) { p["TradeAmt"] = "0" }), "TradeAmt", 0},
+		{"unpaid, amount 0", queryReply(func(p map[string]string) { p["TradeStatus"] = "0"; p["TradeAmt"] = "0"; p["PaymentDate"] = "" }), "TradeAmt", 0},
 		{"forged", queryReply(func(p map[string]string) { p["CheckMacValue"] = strings.Repeat("A", 64) }), "CheckMacValue", 0},
 		{"unsigned", queryReply(func(p map[string]string) { p["CheckMacValue"] = "" }), "CheckMacValue", 0},
 		{"error text", "CheckMacValue Error", "CheckMacValue", 0},

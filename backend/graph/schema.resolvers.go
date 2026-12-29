@@ -1770,7 +1770,10 @@ func (r *queryResolver) Shops(ctx context.Context, city *string, search *string,
 	if city != nil && utf8.RuneCountInString(*city) > maxCityLen {
 		return nil, errBadInput("city", fmt.Sprintf("city must be at most %d characters", maxCityLen))
 	}
-	f := store.ShopFilter{City: city}
+	f := store.ShopFilter{}
+	if city != nil {
+		f.City = filterText(*city) // as stored (#1029)
+	}
 	if search != nil {
 		if f.SearchTerms, err = searchTerms(*search); err != nil {
 			return nil, err

@@ -1233,6 +1233,18 @@ func searchTerms(s string) ([]string, error) {
 	return out, nil
 }
 
+// filterText cleans an exact-match filter value (flavorNote, city) the way
+// stored text is cleaned: format characters dropped as in searchTerms, trimmed
+// and NFC-composed as cleanTextMode stores it (#1026), so a decomposed "Cafe\u0301"
+// or a pasted zero-width space still matches (#1029). Blank means no filter.
+func filterText(s string) *string {
+	s = norm.NFC.String(strings.TrimSpace(strings.Map(dropFormatRune, s)))
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+
 // dropFormatRune removes format (Cf) characters other than the zero-width
 // joiner from a search: a zero-width space or bidi mark pasted with a word can
 // match nothing, because stored text refuses them (badTextRune), and a lone
@@ -1300,9 +1312,7 @@ func storeFilter(f *model.CoffeeFilter) (store.CoffeeFilter, error) {
 		if utf8.RuneCountInString(*f.FlavorNote) > maxFlavorNoteLen {
 			return out, errBadInput("flavorNote", fmt.Sprintf("flavorNote must be at most %d characters", maxFlavorNoteLen))
 		}
-		if note := strings.TrimSpace(*f.FlavorNote); note != "" {
-			out.FlavorNote = &note
-		}
+		out.FlavorNote = filterText(*f.FlavorNote)
 	}
 	if f.Search != nil {
 		terms, err := coffeeSearchTerms(*f.Search)

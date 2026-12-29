@@ -23,6 +23,7 @@ import {
   auditTargetKey,
   isAdminViewer,
   reportTargetHref,
+  searchResultCount,
   staleRowGone,
   withUpdatedRow,
   withoutRow,
@@ -184,12 +185,15 @@ function Section({
   title,
   count,
   notice,
+  found = null,
   locale,
   children,
 }: {
   title: string;
   count?: number;
   notice?: ReasonError | null;
+  /** Rows a submitted search found (`searchResultCount`), read out by a live region kept mounted (#1027). */
+  found?: number | null;
   locale: Locale;
   children: ReactNode;
 }) {
@@ -207,6 +211,9 @@ function Section({
         </SectionTitle>
         {count !== undefined && <span className="text-sm text-muted">{t(locale, "admin.count", { n: count })}</span>}
       </div>
+      <p aria-live="polite" className="sr-only">
+        {found !== null ? t(locale, "admin.searchFound", { title, n: found }) : ""}
+      </p>
       {notice && (
         <div role="alert" className="mb-3">
           <FormError>{t(locale, notice.key, notice.vars)}</FormError>
@@ -539,7 +546,13 @@ function UsersSection({ locale, onModerated, version }: { locale: Locale; onMode
   const stale = useStaleNotice(list);
 
   return (
-    <Section title={t(locale, "admin.users")} count={list.state === "ready" ? list.total : undefined} notice={stale.notice} locale={locale}>
+    <Section
+      title={t(locale, "admin.users")}
+      count={list.state === "ready" ? list.total : undefined}
+      found={searchResultCount(searchKey, list.state === "ready" ? list.total : undefined)}
+      notice={stale.notice}
+      locale={locale}
+    >
       <p className="mb-3 text-sm text-muted">{t(locale, "admin.suspendUserNote")}</p>
       <SearchForm
         locale={locale}
@@ -619,7 +632,13 @@ function ShopsSection({ locale, onModerated, version }: { locale: Locale; onMode
   const stale = useStaleNotice(list);
 
   return (
-    <Section title={t(locale, "admin.shops")} count={list.state === "ready" ? list.total : undefined} notice={stale.notice} locale={locale}>
+    <Section
+      title={t(locale, "admin.shops")}
+      count={list.state === "ready" ? list.total : undefined}
+      found={searchResultCount(searchKey, list.state === "ready" ? list.total : undefined)}
+      notice={stale.notice}
+      locale={locale}
+    >
       <SearchForm
         locale={locale}
         placeholder="admin.searchShops"

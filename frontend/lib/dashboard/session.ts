@@ -49,6 +49,22 @@ export function mayLeave(dirtyCount: number, href: string, current: string, ask:
   return ask();
 }
 
+/**
+ * Whether a history traversal (Back / Forward, seen through the Navigation
+ * API's navigate event, #1023) should first ask "leave without saving?": only
+ * when a form is dirty, the browser lets the traversal be cancelled, and it
+ * goes to another page. Pushes, reloads and hash-only steps are left to the
+ * link / beforeunload guards.
+ */
+export function shouldConfirmTraverse(
+  dirtyCount: number,
+  e: { navigationType: string; cancelable: boolean; hashChange?: boolean; destination: string },
+  current: string,
+): boolean {
+  if (dirtyCount === 0 || e.navigationType !== "traverse" || !e.cancelable || e.hashChange) return false;
+  return shouldConfirmLeave(e.destination, current);
+}
+
 /** One saved draft of the new-coffee form: its named fields plus option rows. */
 export interface CoffeeDraft {
   fields: Record<string, string>;
@@ -77,6 +93,11 @@ export function makeDraft(entries: Iterable<[string, unknown]>, rows: CoffeeDraf
   const fields: Record<string, string> = {};
   for (const [k, v] of entries) if (typeof v === "string") fields[k] = v;
   return { fields, rows: rows.map((r) => ({ ...r })) };
+}
+
+/** Whether the form's named (uncontrolled) fields hold anything typed; option rows are checked on their own (#1024). */
+export function namedFieldsTyped(entries: Iterable<[string, unknown]>): boolean {
+  return !isEmptyDraft(makeDraft(entries, []));
 }
 
 /** Parses a stored draft; anything malformed or empty is null. */

@@ -25,6 +25,14 @@ export const MODERATION_REASON_MAX = 500;
 
 const runes = (s: string) => [...s.trim()].length;
 
+/**
+ * How many rows an admin search found, for the section's live region (#1027): only once a search was
+ * submitted (key > 0) and its rows are in, so opening /admin doesn't read out every section's count.
+ */
+export function searchResultCount(searchKey: number, total: number | undefined): number | null {
+  return searchKey > 0 && total !== undefined ? total : null;
+}
+
 /** Whether a report can be sent: a known reason and a note within the limit. */
 export function canSubmitReport(reason: string | null, note: string): boolean {
   return !!reason && (REPORT_REASONS as readonly string[]).includes(reason) && runes(note) <= REPORT_NOTE_MAX;

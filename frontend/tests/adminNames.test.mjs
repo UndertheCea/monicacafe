@@ -40,3 +40,20 @@ test("every row action button on /admin has an accessible name", () => {
   assert.match(src, /name=\{u\.displayName\}/);
   assert.match(src, /name=\{s\.name\}/);
 });
+
+test("searchResultCount: only after a submitted search with its rows in (#1027)", async () => {
+  const { searchResultCount } = await import("../lib/moderation.ts");
+  const cases = [
+    [0, 12, null],
+    [0, undefined, null],
+    [1, undefined, null],
+    [1, 0, 0],
+    [3, 7, 7],
+  ];
+  for (const [key, total, want] of cases) assert.equal(searchResultCount(key, total), want, `${key} ${total}`);
+  assert.equal(t("en", "admin.searchFound", { title: "Accounts", n: 3 }), "Accounts: 3 found");
+  assert.equal(t("zh-TW", "admin.searchFound", { title: "帳號", n: 0 }), "帳號：找到 0 筆");
+  // The live region stays mounted, so its text change is what gets read out.
+  const src = readFileSync(new URL("../components/admin/AdminScreen.tsx", import.meta.url), "utf8");
+  assert.match(src, /<p aria-live="polite" className="sr-only">/);
+});

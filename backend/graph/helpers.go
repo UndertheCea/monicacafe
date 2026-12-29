@@ -492,6 +492,10 @@ func cleanTextMode(field, s string, minLen, maxLen int, multiline bool) (string,
 	if !utf8.ValidString(s) {
 		return "", errBadInput(field, field+" is not valid text")
 	}
+	// Stored composed (NFC): searches fold the query the same way, so text
+	// pasted with decomposed accents ("Narin\u0303o") still matches (#1026).
+	// NFC, not NFKC: full-width zh-TW punctuation stays as typed.
+	s = norm.NFC.String(s)
 	for _, r := range s {
 		if badTextRune(r, multiline) {
 			return "", errBadInput(field, field+" contains characters that are not allowed")
@@ -862,7 +866,7 @@ func cleanFlavorNotes(notes []string) ([]string, error) {
 	out := make([]string, 0, len(notes))
 	seen := make(map[string]bool, len(notes))
 	for _, n := range notes {
-		n = strings.TrimSpace(n)
+		n = norm.NFC.String(strings.TrimSpace(n)) // composed, as cleanTextMode (#1026)
 		if n == "" {
 			continue
 		}

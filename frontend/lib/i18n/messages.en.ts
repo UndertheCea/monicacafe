@@ -690,6 +690,7 @@ export const en: Messages = {
   "admin.suspended": "Suspended",
   "admin.active": "Active",
   "admin.noResults": "Nothing matches",
+  "admin.searchFound": "{title}: {n} found",
   "admin.audit": "Audit log",
   "admin.auditEmpty": "Nothing yet",
   "admin.cli": "Command line or a deleted account",

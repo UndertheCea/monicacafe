@@ -688,6 +688,7 @@ export const zhTW = {
   "admin.suspended": "已停權",
   "admin.active": "正常",
   "admin.noResults": "沒有符合的結果",
+  "admin.searchFound": "{title}：找到 {n} 筆",
   "admin.audit": "操作紀錄",
   "admin.auditEmpty": "還沒有紀錄",
   "admin.cli": "指令列或已刪除的帳號",

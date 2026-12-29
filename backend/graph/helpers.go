@@ -1245,6 +1245,17 @@ func filterText(s string) *string {
 	return &s
 }
 
+// boundedFilterText is filterText plus a length cap measured on the cleaned
+// value, as stored text is measured (#1041): a stored 30-character note sent
+// decomposed, or with spaces / a zero-width space around it, still matches.
+func boundedFilterText(field, s string, max int) (*string, error) {
+	out := filterText(s)
+	if out != nil && utf8.RuneCountInString(*out) > max {
+		return nil, errBadInput(field, fmt.Sprintf("%s must be at most %d characters", field, max))
+	}
+	return out, nil
+}
+
 // dropFormatRune removes format (Cf) characters other than the zero-width
 // joiner from a search: a zero-width space or bidi mark pasted with a word can
 // match nothing, because stored text refuses them (badTextRune), and a lone
@@ -1309,10 +1320,10 @@ func storeFilter(f *model.CoffeeFilter) (store.CoffeeFilter, error) {
 		out.RoastLevel = &rl
 	}
 	if f.FlavorNote != nil {
-		if utf8.RuneCountInString(*f.FlavorNote) > maxFlavorNoteLen {
-			return out, errBadInput("flavorNote", fmt.Sprintf("flavorNote must be at most %d characters", maxFlavorNoteLen))
+		var err error
+		if out.FlavorNote, err = boundedFilterText("flavorNote", *f.FlavorNote, maxFlavorNoteLen); err != nil {
+			return out, err
 		}
-		out.FlavorNote = filterText(*f.FlavorNote)
 	}
 	if f.Search != nil {
 		terms, err := coffeeSearchTerms(*f.Search)

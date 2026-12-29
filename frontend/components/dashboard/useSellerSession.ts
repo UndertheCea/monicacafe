@@ -8,14 +8,15 @@ import { mayLeave, sellerSessionView, shouldConfirmLeave, shouldConfirmTraverse 
 /**
  * useAuth() for dashboard forms (#228): when the session ends while a form is
  * open, `view` is "locked" and `user` stays the last signed-in user, so the
- * form can stay mounted (typed values kept) under <SignInAgain>.
+ * form can stay mounted (typed values kept) under <SignInAgain>. After a
+ * deliberate sign-out it is "login" instead (#1040).
  */
 export function useSellerSession() {
   const auth = useAuth();
   const [lastUser, setLastUser] = useState<SessionUser | null>(null);
   // Adjusting state while rendering (React's documented pattern for derived state).
   if (auth.user && auth.user !== lastUser) setLastUser(auth.user);
-  const view = sellerSessionView(auth.status, lastUser !== null);
+  const view = sellerSessionView(auth.status, lastUser !== null, auth.signedOut);
   return { ...auth, view, user: auth.user ?? (view === "locked" ? lastUser : null) };
 }
 

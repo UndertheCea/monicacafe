@@ -5,13 +5,17 @@
  * What a dashboard form shows for the auth state. `locked`: the session ended
  * while this form was open, so the form stays mounted (values kept, inputs
  * disabled) under an inline "sign in again" panel instead of being replaced.
+ * A deliberate sign-out (`signedOut`: this tab's Log out, another tab's, or a
+ * back / forward restore that found the session gone) shows the plain login
+ * prompt instead, so the seller's data and email don't stay on screen (#1040).
  */
 export function sellerSessionView(
   status: "loading" | "authenticated" | "anonymous",
   hadSession: boolean,
+  signedOut = false,
 ): "loading" | "open" | "locked" | "login" {
   if (status === "authenticated") return "open";
-  if (status === "anonymous") return hadSession ? "locked" : "login";
+  if (status === "anonymous") return hadSession && !signedOut ? "locked" : "login";
   return "loading";
 }
 

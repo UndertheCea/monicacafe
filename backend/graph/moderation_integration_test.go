@@ -3,6 +3,7 @@ package graph_test
 import (
 	"context"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -100,6 +101,13 @@ func TestModeration(t *testing.T) {
 		map[string]any{"id": shopID})
 	admin.expectCode(graph.CodeBadInput, `mutation($id: ID!) { suspendUser(id: $id, reason: "x") { id } }`,
 		map[string]any{"id": adminAuth.User.ID})
+	// Spelled in upper case or braces it is still "yourself" (field id), not "an admin" (#1032).
+	for _, spelling := range []string{strings.ToUpper(adminAuth.User.ID), "{" + adminAuth.User.ID + "}"} {
+		if r := admin.do(`mutation($id: ID!) { suspendUser(id: $id, reason: "x") { id } }`, map[string]any{"id": spelling}, nil); len(r.Errors) == 0 ||
+			r.Errors[0].Extensions["code"] != graph.CodeBadInput || r.Errors[0].Extensions["field"] != "id" {
+			t.Fatalf("suspending yourself as %q: want BAD_USER_INPUT field id, got %+v", spelling, r.Errors)
+		}
+	}
 
 	// Another admin account is refused with field "role": the screen says the target is an admin, not "log in again" (#804).
 	_, otherAdmin := register(t, url, "otheradmin+"+run+"@example.com")

@@ -15,6 +15,39 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 163 — 2026-12-29 — NFC filters + migration, archived-coffee reports, self-suspend IDs, report drawer sign-in, upload announcements, coordinate / password field errors, backup retention, CSP report limit (ten slices)
+PR: #PRNUM
+
+No session PR was open (dependabot's #892 only); no question has a new owner answer; #219, #223, #226 stay blocked. Nothing was
+pickable, so three Sonnet read-only audits (backend, frontend, infra) gave #1029–#1038; each was checked against the code before filing.
+Frontend (#1033–#1036) and infra (#1037, #1038) slices were built by two Sonnet agents in worktrees, reviewed and cherry-picked.
+
+### Shipped (one line per slice: area — what — key files)
+- #1029 backend — `filterText` (Cf dropped, trimmed, NFC) for `coffees(filter:{flavorNote})` and `shops(city:)`; blank = no filter (`graph/helpers.go`).
+- #1030 cross-cutting — migration 041 composes pre-#1026 text to NFC (coffees, shops, comments, display names, report notes, audit
+  reasons; flavour notes de-duplicated); marker = the `coffees.flavor_notes` column comment; `ExpectedMigration` 041.
+- #1031 backend — `CreateReport` refuses an archived coffee (`archived_at IS NULL` on the lock); `TestReportOnArchivedCoffee`.
+- #1032 backend — `setUserSuspended` compares `canonicalUUID(id)`, so an upper-case / braced own ID is "yourself" (field `id`).
+- #1033 frontend — `ReportButton` keeps an open drawer when the session ends and shows `report.error.signIn` + a login link
+  (`reportView` in `lib/moderation.ts`). Sonnet.
+- #1034 frontend — finished uploads announced in mounted status regions (`CoffeeGallery`, `ShopImages`; `uploadDoneKey`). Sonnet.
+- #1035 frontend — `invalidCoord` names the bad half; the shop form fails longitude when longitude is wrong. Sonnet.
+- #1036 frontend — the delete-account password box carries and takes focus for a wrong-password error (`Field` + `useFormErrors`). Sonnet.
+- #1037 cross-cutting — `backup.sh` also keeps a kept day's largest dump when its newest is under half of it; selftest case 16;
+  BACKUP.md stops `backup` during a restore and says to delete a hand-removed image from the media cache too. Sonnet.
+- #1038 cross-cutting — nginx `location = /api/csp-report` with its own `cspreport` zone; `tests/nginxCspReport.test.mjs`. Sonnet.
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, build, vet, `go test -race ./...` with integration tests on a local PostgreSQL 16 (`test_db.sh`); `migrate_selftest.sh`
+  (41 markers); 041 checked on decomposed rows ("Narin\u0303o" → "Nariño", notes {Cafe\u0301, café} → {Café}); `backup_selftest.sh`.
+- Frontend `tsc`, lint, `npm test` (753 pass), `npm run build`; `docker compose config`; `check_brief.sh`.
+- Not run: Docker stack / smoke / e2e (no Docker daemon; CI's `stack`); `nginx -t`, shellcheck (not installed; CI); #1033–#1036 in a
+  browser or screen reader, and no 390 / 1440 px screenshots of the new sign-in line (#1033) or the password Field (#1036).
+
+### Decisions / deferred (anything the next session or the owner should know)
+- A report note is lost if the visitor follows #1033's login link (same tab); keeping it across login wasn't built.
+- After a deliberate `BACKUP_ACCEPT_SHRINK` a day can hold two dumps until it ages out of the 7 days (#1037).
+
 ## Session 162 — 2026-12-29 — Back / Forward guard, form dirty state, name box sync, NFC text, admin search announcements (five slices)
 PR: #1028
 

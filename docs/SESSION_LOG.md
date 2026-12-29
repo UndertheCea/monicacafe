@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 163 — 2026-12-29 — NFC filters + migration, archived-coffee reports, self-suspend IDs, report drawer sign-in, upload announcements, coordinate / password field errors, backup retention, CSP report limit (ten slices)
-PR: #PRNUM
+PR: #1039
 
 No session PR was open (dependabot's #892 only); no question has a new owner answer; #219, #223, #226 stay blocked. Nothing was
 pickable, so three Sonnet read-only audits (backend, frontend, infra) gave #1029–#1038; each was checked against the code before filing.

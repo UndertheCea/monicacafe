@@ -29,7 +29,7 @@ import { t, type Locale, type MessageKey } from "@/lib/i18n/core";
 import { Button, Field, Input, SectionTitle, useFormErrors } from "@/components/ui";
 import { FormSummary, fieldMessage } from "@/components/FormSummary";
 import { placeError } from "@/lib/formErrors";
-import { CARD, FIELD_LABEL } from "@/lib/ui";
+import { CARD } from "@/lib/ui";
 import { savedAfterEdit, settledAfterSend } from "@/lib/savedStatus";
 
 type Msg = { key: MessageKey; vars?: Record<string, number> };
@@ -454,6 +454,8 @@ function DownloadData({ locale }: { locale: Locale }) {
   );
 }
 
+const DELETE_ORDER = ["password"] as const;
+
 function DeleteAccount({ locale, onLeave }: { locale: Locale; onLeave: (leaving: boolean) => void }) {
   const { user, deleteAccount } = useAuth();
   const router = useRouter();
@@ -461,6 +463,8 @@ function DeleteAccount({ locale, onLeave }: { locale: Locale; onLeave: (leaving:
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Msg | null>(null);
+  // A wrong password belongs to its box; everything else stays on the form (#1036).
+  const fe = useFormErrors<"password">("delete", DELETE_ORDER);
   const { yes: yesRef, trigger: triggerRef, close: closeConfirm, onKeyDown: onConfirmKey } = useConfirmFocus(confirming, busy, setConfirming);
   if (!user) return null;
   const block = accountDeletionBlock(user);
@@ -469,6 +473,7 @@ function DeleteAccount({ locale, onLeave }: { locale: Locale; onLeave: (leaving:
     if (!password || busy) return;
     setBusy(true);
     setError(null);
+    fe.clear();
     onLeave(true);
     try {
       await deleteAccount(password);
@@ -476,8 +481,11 @@ function DeleteAccount({ locale, onLeave }: { locale: Locale; onLeave: (leaving:
     } catch (err) {
       onLeave(false);
       const e = toApiError(err);
-      setError(e.code === "RATE_LIMITED" ? rateLimitMessage(e.retryAfter) : { key: deleteAccountErrorKey(e.code, e.field) });
-      closeConfirm(true);
+      const key = deleteAccountErrorKey(e.code, e.field);
+      const wrongPassword = key === "account.error.deletePassword";
+      if (wrongPassword) fe.failField("password", { key });
+      else setError(e.code === "RATE_LIMITED" ? rateLimitMessage(e.retryAfter) : { key });
+      closeConfirm(!wrongPassword); // the field takes focus, not the Delete button
       setBusy(false);
     }
   }
@@ -501,23 +509,26 @@ function DeleteAccount({ locale, onLeave }: { locale: Locale; onLeave: (leaving:
             if (password) setConfirming(true);
           }}
         >
-          <div>
-            <label htmlFor="delete-password" className={FIELD_LABEL}>
-              {t(locale, "account.delete.password")}
-            </label>
-            <Input
-              id="delete-password"
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => {
-                setPassword(e.target.value);
-                setConfirming(false);
-                setError(null);
-              }}
-              className="mt-1"
-            />
-          </div>
+          <Field
+            id={fe.id("password")}
+            label={t(locale, "account.delete.password")}
+            error={fieldMessage(locale, fe.errors, "password")}
+          >
+            {(p) => (
+              <Input
+                {...p}
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  setConfirming(false);
+                  setError(null);
+                  fe.clearField("password");
+                }}
+              />
+            )}
+          </Field>
           {error && <FormError>{t(locale, error.key, error.vars)}</FormError>}
           {confirming ? (
             <div

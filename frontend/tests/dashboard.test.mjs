@@ -13,6 +13,7 @@ import {
   normaliseShopSlug,
   parseAltitude,
   parseCoords,
+  invalidCoord,
   parseHarvestYear,
   parseFlavorNotes,
   parseWhole,
@@ -406,4 +407,19 @@ test("coffeeDetailsPatch leaves a stored note with a comma alone until the box c
     "Jasmine",
     "Plum",
   ]);
+});
+
+test("invalidCoord names the failing box, latitude first (#1035)", () => {
+  const cases = [
+    ["", "", null],
+    ["25.03", "121.5", null],
+    ["２５．０３", "１２１．５", null],
+    ["25.03", "", "lng"],
+    ["25.03", "121.5x", "lng"],
+    ["25.03", "181", "lng"],
+    ["", "121.5", "lat"],
+    ["91", "121.5", "lat"],
+    ["x", "y", "lat"],
+  ];
+  for (const [lat, lng, want] of cases) assert.equal(invalidCoord(lat, lng), want, `${lat},${lng}`);
 });

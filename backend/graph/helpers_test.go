@@ -1406,3 +1406,31 @@ func TestValidateRefs(t *testing.T) {
 		}
 	}
 }
+
+// Exact-match filter values are cleaned the way stored text is (#1029).
+func TestFilterText(t *testing.T) {
+	for _, tc := range []struct {
+		in   string
+		want *string
+	}{
+		{"", nil},
+		{"   ", nil},
+		{"\u200b", nil},
+		{"Cafe\u0301", strPtr("Café")},
+		{" \u200bCafé\ufeff ", strPtr("Café")},
+		{"台北市", strPtr("台北市")},
+		{"Narin\u0303o", strPtr("Nariño")},
+		{"👩\u200d🌾", strPtr("👩\u200d🌾")}, // ZWJ kept, as searchTerms
+		{"ｆｕｌｌ", strPtr("ｆｕｌｌ")},         // NFC, not NFKC: stored text keeps full-width
+	} {
+		got := filterText(tc.in)
+		if (got == nil) != (tc.want == nil) || (got != nil && *got != *tc.want) {
+			t.Errorf("filterText(%q) = %v, want %v", tc.in, got, tc.want)
+		}
+	}
+	dec := "Cafe\u0301 "
+	f, err := storeFilter(&model.CoffeeFilter{FlavorNote: &dec})
+	if err != nil || f.FlavorNote == nil || *f.FlavorNote != "Café" {
+		t.Fatalf("storeFilter flavorNote = %v, %v", f.FlavorNote, err)
+	}
+}

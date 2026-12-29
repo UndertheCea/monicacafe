@@ -1,6 +1,7 @@
 // /account form helpers (lib/auth/account.ts). Run with `npm test`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { readFileSync } from "node:fs";
 import {
   accountDeletionBlock,
   accountLoginRedirect,
@@ -160,4 +161,13 @@ test("the display-name box follows the stored name only while untouched (#1025)"
   for (const [typed, prev, next, want] of cases) {
     assert.equal(followName(typed, prev, next), want, `${typed} ${prev} -> ${next}`);
   }
+});
+
+test("delete account: a wrong password marks and focuses the password box (#1036)", () => {
+  const src = readFileSync(new URL("../components/account/AccountSettings.tsx", import.meta.url), "utf8");
+  const del = src.slice(src.indexOf("function DeleteAccount("));
+  assert.match(del, /useFormErrors<"password">\("delete", DELETE_ORDER\)/);
+  assert.match(del, /const wrongPassword = key === "account\.error\.deletePassword";\s*if \(wrongPassword\) fe\.failField\("password", \{ key \}\);/);
+  assert.match(del, /closeConfirm\(!wrongPassword\)/);
+  assert.match(del, /error=\{fieldMessage\(locale, fe\.errors, "password"\)\}[\s\S]*?<Input\s*\{\.\.\.p\}/);
 });

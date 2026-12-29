@@ -105,3 +105,26 @@ func TestReportOnDeletedCoffee(t *testing.T) {
 		t.Fatalf("reports left behind: %d (%v)", n, err)
 	}
 }
+
+// TestReportOnArchivedCoffee (#1031): deleteCoffee archives a coffee that is
+// referenced instead of deleting it; a report racing it then finds it gone
+// rather than leaving an OPEN report on a coffee no page shows.
+func TestReportOnArchivedCoffee(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+	_, reporter, commentID := commentFixture(t, s, "archgone")
+	c, err := s.CommentByID(ctx, commentID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.RawDB().Exec(ctx, `UPDATE coffees SET is_published = false, archived_at = now() WHERE id = $1`, c.CoffeeID); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.CreateReport(ctx, reporter, "COFFEE", c.CoffeeID, "SPAM", ""); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("CreateReport on an archived coffee: %v, want ErrNotFound", err)
+	}
+	var n int
+	if err := s.RawDB().QueryRow(ctx, `SELECT count(*) FROM reports WHERE target_id = $1`, c.CoffeeID).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("reports left behind: %d (%v)", n, err)
+	}
+}

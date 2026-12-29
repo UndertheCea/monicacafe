@@ -6,6 +6,7 @@ import { toApiError } from "@/lib/graphql";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { UPDATE_SHOP, type EditableShop } from "@/lib/dashboard/queries";
 import { pickFields, withFlag } from "@/lib/dashboard/editorState";
+import { uploadDoneKey } from "@/lib/dashboard/upload";
 import { t, type Locale, type MessageKey } from "@/lib/i18n/core";
 import { ImageUploader } from "./ImageUploader";
 import { Card, ConfirmButton, Picture, SectionTitle } from "@/components/ui";
@@ -25,6 +26,8 @@ export function ShopImages({
   const { request } = useAuth();
   const [error, setError] = useState<DashWriteError | null>(null);
   const [busy, setBusy] = useState(false);
+  // Screen-reader announcement of a finished upload (#1034).
+  const [uploaded, setUploaded] = useState<ReturnType<typeof uploadDoneKey> | null>(null);
   // Each slot's upload, from file choice to its save: Remove waits for it, or the two saves race and the last one wins (#681).
   const [uploading, setUploading] = useState<Partial<Record<Field, boolean>>>({});
   const logoBusy = useCallback((on: boolean) => setUploading((cur) => withFlag(cur, "logoUrl", on)), []);
@@ -49,6 +52,7 @@ export function ShopImages({
     if (uploading[field]) return;
     setBusy(true);
     setError(null);
+    setUploaded(null);
     try {
       await save(field, "");
       refocus.current = field;
@@ -90,9 +94,11 @@ export function ShopImages({
             disabled={busy}
             onBusyChange={field === "logoUrl" ? logoBusy : bannerBusy}
             label={t(locale, url ? "img.replace" : "img.upload")}
+            onPick={() => setUploaded(null)}
             onUploaded={async (u) => {
               await save(field, u);
               setError(null); // an old "couldn't save" goes once a save succeeds (#643)
+              setUploaded(uploadDoneKey(kind));
             }}
           />
           {url && (
@@ -113,6 +119,9 @@ export function ShopImages({
 
   return (
     <Card as="section" className="space-y-6 p-6">
+      <p role="status" className="sr-only">
+        {uploaded && t(locale, uploaded)}
+      </p>
       <SectionTitle>{t(locale, "img.shopTitle")}</SectionTitle>
       <div className="grid gap-6 sm:grid-cols-[auto_1fr]">
         {slot("logoUrl", "SHOP_LOGO", "img.logo", "img.logoAlt")}

@@ -149,7 +149,7 @@ func (r *Resolver) setUserSuspended(ctx context.Context, id, reason string, susp
 		return nil, err
 	}
 	if suspended {
-		if id == c.UserID {
+		if canonicalUUID(id) == c.UserID { // however the ID is spelled (#1032)
 			return nil, errBadInput("id", "you can't suspend yourself")
 		}
 		target, err := r.Store.UserByID(ctx, id)

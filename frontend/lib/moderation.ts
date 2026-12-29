@@ -73,6 +73,19 @@ export function canReport(viewer: { id: string; shopId?: string | null } | null,
   return true;
 }
 
+/**
+ * What a ReportButton renders: the action, or, when the session ended while its drawer was open (a 401), the
+ * drawer still, asking to sign in again with the note kept (#1033).
+ */
+export function reportView(
+  viewer: { id: string; shopId?: string | null } | null,
+  target: { authorId?: string; shopId?: string },
+  open: boolean,
+): "action" | "signIn" | "hidden" {
+  if (canReport(viewer, target)) return "action";
+  return !viewer && open ? "signIn" : "hidden";
+}
+
 /** The /admin screen is for admins only (the API checks again on every call). */
 export function isAdminViewer(user: { role: string } | null | undefined): boolean {
   return user?.role === "ADMIN";

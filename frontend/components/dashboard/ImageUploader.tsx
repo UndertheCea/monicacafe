@@ -39,6 +39,7 @@ export function ImageUploader({
   label,
   disabled,
   onBusyChange,
+  onPick,
   onUploaded,
 }: {
   kind: ImageKind;
@@ -48,6 +49,8 @@ export function ImageUploader({
   disabled?: boolean;
   /** Called with true from the moment a file is chosen until `onUploaded` has settled (#388). */
   onBusyChange?: (busy: boolean) => void;
+  /** A file was chosen: the parent clears its "uploaded" announcement (#1034). */
+  onPick?: () => void;
   onUploaded: (publicUrl: string) => Promise<void>;
 }) {
   const { request } = useAuth();
@@ -72,6 +75,7 @@ export function ImageUploader({
     const chosen = e.target.files?.[0];
     e.target.value = ""; // allow choosing the same file again
     if (!chosen) return;
+    onPick?.();
     const problem = imageFileProblem(chosen, MAX_SOURCE_BYTES);
     if (problem === "type") return setError({ key: "img.error.type" });
     if (problem) return setError({ key: "img.error.size", vars: { mb: MAX_SOURCE_BYTES / MB } });

@@ -331,17 +331,28 @@ if [ "$prev_bytes" -gt 0 ] && [ $((bytes * 2)) -lt "$prev_bytes" ]; then
   fi
 fi
 
-# One dump per day (the newest of it) for the 7 latest days, and for the 4 latest
-# Sundays. A name that doesn't parse as monicacafe_YYYYMMDD_... is never pruned.
-newest_of_days() { # stdin: day list; $all: names
-  while read -r d; do echo "$all" | grep "^monicacafe_${d}_" | tail -n 1; done
+# The newest dump of each of the 7 latest days, and of the 4 latest Sundays. When a
+# day's newest dump is under 50% of that day's largest (a run after the database was
+# emptied), the largest is kept too (#1037): both, so the new dump is never dropped.
+# A name that doesn't parse as monicacafe_YYYYMMDD_... is never pruned.
+sizes=$(printf '%s\n%s %s\n' "$earlier" "$name" "$bytes")
+keep_of_days() { # stdin: day list; $all: names; $sizes: "name bytes"
+  while read -r d; do
+    newest=$(echo "$all" | grep "^monicacafe_${d}_" | tail -n 1)
+    echo "$newest"
+    echo "$sizes" | awk -v day="monicacafe_${d}_" -v newest="$newest" '
+      index($1, day) != 1 { next }
+      $1 == newest { last = $2 + 0 }
+      $2 + 0 >= max { max = $2 + 0; big = $1 }
+      END { if (last * 2 < max) print big }'
+  done
 }
 day_of() { sed -n 's/^monicacafe_\([0-9]\{8\}\)_.*/\1/p'; }
 keep=$(
   {
     echo "$all" | grep -v '^monicacafe_[0-9]\{8\}_' || true
-    echo "$all" | day_of | sort -u | tail -n "$keep_daily" | newest_of_days
-    echo "$all" | grep '_sun\.dump' | day_of | sort -u | tail -n "$keep_weekly" | newest_of_days
+    echo "$all" | day_of | sort -u | tail -n "$keep_daily" | keep_of_days
+    echo "$all" | grep '_sun\.dump' | day_of | sort -u | tail -n "$keep_weekly" | keep_of_days
   } | sed '/^$/d' | sort -u
 )
 echo "$keep" | grep -qxF "$name" || die "retention would drop the new dump $name; refusing to prune"

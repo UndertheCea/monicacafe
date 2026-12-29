@@ -342,12 +342,18 @@ export function parseCoords(lat: string, lng: string): Coords | "empty" | "inval
   const a = lat.normalize("NFKC").trim();
   const b = lng.normalize("NFKC").trim();
   if (!a && !b) return "empty";
-  const num = /^-?\d+(\.\d+)?$/;
-  if (!num.test(a) || !num.test(b)) return "invalid";
-  const la = Number(a);
-  const ln = Number(b);
-  if (la < -90 || la > 90 || ln < -180 || ln > 180) return "invalid";
-  return { lat: roundCoord(la), lng: roundCoord(ln) };
+  if (invalidCoord(a, b)) return "invalid";
+  return { lat: roundCoord(Number(a)), lng: roundCoord(Number(b)) };
+}
+
+/** Which box parseCoords refused: latitude first when both are bad; null when the pair is fine or both are blank. */
+export function invalidCoord(lat: string, lng: string): "lat" | "lng" | null {
+  const a = lat.normalize("NFKC").trim();
+  const b = lng.normalize("NFKC").trim();
+  if (!a && !b) return null;
+  const bad = (s: string, max: number) => !/^-?\d+(\.\d+)?$/.test(s) || Math.abs(Number(s)) > max;
+  if (bad(a, 90)) return "lat";
+  return bad(b, 180) ? "lng" : null;
 }
 
 export const roundCoord = (n: number) => Math.round(n * 1e6) / 1e6;

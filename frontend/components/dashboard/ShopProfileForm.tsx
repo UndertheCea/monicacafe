@@ -12,6 +12,7 @@ import {
   LIMITS,
   inTaiwan,
   parseCoords,
+  invalidCoord,
   shopProfilePatch,
   shopProfileProblem,
   type ShopProfile,
@@ -239,7 +240,8 @@ function ProfileEditor({
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setSaved(false);
-    if (coords === "invalid") return fe.failField("lat", { key: "shop.error.coords" });
+    const badCoord = invalidCoord(lat, lng);
+    if (badCoord) return fe.failField(badCoord, { key: "shop.error.coords" });
     const problem = shopProfileProblem(draft);
     if (problem) {
       // "required" is the name or the city, whichever is blank.

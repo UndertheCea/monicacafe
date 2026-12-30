@@ -151,7 +151,7 @@ fi
 nfc_fail=0
 for f in "${migrations[@]}"; do
   v=$(basename "$f" | cut -c1-3)
-  [[ "$v" < "041" ]] || break
+  (( 10#$v < 41 )) || break
   psql "$(db $nfc)" -X -q -v ON_ERROR_STOP=1 -f "$f" >/dev/null 2>&1 || { bad "applying $(basename "$f") by hand"; nfc_fail=1; }
 done
 psql "$(db $nfc)" -X -q -v ON_ERROR_STOP=1 >/dev/null 2>&1 <<'SQL' || { bad "inserting decomposed rows"; nfc_fail=1; }

@@ -79,7 +79,7 @@ in the seller's case (#111, #294); on the coffee page it is plain. Rules for any
 ## Last session
 
 **Session 165**: migration 041 no longer updates the append-only audit log (a decomposed reason aborted it, #1047); contact filter passes
-month-year + altitude ranges (#1048) and pour-over schedules (#1049); client length limits count NFC (#1050); `?city=` drops format chars (#1051); CI / cleanup concurrency per commit / branch (#1052).
+month-year + altitude ranges (#1048) and pour-over schedules (#1049); client length limits count NFC (#1050); `?city=` drops format chars (#1051); CI / cleanup concurrency per commit / branch (#1052); smoke pipefail race (#1054).
 
 ## Current focus
 

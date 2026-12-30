@@ -15,7 +15,7 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
-## Session 165 — 2026-12-30 — migration 041 vs the append-only audit log, contact-filter false positives, NFC lengths in the browser, city param, CI concurrency (six slices)
+## Session 165 — 2026-12-30 — migration 041 vs the append-only audit log, contact-filter false positives, NFC lengths in the browser, city param, CI concurrency, smoke pipefail (seven slices)
 PR: #1053
 
 No session PR was open (dependabot's #892 only); no question has a new owner answer; #219, #223, #226 stay blocked. Nothing was
@@ -30,6 +30,7 @@ filing (#1047 reproduced on PostgreSQL 16). #1050 and #1051 were built by a Sonn
 - #1049 backend — `isPourSchedule`: no phone window starts at a lone `0` followed by ≥ 3 strictly increasing 2–3-digit groups (`0-40-100-160-220`).
 - #1050 frontend — `apiLength` (code points after NFC) behind `textLength`, `capChars`, `commentLength`, dashboard `runes`, display name, moderation, city.
 - #1051 frontend — `dropFormatChars` (Cf except ZWJ) in `parseCityParam` and `parseSearchParam`.
+- #1054 cross-cutting — `smoke.sh` SigV4 check reads curl's help via `<<<`, not `| grep -q` (SIGPIPE under pipefail; newer shellcheck SC2337).
 - #1052 cross-cutting — CI concurrency group is the ref for PRs and the SHA for pushes; branch cleanup per head branch; pinned in `composeRuntime.test.mjs`.
 
 ### Verification (what ran and passed; what was NOT tested and why)

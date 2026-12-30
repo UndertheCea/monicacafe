@@ -13,6 +13,8 @@
 #    true after (#352, #1013), so MIGRATE_BASELINE works at any version.
 # 5. Migrations in a folder whose path has a space, a quote and a backslash
 #    apply (a checkout under "My Projects", #523).
+# 6. 041 (NFC) applies over decomposed text: shop names are composed, audit-log
+#    reasons stay as written (its append-only trigger refused the update, #1047).
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -24,6 +26,7 @@ fresh="mig_selftest_fresh"
 odd="mig_selftest_path"
 old="mig_selftest_old"
 marks="mig_selftest_marks"
+nfc="mig_selftest_nfc"
 admin="$base/postgres$query"
 db() { echo "$base/$1$query"; }
 
@@ -36,11 +39,11 @@ upto=$(basename "${migrations[total-2]}" | cut -c1-3)
 scratch=$(mktemp -d)
 cleanup() {
   rm -rf "$scratch"
-  psql "$admin" -X -q -c "DROP DATABASE IF EXISTS $fresh" -c "DROP DATABASE IF EXISTS $old" -c "DROP DATABASE IF EXISTS $marks" -c "DROP DATABASE IF EXISTS $odd" >/dev/null 2>&1 || true
+  psql "$admin" -X -q -c "DROP DATABASE IF EXISTS $fresh" -c "DROP DATABASE IF EXISTS $old" -c "DROP DATABASE IF EXISTS $marks" -c "DROP DATABASE IF EXISTS $odd" -c "DROP DATABASE IF EXISTS $nfc" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 psql "$admin" -X -q -v ON_ERROR_STOP=1 -c "DROP DATABASE IF EXISTS $fresh" -c "DROP DATABASE IF EXISTS $old" \
-  -c "DROP DATABASE IF EXISTS $marks" -c "DROP DATABASE IF EXISTS $odd" -c "CREATE DATABASE $odd" -c "CREATE DATABASE $fresh" -c "CREATE DATABASE $old" -c "CREATE DATABASE $marks" 2>/dev/null
+  -c "DROP DATABASE IF EXISTS $marks" -c "DROP DATABASE IF EXISTS $odd" -c "DROP DATABASE IF EXISTS $nfc" -c "CREATE DATABASE $nfc" -c "CREATE DATABASE $odd" -c "CREATE DATABASE $fresh" -c "CREATE DATABASE $old" -c "CREATE DATABASE $marks" 2>/dev/null
 
 fail=0
 ok() { echo "ok   $*"; }
@@ -142,6 +145,29 @@ if MIGRATIONS_DIR="$oddir" DATABASE_URL="$(db $odd)" "$root/scripts/migrate.sh" 
   ok "migrations under a path with a space, a quote and a backslash apply"
 else
   bad "path with a space / quote / backslash: $(cat "$scratch/out")"
+fi
+
+# 6 ─ 041 over decomposed text (#1047)
+nfc_fail=0
+for f in "${migrations[@]}"; do
+  v=$(basename "$f" | cut -c1-3)
+  [[ "$v" < "041" ]] || break
+  psql "$(db $nfc)" -X -q -v ON_ERROR_STOP=1 -f "$f" >/dev/null 2>&1 || { bad "applying $(basename "$f") by hand"; nfc_fail=1; }
+done
+psql "$(db $nfc)" -X -q -v ON_ERROR_STOP=1 >/dev/null 2>&1 <<'SQL' || { bad "inserting decomposed rows"; nfc_fail=1; }
+INSERT INTO users (id, email, password_hash, display_name)
+  VALUES ('00000000-0000-0000-0000-000000001047', 'nfc@example.com', 'x', 'Nfc');
+INSERT INTO shops (owner_id, name, slug, city)
+  VALUES ('00000000-0000-0000-0000-000000001047', U&'Jose\0301 Roasters', 'nfc-selftest', 'Taipei');
+INSERT INTO audit_log (action, target_type, target_id, reason)
+  VALUES ('SUSPEND_USER', 'USER', '00000000-0000-0000-0000-000000001047', U&'Jose\0301');
+SQL
+if (( nfc_fail == 0 )) && out=$(psql "$(db $nfc)" -X -q -v ON_ERROR_STOP=1 -f "$root/migrations/041_text_nfc.sql" 2>&1); then
+  got=$(psql "$(db $nfc)" -X -At -c "SELECT (SELECT name IS NFC NORMALIZED FROM shops WHERE slug = 'nfc-selftest')::text
+    || ' ' || (SELECT reason = U&'Jose\0301' FROM audit_log)::text")
+  [[ "$got" == "true true" ]] && ok "041 composes shop names and leaves audit-log reasons as written" || bad "041 over decomposed text: '$got' (want 'true true')"
+elif (( nfc_fail == 0 )); then
+  bad "041 failed over decomposed text: $out"
 fi
 
 (( fail == 0 )) && echo "migrate self-test passed" || { echo "migrate self-test FAILED"; exit 1; }

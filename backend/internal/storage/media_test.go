@@ -48,6 +48,10 @@ func TestNew(t *testing.T) {
 		{name: "endpoint with path", cfg: Config{AccessKey: "a", SecretKey: "s", Endpoint: "http://localhost/x", Bucket: "media"}, wantErr: true},
 		{name: "no bucket", cfg: Config{AccessKey: "a", SecretKey: "s", Endpoint: "http://localhost"}, wantErr: true},
 		{name: "default port dropped", cfg: Config{AccessKey: "a", SecretKey: "s", Endpoint: "http://localhost:80", Bucket: "media"}, public: "http://localhost/media"},
+		{name: "host lowercased", cfg: Config{AccessKey: "a", SecretKey: "s", Endpoint: "https://Media.Example.COM", Bucket: "media"}, public: "https://media.example.com/media"},
+		{name: "ipv6 default port dropped", cfg: Config{AccessKey: "a", SecretKey: "s", Endpoint: "http://[::1]:80", Bucket: "media"}, public: "http://[::1]/media"},
+		{name: "ipv6 https default port dropped", cfg: Config{AccessKey: "a", SecretKey: "s", Endpoint: "https://[2001:DB8::1]:443", Bucket: "media"}, public: "https://[2001:db8::1]/media"},
+		{name: "ipv6 custom port kept", cfg: Config{AccessKey: "a", SecretKey: "s", Endpoint: "http://[::1]:8333", Bucket: "media"}, public: "http://[::1]:8333/media"},
 		{name: "custom port kept", cfg: Config{AccessKey: "a", SecretKey: "s", Endpoint: "http://localhost:8080", Bucket: "media"}, public: "http://localhost:8080/media"},
 		{name: "default public", cfg: Config{AccessKey: "a", SecretKey: "s", Endpoint: "http://localhost/", Bucket: "media"}, public: "http://localhost/media"},
 		{name: "cdn public", cfg: Config{AccessKey: "a", SecretKey: "s", Endpoint: "https://s3.example.com", Bucket: "media", PublicURL: "https://cdn.example.com/m/"}, public: "https://cdn.example.com/m"},
@@ -109,6 +113,22 @@ func TestPresignPut(t *testing.T) {
 	}
 	if !up.ExpiresAt.Equal(m.now().Add(UploadTTL)) {
 		t.Fatalf("expiresAt = %v", up.ExpiresAt)
+	}
+}
+
+// A mixed-case endpoint signs exactly as the lowercase one: browsers send the
+// Host header lowercased (#1057).
+func TestPresignPutHostCase(t *testing.T) {
+	sign := func(endpoint string) string {
+		m, err := New(Config{Endpoint: endpoint, Bucket: "media", AccessKey: "ak", SecretKey: "sk"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		m.now = func() time.Time { return time.Date(2026, 11, 5, 8, 0, 0, 0, time.UTC) }
+		return m.PresignPut("shops/abc/logo-1.png", "image/png", 1234).UploadURL
+	}
+	if got, want := sign("https://Media.Example.com"), sign("https://media.example.com"); got != want {
+		t.Fatalf("mixed case = %s, want %s", got, want)
 	}
 }
 

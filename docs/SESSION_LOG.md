@@ -15,6 +15,32 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 166 — 2026-12-30 — migration 041 vs NFC-lengthened rows, S3 host case / IPv6 (two slices)
+PR: #1058
+
+No session PR was open (dependabot's #892 and #1055 only); no question has a new owner answer; #219, #223, #226 stay blocked. Nothing
+was pickable, so six Sonnet read-only audits (backend cart / holds / ECPay / jobs; frontend pages; frontend seller forms + i18n key
+parity; infra; server / middleware / storage / auth; seeds / CSP / e2e) gave #1056 and #1057. Each was checked against the code before
+filing. Two slices, not more: the audits found nothing else real.
+
+### Shipped (one line per slice: area — what — key files)
+- #1056 cross-cutting — 041 skips rows that NFC would push past their length CHECK (composition exclusions such as U+0958 become two
+  code points: a 500-character comment becomes 1000), instead of aborting `migrate` and the stack; header corrected; `migrate_selftest.sh`
+  case 6 adds a 40 × U+0958 city and a 30 × U+0958 display name. Like #1047, an edit to a shipped migration: a database where 041 failed
+  hasn't recorded it, one where it passed had no such rows.
+- #1057 backend — `storage.New` lowercases the `S3_ENDPOINT` host (browsers send Host lowercased; the signature covers it) and strips a
+  default port without dropping IPv6 brackets (`[::1]:80` → `[::1]`); `TestNew` cases + `TestPresignPutHostCase`.
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, build, vet, `go test ./...`; `go test -race` with integration tests on a local PostgreSQL 16 (`test_db.sh`);
+  `migrate_selftest.sh` (the new case 6 fails on the old 041 with the city CHECK, passes on the new one).
+- Frontend `tsc`, lint, `npm test` (763 pass), `npm run build`; `docker compose config`; `check_brief.sh`.
+- Not run: Docker stack / smoke / e2e (CI's `stack`); shellcheck isn't installed here (CI runs it).
+
+### Decisions / deferred (anything the next session or the owner should know)
+- #1056: a row too long once composed stays decomposed (it still displays the same; exact filters on it won't match until the seller
+  shortens it). Since #1026 the API counts after NFC, so no new such row can be stored.
+
 ## Session 165 — 2026-12-30 — migration 041 vs the append-only audit log, contact-filter false positives, NFC lengths in the browser, city param, CI concurrency, smoke pipefail (seven slices)
 PR: #1053
 

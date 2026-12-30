@@ -100,10 +100,12 @@ func New(c Config) (*Media, error) {
 		return nil, fmt.Errorf("storage: S3_ENDPOINT must be an http(s) origin, got %q", c.Endpoint)
 	}
 	u.Path = ""
-	// Browsers omit the default port from the Host header, and the signature
-	// covers Host, so http://localhost:80 must be signed as "localhost".
+	// The signature covers Host, so it is signed as a browser sends it:
+	// lowercased (https://Media.Example.com) and without a default port
+	// (http://localhost:80 is "localhost"), keeping IPv6 brackets ([::1]) (#1057).
+	u.Host = strings.ToLower(u.Host)
 	if (u.Scheme == "http" && u.Port() == "80") || (u.Scheme == "https" && u.Port() == "443") {
-		u.Host = u.Hostname()
+		u.Host = strings.TrimSuffix(u.Host, ":"+u.Port())
 	}
 	if c.Bucket == "" || strings.Contains(c.Bucket, "/") {
 		return nil, errors.New("storage: S3_BUCKET must be a bucket name")

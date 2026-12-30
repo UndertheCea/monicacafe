@@ -78,9 +78,8 @@ in the seller's case (#111, #294); on the coffee page it is plain. Rules for any
 
 ## Last session
 
-**Session 167**: `branch-cleanup.yml` fails the run on a GitHub API error instead of ending green (the branch list came
-through a process substitution `set -e` can't see; every ref-lookup error read as "already gone"), only a 404 means missing (#1059).
-Four audits (store / graph, frontend lib, infra, migrations / jobs / ECPay) found nothing else.
+**Session 167**: `branch-cleanup.yml` fails on a GitHub API error instead of ending green; only a 404 reads as a missing ref
+(#1059). Four audits (store / graph, frontend lib, infra, migrations / jobs / ECPay) found nothing else.
 
 ## Current focus
 

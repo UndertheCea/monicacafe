@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 166 — 2026-12-30 — migration 041 vs NFC-lengthened rows, S3 host case / IPv6 (two slices)
-PR: #PRNUM
+PR: #1058
 
 No session PR was open (dependabot's #892 and #1055 only); no question has a new owner answer; #219, #223, #226 stay blocked. Nothing
 was pickable, so six Sonnet read-only audits (backend cart / holds / ECPay / jobs; frontend pages; frontend seller forms + i18n key

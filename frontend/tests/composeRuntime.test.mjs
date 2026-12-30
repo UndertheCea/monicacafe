@@ -44,6 +44,13 @@ test("CI groups pushes by commit, branch cleanup by branch", () => {
 
 // The BFF accepts only SITE_URL's origin, so a SITE_URL that doesn't follow
 // HTTP_PORT makes every sign-in a 403 on another port (#823).
+test("branch cleanup fails on GitHub API errors instead of passing (#1059)", () => {
+  const wf = read(".github/workflows/branch-cleanup.yml");
+  assert.doesNotMatch(wf, /mapfile[^\n]*< <\(/, "a process substitution hides gh api's failure from set -e");
+  assert.doesNotMatch(wf, /git\/ref\/[^\n]*2>\/dev\/null\)\s*\|\|/, "only a 404 may read as a missing ref");
+  assert.equal(wf.match(/grep -q 'HTTP 404'/g)?.length, 2, "both jobs tell a 404 from other errors");
+});
+
 test("compose's SITE_URL defaults follow HTTP_PORT, and .env.example leaves it empty", () => {
   const compose = read("docker-compose.yml");
   const defaults = [...compose.matchAll(/\n\s+SITE_URL: (.+)\n/g)].map((m) => m[1]);

@@ -14,7 +14,8 @@
 # 5. Migrations in a folder whose path has a space, a quote and a backslash
 #    apply (a checkout under "My Projects", #523).
 # 6. 041 (NFC) applies over decomposed text: shop names are composed, audit-log
-#    reasons stay as written (its append-only trigger refused the update, #1047).
+#    reasons stay as written (its append-only trigger refused the update, #1047),
+#    and rows NFC would push past a length CHECK keep their text (#1056).
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -147,7 +148,7 @@ else
   bad "path with a space / quote / backslash: $(cat "$scratch/out")"
 fi
 
-# 6 ─ 041 over decomposed text (#1047)
+# 6 ─ 041 over decomposed text (#1047, #1056)
 nfc_fail=0
 for f in "${migrations[@]}"; do
   v=$(basename "$f" | cut -c1-3)
@@ -159,13 +160,20 @@ INSERT INTO users (id, email, password_hash, display_name)
   VALUES ('00000000-0000-0000-0000-000000001047', 'nfc@example.com', 'x', 'Nfc');
 INSERT INTO shops (owner_id, name, slug, city)
   VALUES ('00000000-0000-0000-0000-000000001047', U&'Jose\0301 Roasters', 'nfc-selftest', 'Taipei');
+-- Composition exclusions double on NFC: 40 → 80 (city ≤ 40), 30 → 60 (display name ≤ 50) (#1056).
+INSERT INTO users (id, email, password_hash, display_name)
+  VALUES ('00000000-0000-0000-0000-000000001056', 'nfc-long@example.com', 'x', repeat(U&'\0958', 30));
+INSERT INTO shops (owner_id, name, slug, city)
+  VALUES ('00000000-0000-0000-0000-000000001056', 'Long', 'nfc-long', repeat(U&'\0958', 40));
 INSERT INTO audit_log (action, target_type, target_id, reason)
   VALUES ('SUSPEND_USER', 'USER', '00000000-0000-0000-0000-000000001047', U&'Jose\0301');
 SQL
 if (( nfc_fail == 0 )) && out=$(psql "$(db $nfc)" -X -q -v ON_ERROR_STOP=1 -f "$root/migrations/041_text_nfc.sql" 2>&1); then
   got=$(psql "$(db $nfc)" -X -At -c "SELECT (SELECT name IS NFC NORMALIZED FROM shops WHERE slug = 'nfc-selftest')::text
-    || ' ' || (SELECT reason = U&'Jose\0301' FROM audit_log)::text")
-  [[ "$got" == "true true" ]] && ok "041 composes shop names and leaves audit-log reasons as written" || bad "041 over decomposed text: '$got' (want 'true true')"
+    || ' ' || (SELECT reason = U&'Jose\0301' FROM audit_log)::text
+    || ' ' || (SELECT city = repeat(U&'\0958', 40) FROM shops WHERE slug = 'nfc-long')::text
+    || ' ' || (SELECT display_name = repeat(U&'\0958', 30) FROM users WHERE email = 'nfc-long@example.com')::text")
+  [[ "$got" == "true true true true" ]] && ok "041 composes shop names, leaves audit-log reasons and rows too long once composed as written" || bad "041 over decomposed text: '$got' (want 'true true true true')"
 elif (( nfc_fail == 0 )); then
   bad "041 failed over decomposed text: $out"
 fi

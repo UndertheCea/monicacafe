@@ -9,6 +9,14 @@ export function apiLength(value: string): number {
   return [...value.normalize("NFC")].length;
 }
 
+/**
+ * Drops format (Cf) characters other than the zero-width joiner, as the API cleans searches and filter values
+ * (`dropFormatRune`): a zero-width space or bidi mark pasted along can match nothing.
+ */
+export function dropFormatChars(value: string): string {
+  return value.replace(/(?!\u200d)\p{Cf}/gu, "");
+}
+
 /** apiLength of the trimmed value. */
 export function textLength(value: string): number {
   return apiLength(value.trim());

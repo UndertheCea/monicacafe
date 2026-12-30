@@ -2,7 +2,7 @@
 // can load it directly.
 
 import { clampPage } from "./pagination.ts";
-import { apiLength } from "./textInput.ts";
+import { apiLength, dropFormatChars } from "./textInput.ts";
 
 export type ShopSort = "NEWEST" | "NAME" | "MOST_COFFEES" | "MOST_FOLLOWED";
 
@@ -30,13 +30,14 @@ export function parseShopSortParam(v: string | string[] | undefined): ShopSortPa
 export const CITY_MAX_CHARS = 40;
 
 /**
- * Parse `/shops?city=` (#457): the first value, trimmed. The store compares the
+ * Parse `/shops?city=` (#457): the first value, without format characters (as the
+ * API drops them, #1051) and trimmed. The store compares the
  * city exactly, so inner spaces are kept as typed; a blank value, one longer
  * than the API allows or one with control characters is no filter at all, so
  * a mangled link shows every shop instead of the error page.
  */
 export function parseCityParam(v: string | string[] | undefined): string | undefined {
-  const s = ((Array.isArray(v) ? v[0] : v) ?? "").trim();
+  const s = dropFormatChars((Array.isArray(v) ? v[0] : v) ?? "").trim();
   if (!s || apiLength(s) > CITY_MAX_CHARS || /\p{Cc}/u.test(s)) return undefined;
   return s;
 }

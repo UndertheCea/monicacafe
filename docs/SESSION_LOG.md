@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 165 — 2026-12-30 — migration 041 vs the append-only audit log, contact-filter false positives, NFC lengths in the browser, city param, CI concurrency (six slices)
-PR: #TBD
+PR: #1053
 
 No session PR was open (dependabot's #892 only); no question has a new owner answer; #219, #223, #226 stay blocked. Nothing was
 pickable, so three Sonnet read-only audits (backend, frontend, infra) gave #1047–#1052; each was checked against the code before

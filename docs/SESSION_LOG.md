@@ -15,6 +15,30 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 167 — 2026-12-30 — branch cleanup passed on GitHub API errors (one slice)
+PR: #1060
+
+No session PR was open (dependabot's #892 and #1055 only); no question has a new owner answer; #219, #223, #226 stay blocked. Nothing
+was pickable, so four Sonnet read-only audits (store SQL + graph resolvers / loaders; frontend `lib/` helpers, auth, i18n parity;
+scripts / compose / nginx / workflows / env vars; migrations vs Go limits, jobs, ECPay, auth, ratelimit, search) ran. Only the
+branch-cleanup finding held up against the code: one slice, not more.
+
+### Shipped (one line per slice: area — what — key files)
+- #1059 cross-cutting — `branch-cleanup.yml`: the manual job captures the branch list before `mapfile` (a `< <(gh api …)` failure was
+  invisible to `set -e`, so the run ended green on an empty list); a `ref_sha` helper in both jobs reads only HTTP 404 as a missing
+  branch / tag and fails on any other error; pinned in `composeRuntime.test.mjs`.
+
+### Verification (what ran and passed; what was NOT tested and why)
+- Both job scripts extracted from the YAML and run against a fake `gh`: 404 → "already gone" / "not found", exit 0; 500 → error, exit 1;
+  success → delete. The old manual script exited 0 on a 500.
+- gofmt, `go test ./...`; frontend `tsc`, lint, `npm test` (764 pass), `npm run build`; `check_brief.sh`.
+- Not run: integration tests, Docker stack / smoke / e2e (no Go or app change; CI's `stack`), shellcheck / actionlint (not installed).
+
+### Decisions / deferred (anything the next session or the owner should know)
+- Audit note, not filed: `DeleteUser` and a concurrent coffee delete could in theory deadlock (both touch the user's comments and the
+  coffee row); unreproduced, and Postgres aborts one side with a retryable error. Full-width letters in a search miss text stored
+  full-width: deliberate (`internal/search/width.go`).
+
 ## Session 166 — 2026-12-30 — migration 041 vs NFC-lengthened rows, S3 host case / IPv6 (two slices)
 PR: #1058
 

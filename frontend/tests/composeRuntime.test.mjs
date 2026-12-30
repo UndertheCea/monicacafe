@@ -34,6 +34,14 @@ test("CI cancels superseded runs only for pull requests", () => {
   assert.match(read(".github/workflows/ci.yml"), /cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}/);
 });
 
+// GitHub keeps one pending run per concurrency group and cancels the older
+// one, so pushes to master and merged-branch cleanups each get a group of
+// their own (#1052).
+test("CI groups pushes by commit, branch cleanup by branch", () => {
+  assert.match(read(".github/workflows/ci.yml"), /group: ci-\$\{\{ github\.event_name == 'pull_request' && github\.ref \|\| github\.sha \}\}/);
+  assert.match(read(".github/workflows/branch-cleanup.yml"), /group: branch-cleanup-\$\{\{ github\.event\.pull_request\.head\.ref \|\| 'manual' \}\}/);
+});
+
 // The BFF accepts only SITE_URL's origin, so a SITE_URL that doesn't follow
 // HTTP_PORT makes every sign-in a 403 on another port (#823).
 test("compose's SITE_URL defaults follow HTTP_PORT, and .env.example leaves it empty", () => {

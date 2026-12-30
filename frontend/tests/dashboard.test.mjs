@@ -423,3 +423,8 @@ test("invalidCoord names the failing box, latitude first (#1035)", () => {
   ];
   for (const [lat, lng, want] of cases) assert.equal(invalidCoord(lat, lng), want, `${lat},${lng}`);
 });
+
+test("length limits count the NFC-composed text, as the API does (#1050)", () => {
+  const city = "e\u0301".repeat(40);
+  assert.equal(shopProfileProblem({ ...baseShop, city }), null);
+});

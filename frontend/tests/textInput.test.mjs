@@ -74,3 +74,13 @@ test("capChars doesn't count leading whitespace, which the API trims (#928)", ()
   assert.equal(textLength(capChars("   " + "咖".repeat(10), 8)), 8);
   assert.equal(capChars("   ", 2), "   ");
 });
+
+test("textLength and capChars count and cut the NFC-composed text, as the API does (#1050)", () => {
+  const nfd = "e\u0301".repeat(100); // 100 visible characters, 200 code points
+  assert.equal(textLength(nfd), 100);
+  assert.equal(capChars(nfd, 120), nfd);
+  assert.equal(capChars(nfd, 80), "\u00e9".repeat(80));
+  const el = { value: nfd };
+  capInput(el, 100);
+  assert.equal(el.value, nfd);
+});

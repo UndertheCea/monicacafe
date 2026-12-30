@@ -2,6 +2,7 @@
 // can load it directly.
 
 import { clampPage } from "./pagination.ts";
+import { apiLength } from "./textInput.ts";
 
 export type ShopSort = "NEWEST" | "NAME" | "MOST_COFFEES" | "MOST_FOLLOWED";
 
@@ -36,7 +37,7 @@ export const CITY_MAX_CHARS = 40;
  */
 export function parseCityParam(v: string | string[] | undefined): string | undefined {
   const s = ((Array.isArray(v) ? v[0] : v) ?? "").trim();
-  if (!s || [...s].length > CITY_MAX_CHARS || /\p{Cc}/u.test(s)) return undefined;
+  if (!s || apiLength(s) > CITY_MAX_CHARS || /\p{Cc}/u.test(s)) return undefined;
   return s;
 }
 

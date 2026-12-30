@@ -1,9 +1,9 @@
 // Pure seller-form checks mirroring backend/graph/helpers.go, so sellers see
-// mistakes before a round-trip. Only a pure sibling import: `node --test` loads this directly.
+// mistakes before a round-trip. Only pure sibling imports: `node --test` loads this directly.
 // The backend stays the source of truth and re-validates everything.
 
 import { taipeiYear } from "../taipei.ts";
-import { hasInvisibleChars } from "../textInput.ts";
+import { apiLength, hasInvisibleChars } from "../textInput.ts";
 
 export const LIMITS = {
   shopName: 80,
@@ -26,8 +26,8 @@ export const LIMITS = {
 
 const SLUG_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
-/** Rune length (matches Go's utf8.RuneCountInString). */
-export const runes = (s: string) => [...s].length;
+/** Length as the API counts it: runes of the NFC-composed text. */
+export const runes = apiLength;
 
 /**
  * Normalised shop slug, or null when it can't be valid. NFKC first, so a slug

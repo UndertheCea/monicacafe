@@ -104,3 +104,8 @@ test("canonicalShopSlug redirects only mis-cased or full-width slugs (#936)", as
   ];
   for (const [in_, want] of cases) assert.equal(canonicalShopSlug(in_), want, in_);
 });
+
+test("parseCityParam measures the NFC-composed city (#1050)", () => {
+  const city = "e\u0301".repeat(CITY_MAX_CHARS);
+  assert.equal(parseCityParam(city), city);
+});

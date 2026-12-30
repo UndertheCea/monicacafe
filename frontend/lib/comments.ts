@@ -1,4 +1,6 @@
-// Comment paging helpers (pure, no imports, so `npm test` can load them).
+// Comment paging helpers (pure, only pure sibling imports, so `npm test` can load them).
+
+import { textLength } from "./textInput.ts";
 
 /**
  * What a failed comment delete means: NOT_FOUND is "already deleted" (another
@@ -112,9 +114,9 @@ export function withoutComment<T extends { id: string }>(page: { total: number; 
 /** Max comment length in characters (runes), as the API counts it. */
 export const COMMENT_MAX_CHARS = 500;
 
-/** Rune count of the trimmed text, matching the backend's validation. */
+/** Rune count of the trimmed, NFC-composed text, matching the backend's validation. */
 export function commentLength(body: string): number {
-  return [...body.trim()].length;
+  return textLength(body);
 }
 
 /**

@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { settledAfterSend } from "@/lib/savedStatus";
 import { ADD_COMMENT, COMMENT_MAX, DELETE_COMMENT as DELETE_COMMENT_DOC } from "@/lib/api";
-import { commentInputErrorKey, commentPostErrorKey, deleteControl, deleteOutcome } from "@/lib/comments";
+import { commentInputErrorKey, commentLength, commentPostErrorKey, deleteControl, deleteOutcome } from "@/lib/comments";
 import { toApiError } from "@/lib/graphql";
 import { rateLimitMessage } from "@/lib/errors";
 import { t, type Locale, type MessageKey } from "@/lib/i18n/core";
@@ -22,9 +22,6 @@ import { pluralKey } from "@/lib/plural";
 import { returnFocusAfterPost } from "@/lib/focusReturn";
 
 const ORDER = ["body"] as const;
-
-/** Rune count, matching the backend's utf8.RuneCountInString. */
-const runeLength = (s: string) => [...s].length;
 
 export function CommentForm({ coffeeId, locale }: { coffeeId: string; locale: Locale }) {
   const { status, request } = useAuth();
@@ -54,7 +51,7 @@ export function CommentForm({ coffeeId, locale }: { coffeeId: string; locale: Lo
     );
   }
 
-  const len = runeLength(body.trim());
+  const len = commentLength(body);
   const tooLong = len > COMMENT_MAX;
 
   async function onSubmit(e: React.FormEvent) {

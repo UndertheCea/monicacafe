@@ -247,3 +247,7 @@ test("the comment editor's Cancel is disabled while a save is in flight (#867)",
   const cancel = src.slice(src.lastIndexOf("<Button", src.indexOf('"comments.cancel"')), src.indexOf('"comments.cancel"'));
   assert.match(cancel, /disabled=\{busy\}/);
 });
+
+test("commentLength counts decomposed text composed, as the API does (#1050)", () => {
+  assert.equal(commentLength("e\u0302\u0301".repeat(200)), 200); // NFD "ế"
+});

@@ -15,6 +15,34 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 165 — 2026-12-30 — migration 041 vs the append-only audit log, contact-filter false positives, NFC lengths in the browser, city param, CI concurrency, smoke pipefail (seven slices)
+PR: #1053
+
+No session PR was open (dependabot's #892 only); no question has a new owner answer; #219, #223, #226 stay blocked. Nothing was
+pickable, so three Sonnet read-only audits (backend, frontend, infra) gave #1047–#1052; each was checked against the code before
+filing (#1047 reproduced on PostgreSQL 16). #1050 and #1051 were built by a Sonnet agent in a worktree, reviewed and cherry-picked.
+
+### Shipped (one line per slice: area — what — key files)
+- #1047 cross-cutting — 041 drops its `UPDATE audit_log` (017's append-only trigger refused it, so one decomposed pre-#1026 reason
+  aborted `migrate` and the stack never started); `migrate_selftest.sh` case 6 applies 001–040, adds decomposed rows, runs 041.
+  An edit to a shipped migration, the only way out; databases that applied 041 had no such rows and end up the same.
+- #1048 backend — `monthYearAltRe` also takes year-first dates (`2025-02`) and an altitude range (`1900-2100m`, `1850 - 1950 m`, `~`, en dash).
+- #1049 backend — `isPourSchedule`: no phone window starts at a lone `0` followed by ≥ 3 strictly increasing 2–3-digit groups (`0-40-100-160-220`).
+- #1050 frontend — `apiLength` (code points after NFC) behind `textLength`, `capChars`, `commentLength`, dashboard `runes`, display name, moderation, city.
+- #1051 frontend — `dropFormatChars` (Cf except ZWJ) in `parseCityParam` and `parseSearchParam`.
+- #1054 cross-cutting — `smoke.sh` SigV4 check reads curl's help via `<<<`, not `| grep -q` (SIGPIPE under pipefail; newer shellcheck SC2337).
+- #1052 cross-cutting — CI concurrency group is the ref for PRs and the SHA for pushes; branch cleanup per head branch; pinned in `composeRuntime.test.mjs`.
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, build, vet, `go test ./...`; `go test -race` with integration tests on a local PostgreSQL 16 (`test_db.sh`);
+  `migrate_selftest.sh` (case 6 fails on the old 041 with `audit_log is append-only`, passes on the new one).
+- Frontend `tsc`, lint, `npm test` (763 pass), `npm run build`; `docker compose config`; `check_brief.sh`.
+- Not run: Docker stack / smoke / e2e (CI's `stack`); #1052's GitHub queueing behaviour is from GitHub's documentation, not reproduced.
+
+### Decisions / deferred (anything the next session or the owner should know)
+- #1047: audit-log reasons stay as written (evidence; never searched or compared).
+- #1049: a number deliberately spaced as `0 37 123 456` is no longer caught; no one writes a Taiwan number that way.
+
 ## Session 164 — 2026-12-29 — seller sign-out view, filter lengths after cleaning, ECPay failed-trade amount, zero-padded script numbers, reference_gaps flags, search test flake (six slices)
 PR: #1046
 

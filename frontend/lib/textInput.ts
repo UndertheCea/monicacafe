@@ -1,9 +1,25 @@
 // Pure helpers for naming why the API refused a text field (#341). Loadable by `node --test`.
 import type { MessageKey } from "./i18n/dict";
 
-/** Characters in a trimmed value, counted like the API does (code points, not UTF-16 units). */
+/**
+ * Length as the API counts it: code points (not UTF-16 units) of the NFC-composed text, so a pasted
+ * decomposed "e\u0301" is one character (#1050). Only for fields the API composes (not passwords).
+ */
+export function apiLength(value: string): number {
+  return [...value.normalize("NFC")].length;
+}
+
+/**
+ * Drops format (Cf) characters other than the zero-width joiner, as the API cleans searches and filter values
+ * (`dropFormatRune`): a zero-width space or bidi mark pasted along can match nothing.
+ */
+export function dropFormatChars(value: string): string {
+  return value.replace(/(?!\u200d)\p{Cf}/gu, "");
+}
+
+/** apiLength of the trimmed value. */
 export function textLength(value: string): number {
-  return [...value.trim()].length;
+  return apiLength(value.trim());
 }
 
 /**
@@ -11,10 +27,11 @@ export function textLength(value: string): number {
  * "too long" message of their own. Native `maxLength` counts UTF-16 units and would stop an
  * astral-character text (𠮷, emoji) at half the limit (#395). Leading whitespace doesn't count:
  * the API trims before it counts, so a paste that starts with a newline keeps all of its text (#928).
+ * Counted and cut NFC-composed, as the API stores it, so a cut value comes back composed (#1050).
  */
 export function capChars(value: string, max: number): string {
   const lead = /^\s*/u.exec(value)?.[0] ?? "";
-  const chars = [...value.slice(lead.length)];
+  const chars = [...value.slice(lead.length).normalize("NFC")];
   return chars.length > max ? lead + chars.slice(0, max).join("") : value;
 }
 

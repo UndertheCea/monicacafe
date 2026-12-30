@@ -338,3 +338,9 @@ test("reportView: an open drawer stays when the session ends (#1033)", () => {
   ];
   for (const [name, viewer, target, open, want] of cases) assert.equal(reportView(viewer, target, open), want, name);
 });
+
+test("note and reason limits count the NFC-composed text (#1050)", () => {
+  const text = "e\u0301".repeat(500);
+  assert.equal(canSubmitReport("OTHER", text), true);
+  assert.equal(moderationReasonProblem(text), null);
+});

@@ -2,6 +2,7 @@
 // AuthProvider. Only imports with a .ts extension, so `node --test` can load
 // this file directly.
 import { passwordLengthOk } from "./password.ts";
+import { textLength } from "../textInput.ts";
 
 /** Cookie holding the refresh token (httpOnly, scoped to /api/auth). */
 export const REFRESH_COOKIE = "mc_rt";
@@ -154,7 +155,7 @@ export function validateCredentials(
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(foldEmail(email))) return "email";
   if (password !== null && !passwordLengthOk(password)) return "password";
   if (displayName !== undefined) {
-    const n = [...displayName.trim()].length;
+    const n = textLength(displayName);
     if (n < 1 || n > 50) return "displayName";
   }
   return null;

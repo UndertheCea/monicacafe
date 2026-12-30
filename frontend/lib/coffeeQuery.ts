@@ -1,5 +1,7 @@
-// URL ⇄ API mapping for /coffees options that aren't plain filters. No
-// imports, so `npm test` can load it directly.
+// URL ⇄ API mapping for /coffees options that aren't plain filters. Only a pure
+// sibling import, so `npm test` can load it directly.
+
+import { dropFormatChars } from "./textInput.ts";
 
 export type CoffeeSort = "NEWEST" | "PRICE_ASC" | "PRICE_DESC" | "MOST_DISCUSSED" | "MOST_SAVED" | "SHOP_ORDER";
 
@@ -85,7 +87,8 @@ export const SEARCH_MAX_WORDS = 8;
  * Blank → undefined.
  */
 export function parseSearchParam(v: string | string[] | undefined): string | undefined {
-  const words = ((Array.isArray(v) ? v[0] : v) ?? "").normalize("NFKC").replace(/(?!\u200d)\p{Cf}/gu, "").split(/[\s\p{Cc}]+/u).filter(Boolean).slice(0, SEARCH_MAX_WORDS);
+  const raw = ((Array.isArray(v) ? v[0] : v) ?? "").normalize("NFKC");
+  const words = dropFormatChars(raw).split(/[\s\p{Cc}]+/u).filter(Boolean).slice(0, SEARCH_MAX_WORDS);
   const s = [...words.join(" ")].slice(0, SEARCH_MAX_CHARS).join("").trim();
   return s || undefined;
 }

@@ -29,8 +29,10 @@ permissions:
   contents: write
   pull-requests: read
 
+# One group per branch: GitHub keeps one pending run per group and cancels the
+# older one, so a shared group could drop a merged PR's cleanup (#1052).
 concurrency:
-  group: branch-cleanup
+  group: branch-cleanup-${{ github.event.pull_request.head.ref || 'manual' }}
   cancel-in-progress: false
 
 jobs:

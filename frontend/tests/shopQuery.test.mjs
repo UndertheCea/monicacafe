@@ -104,3 +104,20 @@ test("canonicalShopSlug redirects only mis-cased or full-width slugs (#936)", as
   ];
   for (const [in_, want] of cases) assert.equal(canonicalShopSlug(in_), want, in_);
 });
+
+test("parseCityParam measures the NFC-composed city (#1050)", () => {
+  const city = "e\u0301".repeat(CITY_MAX_CHARS);
+  assert.equal(parseCityParam(city), city);
+});
+
+test("parseCityParam drops format characters except the zero-width joiner, as the API does (#1051)", () => {
+  const cases = [
+    ["\u200b", undefined],
+    [" \u200b\ufeff ", undefined],
+    ["\u200b 台中市\u200e", "台中市"],
+    ["台\u200b中市", "台中市"],
+    ["a\u200db", "a\u200db"],
+    ["\u200b" + "a".repeat(CITY_MAX_CHARS), "a".repeat(CITY_MAX_CHARS)],
+  ];
+  for (const [input, want] of cases) assert.equal(parseCityParam(input), want, JSON.stringify(input));
+});

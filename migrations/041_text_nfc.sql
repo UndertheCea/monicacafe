@@ -7,6 +7,9 @@
 -- rows that aren't NFC already are touched. Composing never lengthens text, so
 -- the length CHECKs still hold. Flavour notes that become the same note
 -- (case-insensitively, as cleanFlavorNotes de-duplicates) keep the first.
+-- audit_log reasons stay as written: the log is append-only (017's trigger
+-- refuses the UPDATE and the whole migration with it, #1047) and is never
+-- searched or compared.
 UPDATE coffees SET name = normalize(name, NFC) WHERE name IS NOT NFC NORMALIZED;
 UPDATE coffees SET description = normalize(description, NFC) WHERE description IS NOT NFC NORMALIZED;
 UPDATE coffees SET producer = normalize(producer, NFC) WHERE producer IS NOT NFC NORMALIZED;
@@ -24,7 +27,6 @@ UPDATE shops SET city = normalize(city, NFC) WHERE city IS NOT NFC NORMALIZED;
 UPDATE comments SET body = normalize(body, NFC) WHERE body IS NOT NFC NORMALIZED;
 UPDATE users SET display_name = normalize(display_name, NFC) WHERE display_name IS NOT NFC NORMALIZED;
 UPDATE reports SET note = normalize(note, NFC) WHERE note IS NOT NFC NORMALIZED;
-UPDATE audit_log SET reason = normalize(reason, NFC) WHERE reason IS NOT NFC NORMALIZED;
 
 -- The baseline marker (scripts/migrate.sh) and a note for whoever reads the schema.
 COMMENT ON COLUMN coffees.flavor_notes IS 'Stored NFC-composed and de-duplicated case-insensitively (graph cleanFlavorNotes, #1026, #1030)';

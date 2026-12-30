@@ -2,6 +2,7 @@ package twfmt
 
 import (
 	"regexp"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -339,11 +340,12 @@ func breakDates(s string) string {
 	return b.String()
 }
 
-// monthYearAltRe is a month-year ("03-2025", "3/2025") followed by white
-// space and an altitude with its unit ("1900m", "1900 masl", "1900公尺").
-// Joined, the digits read as a landline ("0320251900", #988); group 1 is the
-// space between them.
-var monthYearAltRe = regexp.MustCompile(`(?:0?[1-9]|1[0-2])[./-](?:19|20)\d\d(\s+)\d{3,4}\s*(?:masl|m|公尺)`)
+// monthYearAltRe is a month-year, month first ("03-2025", "3/2025") or year
+// first ("2025-02", "2025.09", #1048), followed by white space and an altitude
+// or altitude range with its unit ("1900m", "1900 masl", "1900-2100公尺",
+// "1800 – 2000 m"). Joined, the digits read as a landline ("0320251900",
+// #988); group 1 is the space between them.
+var monthYearAltRe = regexp.MustCompile(`(?:(?:0?[1-9]|1[0-2])[./-](?:19|20)\d\d|(?:19|20)\d\d[./-](?:0?[1-9]|1[0-2]))(\s+)\d{3,4}(?:\s*[-\x{2013}~]\s*\d{3,4})?\s*(?:masl|m|公尺)`)
 
 // breakMonthYearAltitude replaces the space between a month-year that stands
 // on its own and the altitude after it with a mark that ends a digit run. The
@@ -376,6 +378,9 @@ func hasPhoneNumber(s string) bool {
 	for _, run := range digitRun.FindAllString(s, -1) {
 		groups := digitGroup.FindAllString(run, -1)
 		for i := range groups {
+			if isPourSchedule(groups[i:]) {
+				continue
+			}
 			n := ""
 			for j := i; j < len(groups) && len(n) < 13; j++ {
 				n += groups[j]
@@ -386,6 +391,29 @@ func hasPhoneNumber(s string) bool {
 		}
 	}
 	return false
+}
+
+// isPourSchedule reports whether groups start with a lone "0" followed by at
+// least three strictly increasing 2–3-digit groups: a pour-over schedule of
+// cumulative water or seconds ("0-40-100-160-220", "0 30 60 90 120", #1049).
+// No Taiwan number is written that way, so a window starting at that 0 is not
+// tried; "0 9 1 2 …" and "0912 345 678" still are.
+func isPourSchedule(groups []string) bool {
+	if len(groups) < 4 || groups[0] != "0" {
+		return false
+	}
+	prev := 0
+	for _, g := range groups[1:4] {
+		if len(g) < 2 || len(g) > 3 || g[0] == '0' {
+			return false
+		}
+		v, _ := strconv.Atoi(g)
+		if v <= prev {
+			return false
+		}
+		prev = v
+	}
+	return true
 }
 
 // isTaiwanPhone reports whether a digits-only string is a Taiwan mobile

@@ -171,3 +171,8 @@ test("delete account: a wrong password marks and focuses the password box (#1036
   assert.match(del, /closeConfirm\(!wrongPassword\)/);
   assert.match(del, /error=\{fieldMessage\(locale, fe\.errors, "password"\)\}[\s\S]*?<Input\s*\{\.\.\.p\}/);
 });
+
+test("cleanDisplayName measures the NFC-composed name (#1050)", () => {
+  const name = "e\u0301".repeat(50);
+  assert.equal(cleanDisplayName(name), name);
+});

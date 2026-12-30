@@ -576,7 +576,8 @@ check_status "$BASE_URL/media/?list-type=2&prefix=shops/" 403
 # metadata strip in docs/DEPLOY.md syncs the bucket this way). Sorted query:
 # curl signs it as written. curl adds x-amz-content-sha256 itself for s3.
 check_status "$BASE_URL/media?list-type=2" 403
-if curl -s --help all 2>/dev/null | grep -q -- '--aws-sigv4'; then
+# Not "curl | grep -q": under pipefail curl's SIGPIPE would fail the check (#1054).
+if grep -q -- '--aws-sigv4' <<<"$(curl -s --help all 2>/dev/null)"; then
   signed=$(curl -s -w ' %{http_code}' --max-time 15 \
     --aws-sigv4 "aws:amz:${S3_REGION:-us-east-1}:s3" \
     --user "${S3_ACCESS_KEY:-monica_s3}:${S3_SECRET_KEY:-monica_s3_secret}" \

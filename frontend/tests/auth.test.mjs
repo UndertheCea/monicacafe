@@ -385,3 +385,7 @@ test("login and register redirect only while the form is still mounted (#961)", 
   assert.match(src, /if \(mounted\.current\) router\.replace\(next\);/);
   assert.equal(src.match(/router\.(replace|push)\(/g).length, 1);
 });
+
+test("validateCredentials measures the NFC-composed display name (#1050)", () => {
+  assert.equal(validateCredentials("a@example.com", "password1", "e\u0301".repeat(50)), null);
+});

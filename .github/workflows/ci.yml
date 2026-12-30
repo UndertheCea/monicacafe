@@ -10,8 +10,10 @@ permissions:
 
 # A newer push to a PR replaces its run; on master every merge commit gets a
 # finished result, so a quick second merge doesn't cancel the first (#583).
+# Pushes are grouped by commit: GitHub keeps one pending run per group and
+# cancels the older one, so a shared master group dropped a queued merge (#1052).
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

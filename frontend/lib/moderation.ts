@@ -3,7 +3,7 @@
 // can load this file directly.
 
 import { rateLimitMessage, type RateLimitMessage } from "./errors.ts";
-import { hasInvisibleChars } from "./textInput.ts";
+import { hasInvisibleChars, textLength as runes } from "./textInput.ts";
 
 /** The backend's error code for text with a phone number, email, link or LINE / IG / FB ID. */
 export const CONTACT_INFO_CODE = "CONTACT_INFO_NOT_ALLOWED";
@@ -22,8 +22,6 @@ export type ReportResolution = "DISMISS" | "ACTIONED" | "REMOVE";
 /** Characters (runes) allowed in a report's note and an admin's reason, as the API counts them. */
 export const REPORT_NOTE_MAX = 500;
 export const MODERATION_REASON_MAX = 500;
-
-const runes = (s: string) => [...s.trim()].length;
 
 /**
  * How many rows an admin search found, for the section's live region (#1027): only once a search was

@@ -2,6 +2,7 @@
 // `node --test` can load this file directly. The backend re-validates everything.
 import { rateLimitMessage, type RateLimitMessage } from "../errors.ts";
 import { passwordLengthOk } from "./password.ts";
+import { apiLength } from "../textInput.ts";
 
 export type PasswordChangeProblem = "current" | "password" | "same" | "mismatch";
 
@@ -17,7 +18,7 @@ export function passwordChangeProblem(current: string, next: string, confirm: st
 /** Trimmed display name, or null when it isn't 1–50 characters. */
 export function cleanDisplayName(name: string): string | null {
   const v = name.trim();
-  const n = [...v].length;
+  const n = apiLength(v);
   return n >= 1 && n <= 50 ? v : null;
 }
 

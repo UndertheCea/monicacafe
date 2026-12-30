@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 167 — 2026-12-30 — branch cleanup passed on GitHub API errors (one slice)
-PR: #TBD
+PR: #1060
 
 No session PR was open (dependabot's #892 and #1055 only); no question has a new owner answer; #219, #223, #226 stay blocked. Nothing
 was pickable, so four Sonnet read-only audits (store SQL + graph resolvers / loaders; frontend `lib/` helpers, auth, i18n parity;

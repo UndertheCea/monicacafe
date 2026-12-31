@@ -8,7 +8,7 @@ The order of the work ahead, and why, is in [`docs/ROADMAP.md`](docs/ROADMAP.md)
 Rewrite "Status", "Last session" and "Current focus" every session; keep this file under 250 lines
 (`scripts/check_brief.sh` enforces it in CI).
 
-Last updated: 2026-12-31 (after Session 168)
+Last updated: 2026-12-31 (after Session 169)
 
 ---
 
@@ -78,8 +78,8 @@ in the seller's case (#111, #294); on the coffee page it is plain. Rules for any
 
 ## Last session
 
-**Session 168**: search folds 乌龙 / 黄波旁 / 绿茶 / 麦芽 / 凤梨 to traditional (#1061); the contact filter joins phone digits split
-by em dashes (#1062) and lets "fruit.co-ferment" through (#1063). Three audits found nothing else.
+**Session 169**: `restore_media.sh` restores Safari's JPEG thumbnails / mid-sizes (under `.webp` keys) as `image/jpeg`, not
+`image/webp` (#1065). Three audits (graph + store, frontend, platform + scripts) found nothing else.
 
 ## Current focus
 
@@ -89,7 +89,7 @@ by em dashes (#1062) and lets "fruit.co-ferment" through (#1063). Three audits f
    using `ReserveStock` in the order transaction and River for hold expiry; pay with `ecpay.CheckoutForm` / `ParseNotification` /
    `ParsePaymentInfo`, reconcile with `QueryTrade`. **#12** (commission) and **#201** (legal) gate payouts and launch.
 2. **Hosting waits on #199** (HTTPS compose #219, blocked; checklist in `docs/DEPLOY.md`). Then a `worker` service.
-3. Nothing pickable left; the next session audits again. Search folds 24 more simplified characters (#1061); em dashes join phone digits, a TLD before "-word" isn't a domain (#1062, #1063). Branch cleanup reads only a 404 as a missing ref (#1059). Rows NFC would lengthen past a CHECK stay decomposed (#1056). Audit-log reasons are never rewritten, even by migrations (#1047). Seller forms lock only on an expired session, not a sign-out (#1040). A failed ECPay trade may carry amount 0 (#1042). Text is NFC in the DB (041) and in exact filters (#1029, #1030). Back / Forward is guarded only where the Navigation API exists (#1023). Backup starts catch up when the last success (or first start) is > 24 h old (#1010, #1014). Nested searches cost a scan per shop (#1003). Restores use a read + list key kept off the server (#995). Backup keys need no read access (#985). Query limits count expanded fragments first (`expandsPast`, #978). Shop row locks after `LockShopForWrite` are NO KEY UPDATE (#965). `InTx` callbacks must be safe to re-run (#953). Sessions 43, 45–156 audited the code; option writes after `LockCoffee` take `LockVariant` first (#815). Stage 1 waits on
+3. Nothing pickable left; the next session audits again. Media restores type `.webp` files by their bytes (#1065). Search folds 24 more simplified characters (#1061); em dashes join phone digits, a TLD before "-word" isn't a domain (#1062, #1063). Branch cleanup reads only a 404 as a missing ref (#1059). Rows NFC would lengthen past a CHECK stay decomposed (#1056). Audit-log reasons are never rewritten, even by migrations (#1047). Seller forms lock only on an expired session, not a sign-out (#1040). A failed ECPay trade may carry amount 0 (#1042). Text is NFC in the DB (041) and in exact filters (#1029, #1030). Back / Forward is guarded only where the Navigation API exists (#1023). Backup starts catch up when the last success (or first start) is > 24 h old (#1010, #1014). Nested searches cost a scan per shop (#1003). Restores use a read + list key kept off the server (#995). Backup keys need no read access (#985). Query limits count expanded fragments first (`expandsPast`, #978). Shop row locks after `LockShopForWrite` are NO KEY UPDATE (#965). `InTx` callbacks must be safe to re-run (#953). Sessions 43, 45–156 audited the code; option writes after `LockCoffee` take `LockVariant` first (#815). Stage 1 waits on
    #219, #223, #226. Orders wait on #205; they take stock with `ReserveLines` (refuses non-public coffees, #326) and give it back with `ReleaseHold` (River job).
 4. Production: `TRUSTED_PROXIES` to the real proxies only; never publish :3000 / :4000 / :9100 (the BFF trusts X-Real-IP);
    `DB_MAX_CONNS` × API instances below `max_connections`; map tile provider (#10); owner: secret scanning + a branch

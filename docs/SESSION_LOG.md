@@ -15,6 +15,30 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 170 — 2026-12-31 — similar-coffee tie-break and README cart line (two slices)
+PR: #TBD
+
+No session PR was open (dependabot's #892 and #1055 only); no question has a new owner answer; #219, #223, #226 stay blocked. Nothing
+was pickable, so three Sonnet read-only audits ran (frontend i18n / JSON-LD / helpers / BFF / cart; store paging, CHECKs vs Go,
+cart and holds, private resolvers; env vars, compose, CI, docs, scripts). All three found no bug; the backend audit confirmed the
+`SimilarCoffees` tie gap noted in session 169 and the config audit found the README's stale cart line. Both became slices.
+
+### Shipped (one line per slice: area — what — key files)
+- #1067 backend — `store/coffees.go` `SimilarCoffees`: the three candidate groups order by `created_at DESC, id DESC`, so rows
+  sharing one `created_at` (seeds in one transaction) are cut at the cap the same way every time; `TestSimilarCandidateTies`
+  (6 tied coffees, cap 2 → the two highest ids, three runs). The 037 indexes still lead; Postgres adds an incremental sort on ties.
+- #1068 cross-cutting — `README.md`: the intro and the Stage 2 row say the cart is built; orders / ECPay / pickup wait on decisions.
+
+### Verification (what ran and passed; what was NOT tested and why)
+- Integration tests against a local **PostgreSQL 16** (no 17 or Docker daemon here): `test_db.sh` + `go test ./... -count=1`, all
+  pass; the new test fails on the old query and passes on the new. gofmt, build, vet; frontend `npm ci`, `tsc`, lint, `npm test`
+  (764 pass); `docker compose config --quiet`; `check_brief.sh`.
+- Not run: `-race`, the full compose stack, `smoke.sh`, e2e (no Docker daemon); no EXPLAIN at 60k coffees for the new group order.
+
+### Decisions / deferred (anything the next session or the owner should know)
+- Audit note, not filed: script-only knobs (`SMOKE_*`, `ADMIN_URL`, `TEST_DB`, `MIGRATE_WAIT`, …) are documented in their scripts,
+  not `.env.example`; none is a deployment setting.
+
 ## Session 169 — 2026-12-31 — media restore keeps JPEG derivatives' type (one slice)
 PR: #1066
 

@@ -114,3 +114,76 @@ func TestSimilarCandidateCap(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// TestSimilarCandidateTies (#1067): coffees that share one created_at (rows
+// inserted in one transaction, like the reference seeds) are cut at the cap by
+// id, so the same candidates are scored on every request: the highest ids.
+// Requires TEST_DATABASE_URL.
+func TestSimilarCandidateTies(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+	run := fmt.Sprintf("%d", time.Now().UnixNano())
+
+	err := s.InTx(ctx, func(tx *store.Store) error {
+		db := tx.RawDB()
+		var origin, pSrc, pOther string
+		if err := db.QueryRow(ctx, `INSERT INTO origin_countries (name_en, name_zh, region) VALUES ($1, $1, 'Test') RETURNING id`,
+			"tie-"+run).Scan(&origin); err != nil {
+			t.Fatal(err)
+		}
+		for name, p := range map[string]*string{"src": &pSrc, "other": &pOther} {
+			if err := db.QueryRow(ctx, `INSERT INTO processing_methods (name_en, name_zh) VALUES ($1, $1) RETURNING id`,
+				"tie-"+name+"-"+run).Scan(p); err != nil {
+				t.Fatal(err)
+			}
+		}
+		shops := seedShops(t, ctx, tx, "tie"+run, []struct {
+			name              string
+			published, drafts int
+		}{{"tie a " + run, 0, 0}, {"tie b " + run, 0, 0}})
+		mk := func(shop int, name, process string) string {
+			t.Helper()
+			co, err := tx.CreateCoffee(ctx, store.CreateCoffeeParams{
+				ShopID: shops[shop], Name: name, Slug: fmt.Sprintf("tie-%s-%s", name, run), OriginCountryID: origin,
+				ProcessingMethodID: process, RoastLevel: lightRoast, FlavorNotes: []string{name + "-" + run[len(run)-8:]},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			// One timestamp for all, as in a single seeding transaction.
+			if _, err := db.Exec(ctx, `UPDATE coffees SET is_published = true, created_at = '2026-01-01T00:00:00Z' WHERE id = $1`,
+				co.ID); err != nil {
+				t.Fatal(err)
+			}
+			return co.ID
+		}
+		src := mk(0, "src", pSrc)
+		var tied []string
+		for i := range 6 {
+			tied = append(tied, mk(1, fmt.Sprintf("tied-%d", i), pOther))
+		}
+		// The two highest ids, then listed by id (the final order's tie-break).
+		slices.Sort(tied)
+		want := slices.Clone(tied[len(tied)-2:])
+
+		restore := store.SimilarCandidatesForTest(2)
+		defer restore()
+		for range 3 {
+			got, err := tx.SimilarCoffees(ctx, src, 10)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ids := make([]string, len(got))
+			for i, c := range got {
+				ids[i] = c.ID
+			}
+			if !slices.Equal(ids, want) {
+				t.Fatalf("similar = %v, want the two highest ids %v", ids, want)
+			}
+		}
+		return errRollback
+	})
+	if !errors.Is(err, errRollback) {
+		t.Fatal(err)
+	}
+}

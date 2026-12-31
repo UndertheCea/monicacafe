@@ -484,7 +484,9 @@ var similarCandidates = 200
 // over for newer ones; it is still found from a group it shares that is
 // smaller. Keep the groups in step with the constants. The groups filter with
 // publicCoffee themselves, so a suspended shop's coffees can't fill a group
-// and then all be dropped after the cap (#964).
+// and then all be dropped after the cap (#964). Each group breaks created_at
+// ties by id, so rows seeded in one transaction are cut the same way on every
+// request (#1067).
 func (s *Store) SimilarCoffees(ctx context.Context, coffeeID string, limit int) ([]*Coffee, error) {
 	rows, err := s.db.Query(ctx, `
 		WITH src AS (
@@ -497,13 +499,13 @@ func (s *Store) SimilarCoffees(ctx context.Context, coffeeID string, limit int) 
 			SELECT g.id FROM src CROSS JOIN LATERAL (
 				(SELECT c.id FROM coffees c WHERE c.origin_country_id = src.origin_country_id
 					AND `+publicCoffee+` AND c.shop_id <> src.shop_id
-					ORDER BY c.created_at DESC LIMIT $9)
+					ORDER BY c.created_at DESC, c.id DESC LIMIT $9)
 				UNION ALL (SELECT c.id FROM coffees c WHERE c.processing_method_id = src.processing_method_id
 					AND `+publicCoffee+` AND c.shop_id <> src.shop_id
-					ORDER BY c.created_at DESC LIMIT $9)
+					ORDER BY c.created_at DESC, c.id DESC LIMIT $9)
 				UNION ALL (SELECT c.id FROM coffees c WHERE coffee_notes_lower(c.flavor_notes) && src.notes
 					AND `+publicCoffee+` AND c.shop_id <> src.shop_id
-					ORDER BY c.created_at DESC LIMIT $9)
+					ORDER BY c.created_at DESC, c.id DESC LIMIT $9)
 			) g
 		)
 		SELECT `+coffeeColumns+`

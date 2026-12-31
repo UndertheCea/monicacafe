@@ -341,4 +341,38 @@ dump 20260112_140000_mon 10
 [ "$(find "$days" -name "monicacafe_$(TZ=UTC-8 date +%Y%m%d)_*.dump" | wc -l | tr -d ' ')" = 2 ] \
   || fail "expected today's good and new dumps: $(ls "$days")"
 
+# 17. restore_media.sh restores each .webp with the type its bytes say (#1065): Safari's
+# derivatives are JPEG under ".thumb.webp" keys. A fake aws logs each upload sync as
+# "<content type or guess> <relative file>" lines.
+cat >"$tmp/bin/aws" <<'EOF'
+#!/bin/sh
+ct=guess; ex=""
+while [ $# -gt 2 ]; do
+  case "$1" in --content-type) ct=$2; shift ;; --exclude) ex=$2; shift ;; esac
+  shift
+done
+case "$2" in s3://*) ;; *) echo "fake aws: unexpected download $*" >&2; exit 2 ;; esac
+(cd "$1" && find . -type f | sed 's|^\./||') | while IFS= read -r f; do
+  case "$f" in $ex) ;; *) echo "$ct $f" ;; esac
+done >>"${FAKE_AWS_LOG:?}"
+EOF
+chmod +x "$tmp/bin/aws"
+m="$tmp/media-src"
+mkdir -p "$m/coffees/c1"
+printf '\377\330\377\340JFIF' >"$m/coffees/c1/a.thumb.webp"
+printf 'RIFF\0\0\0\0WEBPVP8 ' >"$m/coffees/c1/b.mid.webp"
+printf '\377\330\377\340JFIF' >"$m/coffees/c1/c.jpg"
+: >"$tmp/aws.log"
+env PATH="$tmp/bin:$PATH" FAKE_AWS_LOG="$tmp/aws.log" S3_BUCKET=media S3_ACCESS_KEY=k S3_SECRET_KEY=s \
+  S3_INTERNAL_ENDPOINT=http://s3 sh "$here/restore_media.sh" "$m/" >"$tmp/out" 2>"$tmp/err" \
+  || fail "restore_media failed: $(cat "$tmp/err")"
+want="guess coffees/c1/c.jpg
+image/jpeg coffees/c1/a.thumb.webp
+image/webp coffees/c1/b.mid.webp"
+[ "$(cat "$tmp/aws.log")" = "$want" ] || fail "restore_media uploads, want:
+$want
+got:
+$(cat "$tmp/aws.log")"
+grep -q '"restored_objects":3' "$tmp/out" || fail "restore_media count: $(cat "$tmp/out")"
+
 echo "backup_selftest: ok"

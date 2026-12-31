@@ -91,6 +91,8 @@ docker compose --profile prod run --rm --no-deps backup sh /monicacafe/scripts/r
 docker compose --profile prod run --rm --no-deps -e BACKUP_S3_ACCESS_KEY=… -e BACKUP_S3_SECRET_KEY=… backup sh /monicacafe/scripts/restore_media.sh --from-backup-bucket
 ```
 
+A backup keeps the image bytes, not each object's type: the script sends `.webp` files whose bytes are JPEG (Safari's thumbnails and mid-sizes, #725) as `image/jpeg` and the rest of the `.webp` files as `image/webp`, and lets the extension decide for everything else (#1065).
+
 If the images have to wait, keep `MEDIA_CLEANUP_DRY_RUN=true` until they are back. Restore the database and the images from the same night where you can: an image uploaded after the dump is not referenced by it, and the sweep deletes it after `MEDIA_CLEANUP_MIN_AGE`.
 
 **5. Start again:** The `backup` service is in the `prod` profile and `worker` in the `worker` profile, so a plain `up` starts neither. If you run the worker, add `--profile worker` (`docker compose --profile prod --profile worker up -d --wait`):

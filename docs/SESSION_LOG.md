@@ -15,6 +15,30 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 169 — 2026-12-31 — media restore keeps JPEG derivatives' type (one slice)
+PR: #1066
+
+No session PR was open (dependabot's #892 and #1055 only); no question has a new owner answer; #219, #223, #226 stay blocked. Nothing
+was pickable, so three Sonnet read-only audits ran (graph resolvers / loaders / store vs migration CHECKs; frontend pages, BFF, lib
+helpers; ECPay, jobs, auth, platform validators, storage, scripts, nginx, compose, env vars). Graph and frontend found nothing; the
+platform audit's one finding held up against the code and became #1065. One slice, not more.
+
+### Shipped (one line per slice: area — what — key files)
+- #1065 cross-cutting — `scripts/restore_media.sh`: syncs everything but `*.webp` as before, then sorts `.webp` files by their first
+  bytes (`FF D8 FF` → JPEG) into two staging trees (hard links, `cp -p` across filesystems) synced with `--content-type image/jpeg` /
+  `image/webp`. Safari's derivatives (#725) were restored as `image/webp` (or `binary/octet-stream`) with JPEG bytes. A trailing
+  slash on the source is dropped. `backup_selftest.sh` case 17 (fake `aws`); `docs/BACKUP.md` step 4 says so.
+
+### Verification (what ran and passed; what was NOT tested and why)
+- Case 17 fails on the old script (all three files "guessed") and passes on the new; `backup_selftest.sh`; shellcheck
+  `--severity=warning` on every script; frontend `npm test` (764 pass); `docker compose config --quiet`; `check_brief.sh`.
+- Not run: the CI image drill (no Docker daemon here; it restores Chromium's WebP derivatives, so it covers the WebP path only),
+  busybox `od` (the alpine `backup` image; the spelled-out `-A n -t x1` form is used), Go / integration tests (no Go change).
+
+### Decisions / deferred (anything the next session or the owner should know)
+- Audit note, not filed again: `SimilarCoffees`' candidate groups still lack an `id` tie-break (reference seeds share one
+  `created_at` per transaction, so ties are common in dev; only which rows fill the 200 cap changes).
+
 ## Session 168 — 2026-12-31 — search folding gaps, contact filter dashes and "co-ferment" (three slices)
 PR: #1064
 

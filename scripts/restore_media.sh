@@ -56,12 +56,35 @@ case "$src" in
   /*) ;;
   *) die "the source must be an absolute directory or an s3:// URL, got '$src'" ;;
 esac
+src=${src%/}
 [ -d "$src" ] || die "no such directory: $src"
 count=$(find "$src" -type f | wc -l | tr -d ' ')
 [ "$count" -gt 0 ] || die "$src holds no files; nothing to restore"
 
-AWS_ACCESS_KEY_ID="$S3_ACCESS_KEY" AWS_SECRET_ACCESS_KEY="$S3_SECRET_KEY" \
-  AWS_DEFAULT_REGION="${S3_REGION:-us-east-1}" AWS_EC2_METADATA_DISABLED=true AWS_PAGER="" AWS_REQUEST_CHECKSUM_CALCULATION=when_required AWS_RESPONSE_CHECKSUM_VALIDATION=when_required \
-  AWS_CONFIG_FILE="$work/aws-config" \
-  aws --endpoint-url "$endpoint" s3 sync --only-show-errors "$src" "s3://$S3_BUCKET"
+media_aws() {
+  AWS_ACCESS_KEY_ID="$S3_ACCESS_KEY" AWS_SECRET_ACCESS_KEY="$S3_SECRET_KEY" \
+    AWS_DEFAULT_REGION="${S3_REGION:-us-east-1}" AWS_EC2_METADATA_DISABLED=true AWS_PAGER="" AWS_REQUEST_CHECKSUM_CALCULATION=when_required AWS_RESPONSE_CHECKSUM_VALIDATION=when_required \
+    AWS_CONFIG_FILE="$work/aws-config" \
+    aws --endpoint-url "$endpoint" "$@"
+}
+
+# A backup keeps bytes, not each object's Content-Type, and sync guesses the type
+# from the extension. That is right for everything but .webp: Safari's thumbnails
+# and mid-sizes are JPEG bytes under ".thumb.webp" / ".mid.webp" keys, served as
+# the image/jpeg they were signed with (#725). So .webp files are sorted by their
+# first bytes into two staging trees (hard links where possible) and each tree is
+# synced with its type named (#1065).
+media_aws s3 sync --only-show-errors --exclude '*.webp' "$src" "s3://$S3_BUCKET"
+mkdir "$work/as-jpeg" "$work/as-webp"
+find "$src" -type f -name '*.webp' | while IFS= read -r f; do
+  rel=${f#"$src"/}
+  if [ "$(head -c 3 "$f" | od -A n -t x1 | tr -d ' \n')" = ffd8ff ]; then tree="$work/as-jpeg"; else tree="$work/as-webp"; fi
+  mkdir -p "$tree/$(dirname "$rel")"
+  ln "$f" "$tree/$rel" 2>/dev/null || cp -p "$f" "$tree/$rel"
+done
+for pair in "as-jpeg image/jpeg" "as-webp image/webp"; do
+  tree="$work/${pair% *}"
+  [ -n "$(find "$tree" -type f | head -n 1)" ] || continue
+  media_aws s3 sync --only-show-errors --content-type "${pair#* }" "$tree" "s3://$S3_BUCKET"
+done
 printf '{"restored_objects":%s}\n' "$count"

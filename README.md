@@ -2,7 +2,7 @@
 
 **A marketplace for Taiwan's specialty-coffee roasters.** Every roaster gets a clean, bilingual storefront; coffee
 drinkers browse beans by origin, variety and process, read what other people thought, and follow the roasters they
-like. Buying on the site (cart, ECPay payment, convenience-store pickup) comes in Stage 2.
+like. The cart is built; checkout (orders, ECPay payment, convenience-store pickup) comes next in Stage 2.
 
 台灣精品咖啡烘豆師的線上市集：每間烘豆所都有自己的雙語店面，咖啡愛好者可以依產地、品種、處理法探索豆子、閱讀留言、追蹤喜歡的店家。
 
@@ -104,7 +104,7 @@ checks above on every pull request:
 | Stage | Goal | |
 |---|---|---|
 | **1 — Discovery** | Browse, accounts, comments, seller dashboard, images, moderation | Built; hosting is next |
-| 2 — Transactions | Cart, orders, ECPay (綠界) payment, convenience-store pickup / home delivery | Waiting on business decisions |
+| 2 — Transactions | Cart, orders, ECPay (綠界) payment, convenience-store pickup / home delivery | Cart built; orders and payment wait on business decisions |
 | 3 — Growth | Search (Meilisearch), seller analytics, collections, email | — |
 
 - **Planning:** the work queue and the owner's open decisions are [GitHub Issues](../../issues), labelled `slice` and

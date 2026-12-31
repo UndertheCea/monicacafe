@@ -15,6 +15,32 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 168 — 2026-12-31 — search folding gaps, contact filter dashes and "co-ferment" (three slices)
+PR: #TBD
+
+No session PR was open (dependabot's #892 and #1055 only); no question has a new owner answer; #219, #223, #226 stay blocked. Nothing
+was pickable, so three Sonnet read-only audits ran (graph resolvers / loaders / store; frontend pages and components; platform,
+search, ratelimit, middleware, cmd/*, jobs). Graph and frontend found nothing; the platform audit's three findings held up against the
+code and became #1061–#1063.
+
+### Shipped (one line per slice: area — what — key files)
+- #1061 backend — `internal/search/synonyms.go` `simplified` gains 24 one-to-one characters (龙 黄 绿 麦 凤 枫 浆 饱 满 圆 润 顺 丝 绵
+  长 韵 净 鲜 体 气 华 优 炼 烟): `Expand("乌龙")` gave 烏龙, which matched neither spelling; `TestTraditional` table.
+- #1062 backend — `twfmt/contact.go` `digitRun`: figure dash U+2012, em dash U+2014 and horizontal bar U+2015 join phone digits
+  (`0912—345—678` was allowed); the en dash stays out; an em-dash altitude range stays prose.
+- #1063 backend — `twfmt/contact.go` `hasDomain`: a `domainRe` match followed by `-` + letter is not a domain, so "fruit.Co-ferment"
+  (missing space) is allowed; `shop.co-op.tw`, `moni.co`, `moni.com-123` still refused.
+
+### Verification (what ran and passed; what was NOT tested and why)
+- New cases fail on the old `contact.go` (4 of them) and pass on the new one; gofmt, build, vet, `go test ./...`; frontend `tsc`,
+  lint, `npm test` (764 pass); `docker compose config --quiet`; `check_brief.sh`.
+- Not run: integration tests, `npm run build`, Docker stack / smoke / e2e (pure Go helper changes, no SQL / frontend; CI's `stack`).
+
+### Decisions / deferred (anything the next session or the owner should know)
+- Audit notes, not filed: `SimilarCoffees` orders candidate groups by `created_at DESC` without an `id` tie-break (which rows survive
+  the 200 cap is undefined only on exact timestamp ties); full-width tilde `～` between phone groups is not a separator (ASCII `~`
+  marks ranges such as `1900~2100m`). `IsMobile`, `IsPostalCode`, `IsCVSStoreID`, `IsTaxID` have no non-test callers yet (Stage 2).
+
 ## Session 167 — 2026-12-30 — branch cleanup passed on GitHub API errors (one slice)
 PR: #1060
 

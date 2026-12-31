@@ -301,11 +301,11 @@ func hasBareHandle(s string) bool {
 }
 
 // digitRun is a run of digit groups joined by phone-style separators: white
-// space (line breaks too), a dash (ASCII, Unicode hyphens ‐ ‑ and minus −), a
-// dot, a middle dot · ・ or a bracket, at most three in a row ("0912 - 345 - 678",
-// #935). Commas, slashes and en dashes are not separators, so "1,900–2,200" or
-// "2024/25" stay apart.
-var digitRun = regexp.MustCompile(`\+?\d+(?:[\s\-.()\x{2010}\x{2011}\x{2212}\x{00B7}\x{30FB}]{1,3}\d+)*`)
+// space (line breaks too), a dash (ASCII, Unicode hyphens ‐ ‑, figure dash ‒,
+// em dash —, horizontal bar ― (#1062) and minus −), a dot, a middle dot · ・ or a
+// bracket, at most three in a row ("0912 - 345 - 678", #935). Commas, slashes and
+// en dashes are not separators, so "1,900–2,200" or "2024/25" stay apart.
+var digitRun = regexp.MustCompile(`\+?\d+(?:[\s\-.()\x{2010}\x{2011}\x{2012}\x{2014}\x{2015}\x{2212}\x{00B7}\x{30FB}]{1,3}\d+)*`)
 
 var digitGroup = regexp.MustCompile(`\d+`)
 

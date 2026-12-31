@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 168 — 2026-12-31 — search folding gaps, contact filter dashes and "co-ferment" (three slices)
-PR: #TBD
+PR: #1064
 
 No session PR was open (dependabot's #892 and #1055 only); no question has a new owner answer; #219, #223, #226 stay blocked. Nothing
 was pickable, so three Sonnet read-only audits ran (graph resolvers / loaders / store; frontend pages and components; platform,

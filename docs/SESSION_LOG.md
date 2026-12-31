@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 169 — 2026-12-31 — media restore keeps JPEG derivatives' type (one slice)
-PR: #TBD
+PR: #1066
 
 No session PR was open (dependabot's #892 and #1055 only); no question has a new owner answer; #219, #223, #226 stay blocked. Nothing
 was pickable, so three Sonnet read-only audits ran (graph resolvers / loaders / store vs migration CHECKs; frontend pages, BFF, lib

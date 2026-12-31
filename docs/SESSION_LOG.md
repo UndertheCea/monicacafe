@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 170 — 2026-12-31 — similar-coffee tie-break and README cart line (two slices)
-PR: #TBD
+PR: #1069
 
 No session PR was open (dependabot's #892 and #1055 only); no question has a new owner answer; #219, #223, #226 stay blocked. Nothing
 was pickable, so three Sonnet read-only audits ran (frontend i18n / JSON-LD / helpers / BFF / cart; store paging, CHECKs vs Go,

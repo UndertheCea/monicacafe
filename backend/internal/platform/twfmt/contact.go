@@ -22,7 +22,7 @@ import (
 // variety names ("SL28", "Geisha 1931") and decimals are all fine.
 func ContainsContactInfo(s string) bool {
 	s = normalise(s)
-	if emailRe.MatchString(s) || urlRe.MatchString(s) || domainRe.MatchString(s) ||
+	if emailRe.MatchString(s) || urlRe.MatchString(s) || hasDomain(s) ||
 		spacedDomainRe.MatchString(s) || hasPhoneNumber(s) || hasSocialHandle(s) {
 		return true
 	}
@@ -155,6 +155,19 @@ var (
 	// "foo . com", "foo dot com", "foo 點 com"
 	spacedDomainRe = regexp.MustCompile(`\b[a-z0-9][a-z0-9-]+\s*(?:\.|\bdot\b|點)\s*(?:com|net|org|tw)\b`)
 )
+
+// hasDomain reports a domainRe match that really ends there. A hostname never
+// has "-" right after its top-level domain, so "fruit.co-ferment" (a missing
+// space) is prose (#1063); "shop.co-op.tw" still matches up to ".tw".
+func hasDomain(s string) bool {
+	for _, m := range domainRe.FindAllStringIndex(s, -1) {
+		if e := m[1]; e+1 < len(s) && s[e] == '-' && s[e+1] >= 'a' && s[e+1] <= 'z' {
+			continue
+		}
+		return true
+	}
+	return false
+}
 
 // Social handles. "line" alone is an English word ("a fine line"), so a handle
 // needs an "id", a colon or an @ after the network's name, or a Chinese "add
@@ -301,11 +314,11 @@ func hasBareHandle(s string) bool {
 }
 
 // digitRun is a run of digit groups joined by phone-style separators: white
-// space (line breaks too), a dash (ASCII, Unicode hyphens ‐ ‑ and minus −), a
-// dot, a middle dot · ・ or a bracket, at most three in a row ("0912 - 345 - 678",
-// #935). Commas, slashes and en dashes are not separators, so "1,900–2,200" or
-// "2024/25" stay apart.
-var digitRun = regexp.MustCompile(`\+?\d+(?:[\s\-.()\x{2010}\x{2011}\x{2212}\x{00B7}\x{30FB}]{1,3}\d+)*`)
+// space (line breaks too), a dash (ASCII, Unicode hyphens ‐ ‑, figure dash ‒,
+// em dash —, horizontal bar ― (#1062) and minus −), a dot, a middle dot · ・ or a
+// bracket, at most three in a row ("0912 - 345 - 678", #935). Commas, slashes and
+// en dashes are not separators, so "1,900–2,200" or "2024/25" stay apart.
+var digitRun = regexp.MustCompile(`\+?\d+(?:[\s\-.()\x{2010}\x{2011}\x{2012}\x{2014}\x{2015}\x{2212}\x{00B7}\x{30FB}]{1,3}\d+)*`)
 
 var digitGroup = regexp.MustCompile(`\d+`)
 

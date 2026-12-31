@@ -36,6 +36,31 @@ func TestExpand(t *testing.T) {
 	}
 }
 
+// TestTraditional covers the characters #1061 added: every one must fold, or a
+// half-folded word (烏龙) matches neither spelling.
+func TestTraditional(t *testing.T) {
+	cases := []struct{ in, want string }{
+		{"乌龙", "烏龍"},
+		{"黄波旁", "黃波旁"},
+		{"绿茶", "綠茶"},
+		{"麦芽", "麥芽"},
+		{"凤梨", "鳳梨"},
+		{"枫糖浆", "楓糖漿"},
+		{"饱满圆润", "飽滿圓潤"},
+		{"顺滑丝绵", "順滑絲綿"},
+		{"长尾韵", "長尾韻"},
+		{"干净鲜明", "干淨鮮明"},
+		{"体气华优", "體氣華優"},
+		{"炼乳烟熏", "煉乳煙熏"},
+		{"already 烏龍", "already 烏龍"},
+	}
+	for _, tc := range cases {
+		if got := Traditional(tc.in); got != tc.want {
+			t.Errorf("Traditional(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
 // TestGroups keeps the table well-formed: no term in two groups (Expand would
 // pick one silently), no group larger than the cap, no simplified characters
 // left in a member (they could never match after folding).

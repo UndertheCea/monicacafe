@@ -191,7 +191,7 @@ var (
 	// "@roaster_tw" on its own: an @ in front of a handle-like word.
 	bareHandleRe = regexp.MustCompile(`(?:^|[^a-z0-9._%+-])@([a-z0-9._]{3,})`)
 	// "@1900m", "@94c", "@1800": an @ before a measurement, not a handle (#438).
-	measurementRe = regexp.MustCompile(`^\d+(?:\.\d+)?(?:m|masl|msnm|meters?|metres?|c|g|ml|s|secs?|mins?|minutes?|h|hrs?|hours?|cc|k|bar|rpm|clicks?)?\.?$`)
+	measurementRe = regexp.MustCompile(`^\d+(?:\.\d+)?(?:m|masl|msnm|meters?|metres?|ft|feet|c|degc|degrees?|g|grams?|ml|s|secs?|mins?|minutes?|h|hrs?|hours?|cc|k|bars?|rpm|clicks?)?\.?$`)
 	// "ig coffee.lab", "line moni_123": a platform then a token with a dot,
 	// underscore or digit in it.
 	// "line" and "threads" are English words, so they go through wordNetNameRe.
@@ -303,7 +303,8 @@ func hasSocialHandle(s string) bool {
 }
 
 // hasBareHandle looks for "@name" on its own, skipping measurements such as
-// "grown @1900m" or "brew @94c" (#438), "@9bar", "@200rpm", "@15clicks" (#982).
+// "grown @1900m" or "brew @94c" (#438), "@9bar", "@200rpm", "@15clicks" (#982),
+// "@9bars", "@250grams", "@93degrees", "@6000ft" (#1084).
 func hasBareHandle(s string) bool {
 	for _, m := range bareHandleRe.FindAllStringSubmatch(s, -1) {
 		if !measurementRe.MatchString(m[1]) {

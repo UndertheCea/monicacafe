@@ -136,14 +136,17 @@ test("adminErrorKey", () => {
   assert.equal(adminErrorKey("FORBIDDEN", "role"), "admin.error.targetAdmin");
 });
 
-test("reportTargetHref links to the public page, or nowhere once deleted", () => {
+test("reportTargetHref links to the public page, the preview for a hidden coffee, or nowhere (#1070)", () => {
   const none = { comment: null, shop: null, coffee: null };
   const cases = [
     ["comment", { ...none, targetType: "COMMENT", comment: { coffee: { id: "c1" } } }, "/coffees/c1"],
     ["comment on a hidden coffee", { ...none, targetType: "COMMENT", comment: { coffee: null } }, null],
     ["deleted comment", { ...none, targetType: "COMMENT" }, null],
-    ["coffee", { ...none, targetType: "COFFEE", coffee: { id: "c 2" } }, "/coffees/c%202"],
-    ["shop", { ...none, targetType: "SHOP", shop: { slug: "mountain-roast" } }, "/shops/mountain-roast"],
+    ["coffee", { ...none, targetType: "COFFEE", coffee: { id: "c 2", isPublished: true, shop: { suspended: false } } }, "/coffees/c%202"],
+    ["unpublished coffee", { ...none, targetType: "COFFEE", coffee: { id: "c3", isPublished: false, shop: { suspended: false } } }, "/dashboard/coffees/c3/preview"],
+    ["coffee in a suspended shop", { ...none, targetType: "COFFEE", coffee: { id: "c4", isPublished: true, shop: { suspended: true } } }, "/dashboard/coffees/c4/preview"],
+    ["shop", { ...none, targetType: "SHOP", shop: { slug: "mountain-roast", suspended: false } }, "/shops/mountain-roast"],
+    ["suspended shop", { ...none, targetType: "SHOP", shop: { slug: "mountain-roast", suspended: true } }, null],
     ["deleted shop", { ...none, targetType: "SHOP" }, null],
   ];
   for (const [name, r, want] of cases) assert.equal(reportTargetHref(r), want, name);

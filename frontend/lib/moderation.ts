@@ -159,19 +159,26 @@ export function adminError(
 export interface ReportTargetLinks {
   targetType: ReportTargetType;
   comment: { coffee: { id: string } | null } | null;
-  shop: { slug: string } | null;
-  coffee: { id: string } | null;
+  shop: { slug: string; suspended: boolean } | null;
+  coffee: { id: string; isPublished: boolean; shop: { suspended: boolean } } | null;
 }
 
-/** Where the admin can look at a reported thing; null when it has been deleted. */
+/**
+ * Where the admin can look at a reported thing; null when it has been deleted. The public pages fetch without
+ * the admin's token, so a coffee that isn't public (unpublished, taken down, suspended shop) opens in the
+ * dashboard preview instead, and a suspended shop, which no page shows, gets no link (#1070).
+ */
 export function reportTargetHref(r: ReportTargetLinks): string | null {
   switch (r.targetType) {
     case "COMMENT":
       return r.comment?.coffee ? `/coffees/${encodeURIComponent(r.comment.coffee.id)}` : null;
     case "COFFEE":
-      return r.coffee ? `/coffees/${encodeURIComponent(r.coffee.id)}` : null;
+      if (!r.coffee) return null;
+      return r.coffee.isPublished && !r.coffee.shop.suspended
+        ? `/coffees/${encodeURIComponent(r.coffee.id)}`
+        : `/dashboard/coffees/${encodeURIComponent(r.coffee.id)}/preview`;
     case "SHOP":
-      return r.shop ? `/shops/${encodeURIComponent(r.shop.slug)}` : null;
+      return r.shop && !r.shop.suspended ? `/shops/${encodeURIComponent(r.shop.slug)}` : null;
   }
   return null;
 }

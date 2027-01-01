@@ -158,9 +158,16 @@ export function adminError(
 /** The fields of a report the admin list needs to link to its target. */
 export interface ReportTargetLinks {
   targetType: ReportTargetType;
-  comment: { coffee: { id: string } | null } | null;
+  comment: { coffee: HiddenCoffeeLink | null } | null;
   shop: { slug: string; suspended: boolean } | null;
-  coffee: { id: string; isPublished: boolean; shop: { suspended: boolean } } | null;
+  coffee: HiddenCoffeeLink | null;
+}
+
+/** A coffee as a report row sees it: an admin gets hidden ones too (#1070, #1072). */
+export interface HiddenCoffeeLink {
+  id: string;
+  isPublished: boolean;
+  shop: { suspended: boolean };
 }
 
 /**
@@ -171,12 +178,9 @@ export interface ReportTargetLinks {
 export function reportTargetHref(r: ReportTargetLinks): string | null {
   switch (r.targetType) {
     case "COMMENT":
-      return r.comment?.coffee ? `/coffees/${encodeURIComponent(r.comment.coffee.id)}` : null;
+      return r.comment?.coffee ? coffeeHref(r.comment.coffee) : null;
     case "COFFEE":
-      if (!r.coffee) return null;
-      return r.coffee.isPublished && !r.coffee.shop.suspended
-        ? `/coffees/${encodeURIComponent(r.coffee.id)}`
-        : coffeePreviewHref(r.coffee.id);
+      return r.coffee ? coffeeHref(r.coffee) : null;
     case "SHOP":
       return r.shop ? shopPageHref(r.shop) : null;
   }
@@ -186,6 +190,11 @@ export function reportTargetHref(r: ReportTargetLinks): string | null {
 /** A shop's public page for the admin; null once suspended, when that page is a 404 to everyone (#1071). */
 export function shopPageHref(shop: { slug: string; suspended: boolean }): string | null {
   return shop.suspended ? null : `/shops/${encodeURIComponent(shop.slug)}`;
+}
+
+/** A coffee's public page, or its preview when it has none (unpublished, taken down, suspended shop). */
+function coffeeHref(c: HiddenCoffeeLink): string {
+  return c.isPublished && !c.shop.suspended ? `/coffees/${encodeURIComponent(c.id)}` : coffeePreviewHref(c.id);
 }
 
 /** Where an admin sees a coffee that has no public page (a draft, taken down or in a suspended shop). */

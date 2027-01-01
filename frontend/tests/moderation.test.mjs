@@ -141,8 +141,10 @@ test("adminErrorKey", () => {
 test("reportTargetHref links to the public page, the preview for a hidden coffee, or nowhere (#1070)", () => {
   const none = { comment: null, shop: null, coffee: null };
   const cases = [
-    ["comment", { ...none, targetType: "COMMENT", comment: { coffee: { id: "c1" } } }, "/coffees/c1"],
-    ["comment on a hidden coffee", { ...none, targetType: "COMMENT", comment: { coffee: null } }, null],
+    ["comment", { ...none, targetType: "COMMENT", comment: { coffee: { id: "c1", isPublished: true, shop: { suspended: false } } } }, "/coffees/c1"],
+    ["comment on an unpublished coffee", { ...none, targetType: "COMMENT", comment: { coffee: { id: "c1", isPublished: false, shop: { suspended: false } } } }, "/dashboard/coffees/c1/preview"],
+    ["comment in a suspended shop", { ...none, targetType: "COMMENT", comment: { coffee: { id: "c1", isPublished: true, shop: { suspended: true } } } }, "/dashboard/coffees/c1/preview"],
+    ["comment on a coffee nobody may see", { ...none, targetType: "COMMENT", comment: { coffee: null } }, null],
     ["deleted comment", { ...none, targetType: "COMMENT" }, null],
     ["coffee", { ...none, targetType: "COFFEE", coffee: { id: "c 2", isPublished: true, shop: { suspended: false } } }, "/coffees/c%202"],
     ["unpublished coffee", { ...none, targetType: "COFFEE", coffee: { id: "c3", isPublished: false, shop: { suspended: false } } }, "/dashboard/coffees/c3/preview"],

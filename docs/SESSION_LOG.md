@@ -15,6 +15,36 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 173 — 2027-01-01 — compatibility characters in search, slug redirects, lock timeout, NFC counts (six slices)
+PR: #1087
+
+No session PR was open (dependabot's #892 and #1055 only); no question has a new owner answer; #219, #223, #226 stay blocked. Nothing
+was pickable, so five Sonnet read-only audits ran (public browse pages; the coffee / shop read path; ops scripts, compose, worker,
+admin CLI; comments / saves / follows / reports; platform validators and their frontend twins). Each finding was checked against the
+code before it became a slice.
+
+### Shipped (one line per slice: area — what — key files)
+- #1080 frontend — `lib/shopQuery.ts` `canonicalShopSlug` decodes the percent-encoded param Next passes (malformed → null), so
+  `/shops/ｍｙ－ｓｈｏｐ` redirects to `/shops/my-shop` instead of 404ing; `tests/shopQuery.test.mjs`.
+- #1081 cross-cutting — `scripts/migrate.sh`: `MIGRATE_LOCK_TIMEOUT` must be digits + `ms` / `s` / `min` or `0` (a bare `10` was 10 ms);
+  `migrate_selftest.sh` step 7; `.env.example` mentions `0`.
+- #1082 backend — search words stay NFC as typed; `search.Spellings` (fold, full-width punctuation, as typed) feeds `store.LikePatterns`;
+  synonyms and the `searchTerms` query use the fold; `trigramSearchable` checks every spelling. Unit tests + `compat_search_integration_test.go`.
+- #1083 frontend — `lib/moderation.ts` `reportNoteTooLong` (NFC count) used by `ReportButton` and `canSubmitReport`.
+- #1084 backend — `twfmt/contact.go` `measurementRe`: `bars`, `gram(s)`, `degree(s)`, `degc`, `ft`, `feet`; table cases.
+- #1085 frontend — `lib/dashboard/validate.ts` `parseFlavorNotes` composes (NFC) before de-duplicating, as `cleanFlavorNotes` does.
+
+### Verification (what ran and passed; what was NOT tested and why)
+- Integration tests against a local **PostgreSQL 16** (`test_db.sh` + `go test ./... -count=1`, all pass); `migrate_selftest.sh` passes.
+  gofmt, build, vet; frontend `tsc`, lint, `npm test` (766 pass), `npm run build`; `docker compose config --quiet`; `check_brief.sh`.
+- Not run locally: `-race`, the compose stack, `smoke.sh`, e2e, shellcheck (no Docker daemon / shellcheck here); CI runs them.
+  No screenshot (no visual change).
+
+### Decisions / deferred (anything the next session or the owner should know)
+- #1086 (new, p3): the card's "Matched" line finds only folded alternatives, so a match only through an as-typed spelling (℃) or
+  full-width punctuation shows no snippet; the search itself finds the coffee.
+- A full-width query now also sends its as-typed pattern (one more ILIKE alternative); harmless, the fold still matches.
+
 ## Session 172 — 2027-01-01 — ECPay item names with '&', /cart sign-in label, two smoke checks (four slices)
 PR: #1079
 

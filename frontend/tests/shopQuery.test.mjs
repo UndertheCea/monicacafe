@@ -100,6 +100,11 @@ test("canonicalShopSlug redirects only mis-cased or full-width slugs (#936)", as
     ["My--Shop", null],
     ["My Shop", null],
     ["%E0", null],
+    // Next passes the param percent-encoded (#1080).
+    [encodeURIComponent("ｍｙ－ｓｈｏｐ"), "my-shop"],
+    ["My%2DShop", "my-shop"],
+    ["my%2Dshop", "my-shop"],
+    ["My%20Shop", null],
     ["", null],
   ];
   for (const [in_, want] of cases) assert.equal(canonicalShopSlug(in_), want, in_);

@@ -15,6 +15,33 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 172 — 2027-01-01 — ECPay item names with '&', /cart sign-in label, two smoke checks (four slices)
+PR: #TBD
+
+No session PR was open (dependabot's #892 and #1055 only); no question has a new owner answer; #219, #223, #226 stay blocked. Nothing
+was pickable, so three Sonnet read-only audits ran (cart end to end; the ECPay package, money and ECPAY_* config; proxy / CSP, BFF,
+sitemap, nginx and smoke.sh). Each finding was checked against the code before it became a slice.
+
+### Shipped (one line per slice: area — what — key files)
+- #1075 backend — `payments/ecpay/checkout.go` `itemName`: `&` becomes `＆` (like `#` → `＃`, one `strings.Replacer`). QueryTradeInfo
+  echoes ItemName unencoded, so a raw `&` split the field and CheckMacValue never matched; `checkout_test.go` + `TestParseTradeRawValues`.
+- #1076 frontend — `components/cart/CartView.tsx`: the signed-out /cart button is `cart.loginToView` ("Log in to see your cart" /
+  登入以查看購物車), not the coffee page's "Log in to add to cart" (e2e only asserts that label on the coffee page).
+- #1077 cross-cutting — `scripts/smoke.sh`: the auth-cookie check requires curl's `#HttpOnly_` jar prefix on `mc_rt`.
+- #1078 cross-cutting — `scripts/smoke.sh`: `DELETE /media/x` must return nginx's own HTML 403 page; the store's S3 403 no longer passes.
+
+### Verification (what ran and passed; what was NOT tested and why)
+- Integration tests against a local **PostgreSQL 16** (`test_db.sh` + `go test ./... -count=1`, all pass). gofmt, build, vet; frontend
+  `npm ci`, `tsc`, lint, `npm test` (765 pass), `npm run build`; `docker compose config --quiet`; `check_brief.sh`; `bash -n smoke.sh`;
+  the `#HttpOnly_` awk tested on a hand-made jar.
+- Not run locally: `-race`, the compose stack, `smoke.sh`, e2e, shellcheck (no Docker daemon, nginx or shellcheck here); CI's `stack`
+  job runs the two changed smoke checks. No screenshot (a button label only).
+
+### Decisions / deferred (anything the next session or the owner should know)
+- Not filed: `proxy.ts` skips requests with `purpose: prefetch`, so such a response has no CSP. It is Next's documented matcher, and
+  browsers send that header only for prefetches, not for the navigation itself.
+- The ECPay order handler (#205) must still compare the notified amount with the order total.
+
 ## Session 171 — 2027-01-01 — admin and dashboard links that opened 404 pages (four slices)
 PR: #1074
 

@@ -2,6 +2,7 @@
 // details" rule and the /admin screen. Pure, only pure sibling imports, so `npm test`
 // can load this file directly.
 
+import { coffeeIsPublic } from "./comments.ts";
 import { rateLimitMessage, type RateLimitMessage } from "./errors.ts";
 import { hasInvisibleChars, textLength as runes } from "./textInput.ts";
 
@@ -194,7 +195,7 @@ export function shopPageHref(shop: { slug: string; suspended: boolean }): string
 
 /** A coffee's public page, or its preview when it has none (unpublished, taken down, suspended shop). */
 function coffeeHref(c: HiddenCoffeeLink): string {
-  return c.isPublished && !c.shop.suspended ? `/coffees/${encodeURIComponent(c.id)}` : coffeePreviewHref(c.id);
+  return coffeeIsPublic(c) ? `/coffees/${encodeURIComponent(c.id)}` : coffeePreviewHref(c.id);
 }
 
 /** Where an admin sees a coffee that has no public page (a draft, taken down or in a suspended shop). */

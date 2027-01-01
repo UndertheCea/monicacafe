@@ -520,6 +520,7 @@ export const zhTW = {
   "preview.back": "← 返回編輯",
   "preview.draftBanner": "預覽：這是草稿，尚未公開。只有你看得到這個頁面，上架後買家才能瀏覽。",
   "preview.publishedBanner": "預覽：這款咖啡已上架，買家看到的頁面如下",
+  "preview.hiddenBanner": "預覽：這款咖啡已上架，但店家已被暫停，買家目前看不到",
   "dash.variantsCount.one": "{n} 種規格",
   "dash.variantsCount.other": "{n} 種規格",
   "dash.comments.one": "{n} 則留言",

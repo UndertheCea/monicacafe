@@ -19,4 +19,7 @@ test("canManageCoffee: only the owning shop or an admin", () => {
 test("previewBannerKey marks drafts as not public", () => {
   assert.equal(previewBannerKey(false), "preview.draftBanner");
   assert.equal(previewBannerKey(true), "preview.publishedBanner");
+  assert.equal(previewBannerKey(true, false), "preview.publishedBanner");
+  assert.equal(previewBannerKey(false, true), "preview.draftBanner", "a draft is a draft, suspended or not");
+  assert.equal(previewBannerKey(true, true), "preview.hiddenBanner", "published in a suspended shop isn't what buyers see (#1073)");
 });

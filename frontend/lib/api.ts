@@ -175,7 +175,8 @@ export interface CoffeeDetail {
   isPublished: boolean;
   commentCount: number;
   saveCount: number;
-  shop: { id: string; slug: string; name: string; city: string; description: string; logoUrl: string | null };
+  // suspended is true only for the owner and admins (#1073): the public page never gets such a coffee.
+  shop: { id: string; slug: string; name: string; city: string; description: string; logoUrl: string | null; suspended: boolean };
   originCountry: { nameEn: string; nameZh: string; region: string };
   processingMethod: { nameEn: string; nameZh: string };
   variety: { name: string } | null;
@@ -186,7 +187,7 @@ export interface CoffeeDetail {
 const COFFEE_DETAIL_FIELDS = `
   id slug name description roastLevel flavorNotes imageUrls isPublished commentCount saveCount
   producer region altitudeMinM altitudeMaxM brewMethod harvestYear
-  shop { id slug name city description logoUrl }
+  shop { id slug name city description logoUrl suspended }
   originCountry { nameEn nameZh region }
   processingMethod { nameEn nameZh }
   variety { name }

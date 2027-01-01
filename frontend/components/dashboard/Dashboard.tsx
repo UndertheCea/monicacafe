@@ -292,12 +292,15 @@ export function Dashboard({ locale }: { locale: Locale }) {
           >
             {t(locale, "dash.editShop")}
           </Button>
-          <Button
-            href={`/shops/${shop.slug}`}
-            variant="secondary"
-          >
-            {t(locale, "dash.viewShop")}
-          </Button>
+          {/* A suspended shop's page is a 404 to everyone, its owner included (#1073). */}
+          {!shop.suspended && (
+            <Button
+              href={`/shops/${shop.slug}`}
+              variant="secondary"
+            >
+              {t(locale, "dash.viewShop")}
+            </Button>
+          )}
         </div>
       </Card>
 
@@ -406,7 +409,7 @@ export function Dashboard({ locale }: { locale: Locale }) {
                     )}
                   </div>
                   <div className="flex shrink-0 flex-wrap gap-2">
-                    {c.isPublished && (
+                    {c.isPublished && !shop.suspended && (
                       <Button href={`/coffees/${c.id}`} variant="quiet" size="sm">
                         {t(locale, "dash.view")}
                       </Button>

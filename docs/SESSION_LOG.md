@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 171 — 2027-01-01 — admin and dashboard links that opened 404 pages (four slices)
-PR: #TBD
+PR: #1074
 
 No session PR was open (dependabot's #892 and #1055 only); no question has a new owner answer; #219, #223, #226 stay blocked. Nothing
 was pickable, so three Sonnet read-only audits ran (auth / validation / rate limits / platform; store SQL, counters, jobs and

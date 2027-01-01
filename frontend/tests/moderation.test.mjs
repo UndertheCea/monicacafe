@@ -18,6 +18,7 @@ import {
   canReport,
   reportView,
   canSubmitReport,
+  reportNoteTooLong,
   reportFailureShown,
   isAdminViewer,
   isContactInfoError,
@@ -81,6 +82,17 @@ test("canSubmitReport needs a known reason and a note within the limit", () => {
     ["surrounding spaces don't count", "OTHER", `  ${"a".repeat(REPORT_NOTE_MAX)}  `, true],
   ];
   for (const [name, reason, note, want] of cases) assert.equal(canSubmitReport(reason, note), want, name);
+});
+
+test("reportNoteTooLong counts the composed note, as the API does (#1083)", () => {
+  const cases = [
+    ["at the limit", "字".repeat(REPORT_NOTE_MAX), false],
+    ["over the limit", "字".repeat(REPORT_NOTE_MAX + 1), true],
+    ["decomposed: 2 code points each, 1 once composed", "e\u0301".repeat(REPORT_NOTE_MAX), false],
+    ["decomposed, one over", "e\u0301".repeat(REPORT_NOTE_MAX + 1), true],
+    ["surrounding spaces don't count", `\n ${"a".repeat(REPORT_NOTE_MAX)} `, false],
+  ];
+  for (const [name, note, want] of cases) assert.equal(reportNoteTooLong(note), want, name);
 });
 
 test("reportErrorKey", () => {

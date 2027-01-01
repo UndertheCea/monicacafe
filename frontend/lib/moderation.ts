@@ -34,7 +34,15 @@ export function searchResultCount(searchKey: number, total: number | undefined):
 
 /** Whether a report can be sent: a known reason and a note within the limit. */
 export function canSubmitReport(reason: string | null, note: string): boolean {
-  return !!reason && (REPORT_REASONS as readonly string[]).includes(reason) && runes(note) <= REPORT_NOTE_MAX;
+  return !!reason && (REPORT_REASONS as readonly string[]).includes(reason) && !reportNoteTooLong(note);
+}
+
+/**
+ * Whether a report note is over the limit, counted as the API counts it (trimmed, NFC-composed):
+ * the drawer's error and the Send button agree on a pasted decomposed note (#1083).
+ */
+export function reportNoteTooLong(note: string): boolean {
+  return runes(note) > REPORT_NOTE_MAX;
 }
 
 /**

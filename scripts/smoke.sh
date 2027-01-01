@@ -704,13 +704,16 @@ if [[ "${SMOKE_UPLOAD:-1}" != "0" ]]; then
   fi
 fi
 
-# nginx only lets GET / HEAD / PUT through to the media store (#214).
-del_code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 -X DELETE "$BASE_URL/media/x" || echo 000)
+# nginx only lets GET / HEAD / PUT through to the media store (#214). The
+# store refuses an unsigned DELETE with 403 as well, so the check wants nginx's
+# own HTML 403 page, not the store's S3 XML: without limit_except it fails (#1078).
+del_resp=$(curl -s -w '\n%{http_code}' --max-time 15 -X DELETE "$BASE_URL/media/x") || del_resp=000
+del_code=${del_resp##*$'\n'}
 if [[ "$BASE_URL" == "$API_URL" ]]; then
-  if [[ "$del_code" == "403" || "$del_code" == "405" ]]; then
-    echo "ok   DELETE /media/x refused ($del_code)"
+  if [[ "$del_code" == "403" && "$del_resp" == *"<title>403 Forbidden</title>"* ]]; then
+    echo "ok   DELETE /media/x refused by nginx (403)"
   else
-    echo "FAIL DELETE /media/x → $del_code (want 403 or 405)"; fail=1
+    echo "FAIL DELETE /media/x → $del_code, body '${del_resp:0:120}' (want nginx's own 403 page)"; fail=1
   fi
 fi
 

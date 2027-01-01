@@ -256,13 +256,15 @@ cookie() { awk '$6 == "mc_rt" { print $3 " " $7 }' "$1" | tail -1; }
 bff_run="smokebff$(date +%s)$RANDOM"
 reg=$(bff register "$(printf '{"email":"%s@example.com","password":"smoke-test-pw","displayName":"Smoke"}' "$bff_run")")
 first=$(cookie "$jar"); cp "$jar" "$old_jar"
+# curl's jar marks an HttpOnly cookie by prefixing its line with #HttpOnly_ (#1077).
+http_only=$(awk '$6 == "mc_rt" { print ($1 ~ /^#HttpOnly_/) ? "yes" : "no" }' "$jar" | tail -1)
 ref=$(bff refresh); second=$(cookie "$jar")
 cp "$old_jar" "$jar"; replay=$(bff refresh); third=$(cookie "$jar")
-if [[ "$reg" == "200" && "${first%% *}" == "/api/auth" && "$ref" == "200" && -n "$second" && "$second" != "$first" \
+if [[ "$reg" == "200" && "$http_only" == "yes" && "${first%% *}" == "/api/auth" && "$ref" == "200" && -n "$second" && "$second" != "$first" \
       && "$replay" == "200" && -n "$third" && "$third" != "$first" ]]; then
   echo "ok   auth cookie: register → refresh rotates → replay within grace (via $BASE_URL)"
 else
-  echo "FAIL auth cookie: register $reg, cookie '${first%% *}', refresh $ref, replay $replay"; fail=1
+  echo "FAIL auth cookie: register $reg, HttpOnly ${http_only:-no cookie}, cookie '${first%% *}', refresh $ref, replay $replay"; fail=1
 fi
 # Cross-site requests (#795): the BFF refuses an auth POST from a foreign
 # Origin, or one the browser marks cross-site, with 403 and field "origin",

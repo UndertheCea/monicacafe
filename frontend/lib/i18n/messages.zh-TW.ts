@@ -48,6 +48,7 @@ export const zhTW = {
   "cart.added": "已加入購物車",
   "cart.view": "查看購物車",
   "cart.loginToBuy": "登入以加入購物車",
+  "cart.loginToView": "登入以查看購物車",
   "cart.error.full": "購物車最多可放 50 種商品",
   "cart.error.quantity": "庫存不足，或已達每個規格 20 包的上限",
   "cart.error.unavailable": "這個規格目前無法購買",

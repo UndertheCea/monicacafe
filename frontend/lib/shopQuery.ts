@@ -102,10 +102,17 @@ const SHOP_SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
  * The slug a shop URL should have been written with, when the one in the URL
  * differs only by case or full-width forms (/shops/My-Shop → my-shop, #936);
  * null when the URL is already canonical or no casing makes it a slug. Slugs
- * are stored lower case, and the page looks them up exactly.
+ * are stored lower case, and the page looks them up exactly. Next hands the
+ * page its param still percent-encoded (/shops/%EF%BD%8D…), so it is decoded
+ * first; a malformed escape is no slug (#1080).
  */
 export function canonicalShopSlug(slug: string): string | null {
-  const v = slug.normalize("NFKC").toLowerCase();
+  let v: string;
+  try {
+    v = decodeURIComponent(slug).normalize("NFKC").toLowerCase();
+  } catch {
+    return null;
+  }
   return v !== slug && v.length >= 3 && v.length <= 48 && SHOP_SLUG_RE.test(v) ? v : null;
 }
 

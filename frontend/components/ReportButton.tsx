@@ -15,6 +15,7 @@ import {
   canSubmitReport,
   reportErrorKey,
   reportFailureShown,
+  reportNoteTooLong,
   reportView,
   type ReportReason,
 } from "@/lib/moderation";
@@ -66,7 +67,7 @@ export function ReportButton({
   if (view === "hidden") return null;
   const signedOut = view === "signIn";
 
-  const noteTooLong = [...note.trim()].length > REPORT_NOTE_MAX;
+  const noteTooLong = reportNoteTooLong(note);
   // The draft (reason / note) stays until a report goes through; a failed
   // attempt's error doesn't, or a reopened drawer shows a stale wait (#479).
   const close = () => {

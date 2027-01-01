@@ -8,6 +8,7 @@ import (
 	"unicode"
 
 	"github.com/underthecea/monicacafe/backend/internal/search"
+	"golang.org/x/text/unicode/norm"
 )
 
 const coffeeColumns = `c.id, c.shop_id, c.name, c.slug, c.description, c.origin_country_id, c.variety_id,
@@ -293,29 +294,35 @@ func resolveSearch(ctx context.Context, db DB, terms []string) ([]*searchIDs, er
 }
 
 // trigramSearchable reports whether the trigram index can narrow a word: every
-// alternative (the word and its synonyms) needs a run of at least three
+// alternative (the word and its synonyms, in each spelling) needs a run of at least three
 // letters or digits, because pg_trgm takes no trigram from a shorter run, and
 // one pattern without trigrams makes the index read every entry (~800 ms at
 // 80k coffees, worse than filtering). Short words ("ab", 水洗) use searchCond,
 // and so do words with a two-character synonym (Kenya ↔ 肯亞, Huila ↔ 薇拉).
 func trigramSearchable(term string) bool {
-	for _, alt := range search.Expand(term) {
-		run, ok := 0, false
-		for _, r := range alt {
-			if unicode.IsLetter(r) || unicode.IsDigit(r) {
-				if run++; run >= 3 {
-					ok = true
-					break
-				}
-			} else {
-				run = 0
+	for _, a := range searchAlternatives(term) {
+		for _, alt := range search.Spellings(a) {
+			if !hasTrigramRun(alt) {
+				return false
 			}
-		}
-		if !ok {
-			return false
 		}
 	}
 	return true
+}
+
+// hasTrigramRun reports whether s has three letters or digits in a row.
+func hasTrigramRun(s string) bool {
+	run := 0
+	for _, r := range s {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			if run++; run >= 3 {
+				return true
+			}
+		} else {
+			run = 0
+		}
+	}
+	return false
 }
 
 // searchSeparator joins the fields in coffee_search_text. Stored text never
@@ -324,24 +331,36 @@ func trigramSearchable(term string) bool {
 const searchSeparator = '\x1f'
 
 // searchPatterns returns the LIKE patterns for one search word: the word and
-// its synonyms, each matched as a literal substring, and each also with its
-// punctuation full-width (#861).
+// its synonyms, each matched as a literal substring in each of its spellings
+// (search.Spellings: folded, full-width punctuation #861, as typed #1082).
 func searchPatterns(word string) []string {
 	var out []string
-	for _, a := range search.Expand(word) {
+	for _, a := range searchAlternatives(word) {
 		out = append(out, LikePatterns(a)...)
 	}
 	return out
 }
 
-// LikePatterns is LikePattern for a search term and, when it has ASCII
-// punctuation, its full-width spelling (search.FullWidthPunct): the term was
-// NFKC-folded, the stored text was not (#861).
+// searchAlternatives is search.Expand of the word's NFKC fold, so synonyms are
+// found as before (#521), with the word as typed in the first place: its
+// spellings include the fold and keep a compatibility character such as ℃ (#1082).
+func searchAlternatives(word string) []string {
+	alts := search.Expand(norm.NFKC.String(word))
+	alts[0] = word
+	return alts
+}
+
+// LikePatterns is LikePattern for each spelling of a search term
+// (search.Spellings): the search word may be written with full-width letters,
+// ASCII punctuation or a compatibility character, the stored text as the
+// seller typed it (#521, #861, #1082).
 func LikePatterns(term string) []string {
-	if wide := search.FullWidthPunct(term); wide != "" {
-		return []string{LikePattern(term), LikePattern(wide)}
+	sp := search.Spellings(term)
+	out := make([]string, len(sp))
+	for i, s := range sp {
+		out[i] = LikePattern(s)
 	}
-	return []string{LikePattern(term)}
+	return out
 }
 
 // LikePattern turns a search term into a LIKE pattern that matches it as a

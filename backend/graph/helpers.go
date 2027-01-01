@@ -1210,17 +1210,20 @@ const (
 // searchTerms splits a search string into its whitespace-separated words
 // (nil for a blank one). Duplicates are dropped case-insensitively; the caps
 // keep a query from turning into dozens of ILIKE scans.
+//
+// Words are NFC-composed, not folded: a paste may carry a combining accent
+// that the stored "Nariño" doesn't. The store looks for each word's NFKC fold
+// too (search.Spellings), so the full-width "Ｇｕｊｉ" a zh-TW IME types finds
+// "Guji" (#521) while "92℃" still finds the "92℃" a seller typed (#1082).
 func searchTerms(s string) ([]string, error) {
-	// NFKC: a zh-TW IME in full-width mode types "Ｇｕｊｉ", and a paste may carry
-	// a combining accent; both should match the stored "Guji" / "Nariño" (#521).
-	s = strings.TrimSpace(strings.Map(dropFormatRune, norm.NFKC.String(s)))
+	s = strings.TrimSpace(strings.Map(dropFormatRune, norm.NFC.String(s)))
 	if utf8.RuneCountInString(s) > maxSearchLen {
 		return nil, errBadInput("search", fmt.Sprintf("search must be at most %d characters", maxSearchLen))
 	}
 	var out []string
 	seen := map[string]bool{}
 	for _, w := range strings.Fields(s) {
-		k := strings.ToLower(w)
+		k := strings.ToLower(norm.NFKC.String(w))
 		if seen[k] {
 			continue
 		}
@@ -1283,7 +1286,8 @@ func coffeeSearchTerms(s string) ([]string, error) {
 func expandSearch(words []string) [][]string {
 	out := make([][]string, 0, len(words))
 	for _, w := range words {
-		out = append(out, search.Expand(w))
+		// Shown folded ("Ｇｕｊｉ" as "Guji"), as the words were before #1082.
+		out = append(out, search.Expand(norm.NFKC.String(w)))
 	}
 	return out
 }

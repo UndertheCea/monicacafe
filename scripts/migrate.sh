@@ -26,7 +26,7 @@
 # migration.
 #
 # Each migration waits at most MIGRATE_LOCK_TIMEOUT (default 10s; a number plus
-# ms, s or min) for table locks, so a migration queued behind a long query fails
+# ms, s or min, or 0 for no limit) for table locks, so a migration queued behind a long query fails
 # instead of blocking the site; a re-run retries it.
 # Waits up to MIGRATE_WAIT seconds (default 60) for the server to accept
 # connections. The password in DATABASE_URL is passed as PGPASSWORD, not on the
@@ -141,9 +141,17 @@ case "$baseline" in
   *) die "MIGRATE_BASELINE must be a three-digit migration number like 014, got '$baseline'" ;;
 esac
 
+# Digits plus ms, s or min, or a bare 0 (no timeout). Postgres reads a bare
+# number as milliseconds, so "10" would give every lock 10 ms (#1081).
 case "$lock_timeout" in
-  [0-9]*) case "$lock_timeout" in *[!0-9a-z]*) die "MIGRATE_LOCK_TIMEOUT must look like 10s, 500ms or 1min, got '$lock_timeout'" ;; esac ;;
-  *) die "MIGRATE_LOCK_TIMEOUT must look like 10s, 500ms or 1min, got '$lock_timeout'" ;;
+  *ms) lock_n=${lock_timeout%ms} ;;
+  *min) lock_n=${lock_timeout%min} ;;
+  *s) lock_n=${lock_timeout%s} ;;
+  0) lock_n=0 ;;
+  *) lock_n="" ;;
+esac
+case "$lock_n" in
+  ""|*[!0-9]*) die "MIGRATE_LOCK_TIMEOUT must look like 10s, 500ms or 1min, got '$lock_timeout'" ;;
 esac
 
 # The server may still be starting (compose starts this next to Postgres).

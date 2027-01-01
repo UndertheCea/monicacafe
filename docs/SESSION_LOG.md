@@ -15,6 +15,37 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 171 — 2027-01-01 — admin and dashboard links that opened 404 pages (four slices)
+PR: #TBD
+
+No session PR was open (dependabot's #892 and #1055 only); no question has a new owner answer; #219, #223, #226 stay blocked. Nothing
+was pickable, so three Sonnet read-only audits ran (auth / validation / rate limits / platform; store SQL, counters, jobs and
+migrations; frontend dashboard, account, admin, BFF). Backend and store found nothing; the frontend audit found the admin report
+"View" link opening a 404 for a coffee that is no longer public. Following that rule through the code (the public pages fetch
+without a token, so anything the API shows only to owners and admins 404s there) gave three more places; each became a slice.
+
+### Shipped (one line per slice: area — what — key files)
+- #1070 frontend — `lib/moderation.ts` `reportTargetHref`: a COFFEE report on a coffee that isn't public (unpublished, taken down,
+  suspended shop) links to `/dashboard/coffees/<id>/preview`; a suspended shop gets no link. `REPORT_FIELDS` asks for
+  `isPublished` / `suspended`; `tests/moderation.test.mjs`.
+- #1071 frontend — `components/admin/AdminScreen.tsx`: the Shops and Taken-down tabs show a suspended shop's name without a link
+  (`shopPageHref`, new `ShopName`); a taken-down coffee's name opens its preview (`coffeePreviewHref`).
+- #1072 frontend — a COMMENT report on a hidden coffee (the API returns it to admins) links to the preview, not `/coffees/<id>`.
+- #1073 frontend — `Dashboard.tsx`, `VariantManager.tsx`, `CoffeePreview.tsx`: no "View shop page" / "View" links while the shop is
+  suspended (`coffeeIsPublic`); `previewBannerKey(isPublished, shopSuspended)` → new `preview.hiddenBanner` (zh-TW + en). The
+  coffee detail and editable-coffee queries ask for `shop { suspended }` (true only for the owner and admins).
+
+### Verification (what ran and passed; what was NOT tested and why)
+- Integration tests against a local **PostgreSQL 16** (`test_db.sh` + `go test ./... -count=1`, all pass; no Go change this session).
+  gofmt, build, vet; frontend `npm ci`, `tsc`, lint, `npm test` (765 pass), `npm run build`; `docker compose config --quiet`;
+  `check_brief.sh`. The changed report / taken-down queries were validated against `schema.graphqls` with gqlparser (throwaway).
+- Not run: `-race`, the full compose stack, `smoke.sh`, e2e (no Docker daemon); no screenshots (the changes remove links or swap a
+  banner sentence only in suspended / hidden states, which need a running stack and an admin to reach).
+
+### Decisions / deferred (anything the next session or the owner should know)
+- Rule of thumb now applied everywhere links are built: public pages fetch without the viewer's token, so a link to `/coffees/<id>`
+  or `/shops/<slug>` is only offered when `coffeeIsPublic` / `!shop.suspended`; otherwise the dashboard preview or no link.
+
 ## Session 170 — 2026-12-31 — similar-coffee tie-break and README cart line (two slices)
 PR: #1069
 

@@ -56,7 +56,9 @@ export function parseFlavorNotes(input: string): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
   for (const raw of input.split(/[,，、\n]/)) {
-    const n = raw.trim();
+    // Composed before de-duplicating, as the API's cleanFlavorNotes does (#1085):
+    // "Café" typed precomposed and decomposed is one note there.
+    const n = raw.trim().normalize("NFC");
     if (!n || seen.has(n.toLowerCase())) continue;
     seen.add(n.toLowerCase());
     out.push(n);

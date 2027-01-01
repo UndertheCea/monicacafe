@@ -57,6 +57,9 @@ test("suggestSlug", () => {
 test("parseFlavorNotes", () => {
   assert.deepEqual(parseFlavorNotes("茉莉花, 柑橘、Jasmine，jasmine\n 蜂蜜 ,,"), ["茉莉花", "柑橘", "Jasmine", "蜂蜜"]);
   assert.deepEqual(parseFlavorNotes("  "), []);
+  // One note once composed, as the API counts it (#1085).
+  assert.deepEqual(parseFlavorNotes("Caf\u00e9, Cafe\u0301, cafe\u0301"), ["Caf\u00e9"]);
+  assert.deepEqual(parseFlavorNotes("Cafe\u0301"), ["Caf\u00e9"]);
 });
 
 test("parseWhole rejects decimals and out-of-range values", () => {

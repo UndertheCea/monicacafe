@@ -176,11 +176,21 @@ export function reportTargetHref(r: ReportTargetLinks): string | null {
       if (!r.coffee) return null;
       return r.coffee.isPublished && !r.coffee.shop.suspended
         ? `/coffees/${encodeURIComponent(r.coffee.id)}`
-        : `/dashboard/coffees/${encodeURIComponent(r.coffee.id)}/preview`;
+        : coffeePreviewHref(r.coffee.id);
     case "SHOP":
-      return r.shop && !r.shop.suspended ? `/shops/${encodeURIComponent(r.shop.slug)}` : null;
+      return r.shop ? shopPageHref(r.shop) : null;
   }
   return null;
+}
+
+/** A shop's public page for the admin; null once suspended, when that page is a 404 to everyone (#1071). */
+export function shopPageHref(shop: { slug: string; suspended: boolean }): string | null {
+  return shop.suspended ? null : `/shops/${encodeURIComponent(shop.slug)}`;
+}
+
+/** Where an admin sees a coffee that has no public page (a draft, taken down or in a suspended shop). */
+export function coffeePreviewHref(id: string): string {
+  return `/dashboard/coffees/${encodeURIComponent(id)}/preview`;
 }
 
 /** Characters (code points) of a comment quoted in a report button's accessible name. */

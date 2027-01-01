@@ -26,7 +26,9 @@ import {
   adminListKey,
   moderationReasonProblem,
   reportErrorKey,
+  coffeePreviewHref,
   reportTargetHref,
+  shopPageHref,
   withUpdatedRow,
   withoutRow,
   withoutTarget,
@@ -150,6 +152,13 @@ test("reportTargetHref links to the public page, the preview for a hidden coffee
     ["deleted shop", { ...none, targetType: "SHOP" }, null],
   ];
   for (const [name, r, want] of cases) assert.equal(reportTargetHref(r), want, name);
+});
+
+test("shopPageHref links a live shop only; coffeePreviewHref encodes the id (#1071)", () => {
+  assert.equal(shopPageHref({ slug: "mountain-roast", suspended: false }), "/shops/mountain-roast");
+  assert.equal(shopPageHref({ slug: "mountain-roast", suspended: true }), null);
+  assert.equal(shopPageHref({ slug: "a b", suspended: false }), "/shops/a%20b");
+  assert.equal(coffeePreviewHref("c 1"), "/dashboard/coffees/c%201/preview");
 });
 
 test("withoutTarget drops every open report on the resolved target", () => {

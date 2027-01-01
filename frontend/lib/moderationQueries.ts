@@ -115,10 +115,10 @@ export interface TakenDownCoffee {
   id: string;
   name: string;
   takenDownAt: string | null;
-  shop: { name: string; slug: string };
+  shop: { name: string; slug: string; suspended: boolean };
 }
 
-const TAKEN_DOWN_FIELDS = `id name takenDownAt shop { name slug }`;
+const TAKEN_DOWN_FIELDS = `id name takenDownAt shop { name slug suspended }`;
 
 /** Coffees under a takedown nobody lifted yet, newest first (#497). */
 export const ADMIN_TAKEN_DOWN_COFFEES = typed<

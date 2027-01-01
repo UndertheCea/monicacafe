@@ -16,6 +16,7 @@
 # 6. 041 (NFC) applies over decomposed text: shop names are composed, audit-log
 #    reasons stay as written (its append-only trigger refused the update, #1047),
 #    and rows NFC would push past a length CHECK keep their text (#1056).
+# 7. MIGRATE_LOCK_TIMEOUT needs a unit (or is 0): "10" would be 10 ms (#1081).
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -177,5 +178,15 @@ if (( nfc_fail == 0 )) && out=$(psql "$(db $nfc)" -X -q -v ON_ERROR_STOP=1 -f "$
 elif (( nfc_fail == 0 )); then
   bad "041 failed over decomposed text: $out"
 fi
+
+# 7. Checked before connecting, so an unreachable URL shows which values pass.
+for v in 10 10x s ms 1.5s 10S -1s " 10s"; do
+  out=$(MIGRATE_LOCK_TIMEOUT="$v" MIGRATE_WAIT=0 DATABASE_URL="postgres://x@127.0.0.1:1/x" "$root/scripts/migrate.sh" 2>&1) || true
+  if [[ "$out" == *"MIGRATE_LOCK_TIMEOUT must look like"* ]]; then ok "MIGRATE_LOCK_TIMEOUT '$v' handled"; else bad "MIGRATE_LOCK_TIMEOUT '$v' accepted: $out"; fi
+done
+for v in 0 500ms 10s 1min ""; do  # "" is the default, 10s
+  out=$(MIGRATE_LOCK_TIMEOUT="$v" MIGRATE_WAIT=0 DATABASE_URL="postgres://x@127.0.0.1:1/x" "$root/scripts/migrate.sh" 2>&1) || true
+  [[ "$out" != *"MIGRATE_LOCK_TIMEOUT"* ]] && ok "MIGRATE_LOCK_TIMEOUT '$v' accepted" || bad "MIGRATE_LOCK_TIMEOUT '$v' refused: $out"
+done
 
 (( fail == 0 )) && echo "migrate self-test passed" || { echo "migrate self-test FAILED"; exit 1; }

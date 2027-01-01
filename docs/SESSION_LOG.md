@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 172 — 2027-01-01 — ECPay item names with '&', /cart sign-in label, two smoke checks (four slices)
-PR: #TBD
+PR: #1079
 
 No session PR was open (dependabot's #892 and #1055 only); no question has a new owner answer; #219, #223, #226 stay blocked. Nothing
 was pickable, so three Sonnet read-only audits ran (cart end to end; the ECPay package, money and ECPAY_* config; proxy / CSP, BFF,

@@ -256,13 +256,15 @@ cookie() { awk '$6 == "mc_rt" { print $3 " " $7 }' "$1" | tail -1; }
 bff_run="smokebff$(date +%s)$RANDOM"
 reg=$(bff register "$(printf '{"email":"%s@example.com","password":"smoke-test-pw","displayName":"Smoke"}' "$bff_run")")
 first=$(cookie "$jar"); cp "$jar" "$old_jar"
+# curl's jar marks an HttpOnly cookie by prefixing its line with #HttpOnly_ (#1077).
+http_only=$(awk '$6 == "mc_rt" { print ($1 ~ /^#HttpOnly_/) ? "yes" : "no" }' "$jar" | tail -1)
 ref=$(bff refresh); second=$(cookie "$jar")
 cp "$old_jar" "$jar"; replay=$(bff refresh); third=$(cookie "$jar")
-if [[ "$reg" == "200" && "${first%% *}" == "/api/auth" && "$ref" == "200" && -n "$second" && "$second" != "$first" \
+if [[ "$reg" == "200" && "$http_only" == "yes" && "${first%% *}" == "/api/auth" && "$ref" == "200" && -n "$second" && "$second" != "$first" \
       && "$replay" == "200" && -n "$third" && "$third" != "$first" ]]; then
   echo "ok   auth cookie: register → refresh rotates → replay within grace (via $BASE_URL)"
 else
-  echo "FAIL auth cookie: register $reg, cookie '${first%% *}', refresh $ref, replay $replay"; fail=1
+  echo "FAIL auth cookie: register $reg, HttpOnly ${http_only:-no cookie}, cookie '${first%% *}', refresh $ref, replay $replay"; fail=1
 fi
 # Cross-site requests (#795): the BFF refuses an auth POST from a foreign
 # Origin, or one the browser marks cross-site, with 403 and field "origin",
@@ -702,13 +704,16 @@ if [[ "${SMOKE_UPLOAD:-1}" != "0" ]]; then
   fi
 fi
 
-# nginx only lets GET / HEAD / PUT through to the media store (#214).
-del_code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 -X DELETE "$BASE_URL/media/x" || echo 000)
+# nginx only lets GET / HEAD / PUT through to the media store (#214). The
+# store refuses an unsigned DELETE with 403 as well, so the check wants nginx's
+# own HTML 403 page, not the store's S3 XML: without limit_except it fails (#1078).
+del_resp=$(curl -s -w '\n%{http_code}' --max-time 15 -X DELETE "$BASE_URL/media/x") || del_resp=000
+del_code=${del_resp##*$'\n'}
 if [[ "$BASE_URL" == "$API_URL" ]]; then
-  if [[ "$del_code" == "403" || "$del_code" == "405" ]]; then
-    echo "ok   DELETE /media/x refused ($del_code)"
+  if [[ "$del_code" == "403" && "$del_resp" == *"<title>403 Forbidden</title>"* ]]; then
+    echo "ok   DELETE /media/x refused by nginx (403)"
   else
-    echo "FAIL DELETE /media/x → $del_code (want 403 or 405)"; fail=1
+    echo "FAIL DELETE /media/x → $del_code, body '${del_resp:0:120}' (want nginx's own 403 page)"; fail=1
   fi
 fi
 

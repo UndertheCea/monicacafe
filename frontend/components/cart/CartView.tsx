@@ -64,7 +64,7 @@ export function CartView({ locale }: { locale: Locale }) {
   if (status === "anonymous") {
     return (
       <p>
-        <Button href="/login?next=%2Fcart">{t(locale, "cart.loginToBuy")}</Button>
+        <Button href="/login?next=%2Fcart">{t(locale, "cart.loginToView")}</Button>
       </p>
     );
   }

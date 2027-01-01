@@ -123,10 +123,14 @@ func (m Merchant) CheckoutForm(c Checkout) (map[string]string, error) {
 }
 
 // itemName joins line names with '#', ECPay's separator. A '#' inside a name
-// becomes '＃' so it can't split the line, and a list longer than 400
+// becomes '＃' so it can't split the line, and an '&' becomes '＆': the trade
+// query's reply carries ItemName unencoded, so an '&' there would split the
+// field and its CheckMacValue could never match (#1075). A list longer than 400
 // characters is cut on a character boundary and ends with '…'. Format (Cf)
 // characters are removed: they're invisible, and the catalogue allows some in
 // coffee names (the zero-width joiner of emoji sequences, #971).
+var itemSeparators = strings.NewReplacer("#", "＃", "&", "＆")
+
 func itemName(items []string) (string, error) {
 	if len(items) == 0 {
 		return "", checkoutErr("Items is empty")
@@ -137,7 +141,7 @@ func itemName(items []string) (string, error) {
 		if utf8.ValidString(it) {
 			it = strings.Map(dropFormat, it)
 		}
-		it = strings.ReplaceAll(strings.TrimSpace(it), "#", "＃")
+		it = itemSeparators.Replace(strings.TrimSpace(it))
 		if it == "" {
 			return "", checkoutErr("item %d has no name", i+1)
 		}

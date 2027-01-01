@@ -50,6 +50,7 @@ export const en: Messages = {
   "cart.added": "Added to your cart",
   "cart.view": "View cart",
   "cart.loginToBuy": "Log in to add to cart",
+  "cart.loginToView": "Log in to see your cart",
   "cart.error.full": "A cart holds at most 50 options",
   "cart.error.quantity": "Not enough left, or the 20-bag limit per option",
   "cart.error.unavailable": "This option can't be bought right now",

@@ -60,6 +60,7 @@ func TestCheckoutFormFields(t *testing.T) {
 		{"description kept", func(c *Checkout) { c.Description = " 精品咖啡 " }, "TradeDesc", "精品咖啡", ""},
 		{"client back URL", func(c *Checkout) { c.ClientBackURL = "https://monicafe.tw/orders" }, "ClientBackURL", "https://monicafe.tw/orders", ""},
 		{"# in a name can't split the line", func(c *Checkout) { c.Items = []string{"Blend #3", "B"} }, "ItemName", "Blend ＃3#B", ""},
+		{"& in a name can't split the query reply", func(c *Checkout) { c.Items = []string{"Milk & Honey", "R&D&"} }, "ItemName", "Milk ＆ Honey#R＆D＆", ""},
 		{"long list cut with an ellipsis", func(c *Checkout) { c.Items = []string{long, long} }, "ItemName", strings.Repeat("咖", 300) + "#" + strings.Repeat("咖", 98) + "…", ""},
 		{"cut never ends on a separator", func(c *Checkout) { c.Items = []string{strings.Repeat("a", 399), "b"} }, "ItemName", strings.Repeat("a", 399) + "…", ""},
 		{"amount NT$1", func(c *Checkout) { c.Amount = 1 }, "TotalAmount", "1", ""},

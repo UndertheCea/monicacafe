@@ -247,7 +247,7 @@ func rawQueryReply(mut func(p map[string]string)) string {
 }
 
 func TestParseTradeRawValues(t *testing.T) {
-	for _, name := range []string{"A+B", "100% Arabica", "A; B", "Blend %41", "衣索比亞 古吉#肯亞 AA", "x=y"} {
+	for _, name := range []string{"A+B", "100% Arabica", "A; B", "Blend %41", "衣索比亞 古吉#肯亞 AA", "x=y", "Milk ＆ Honey"} {
 		set := func(p map[string]string) { p["ItemName"] = name }
 		for kind, body := range map[string]string{"raw": rawQueryReply(set), "encoded": queryReply(set)} {
 			if _, err := stage.parseTrade(body, queryNo); err != nil {

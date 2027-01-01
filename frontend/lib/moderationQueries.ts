@@ -24,16 +24,16 @@ export interface AdminReport {
   status: ReportStatus;
   createdAt: string;
   reporter: { displayName: string } | null;
-  comment: { id: string; body: string; user: { id: string; displayName: string }; coffee: { id: string; name: string } | null } | null;
-  shop: { id: string; slug: string; name: string } | null;
-  coffee: { id: string; name: string; shop: { name: string } } | null;
+  comment: { id: string; body: string; user: { id: string; displayName: string }; coffee: { id: string; name: string; isPublished: boolean; shop: { suspended: boolean } } | null } | null;
+  shop: { id: string; slug: string; name: string; suspended: boolean } | null;
+  coffee: { id: string; name: string; isPublished: boolean; shop: { name: string; suspended: boolean } } | null;
 }
 
 const REPORT_FIELDS = `id targetType targetId reason note status createdAt
   reporter { displayName }
-  comment { id body user { id displayName } coffee { id name } }
-  shop { id slug name }
-  coffee { id name shop { name } }`;
+  comment { id body user { id displayName } coffee { id name isPublished shop { suspended } } }
+  shop { id slug name suspended }
+  coffee { id name isPublished shop { name suspended } }`;
 
 export const ADMIN_REPORTS = typed<
   { reports: { total: number; nodes: AdminReport[] } },
@@ -115,10 +115,10 @@ export interface TakenDownCoffee {
   id: string;
   name: string;
   takenDownAt: string | null;
-  shop: { name: string; slug: string };
+  shop: { name: string; slug: string; suspended: boolean };
 }
 
-const TAKEN_DOWN_FIELDS = `id name takenDownAt shop { name slug }`;
+const TAKEN_DOWN_FIELDS = `id name takenDownAt shop { name slug suspended }`;
 
 /** Coffees under a takedown nobody lifted yet, newest first (#497). */
 export const ADMIN_TAKEN_DOWN_COFFEES = typed<

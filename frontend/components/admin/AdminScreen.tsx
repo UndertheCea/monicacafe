@@ -22,7 +22,9 @@ import {
   auditActionKey,
   auditTargetKey,
   isAdminViewer,
+  coffeePreviewHref,
   reportTargetHref,
+  shopPageHref,
   searchResultCount,
   staleRowGone,
   withUpdatedRow,
@@ -397,6 +399,18 @@ function ReportsSection({ locale, onModerated, version }: { locale: Locale; onMo
   );
 }
 
+/** A shop's name, linked to its public page unless it is suspended (that page is a 404, #1071). */
+function ShopName({ shop, locale, className = "" }: { shop: { name: string; slug: string; suspended: boolean }; locale: Locale; className?: string }) {
+  const href = shopPageHref(shop);
+  if (!href) return <span className={`${className} text-ink`}>{shop.name}</span>;
+  return (
+    <Link href={href} target="_blank" className={`${className} text-ink underline-offset-4 hover:underline`}>
+      {shop.name}
+      <span className="sr-only">{t(locale, "common.newTab")}</span>
+    </Link>
+  );
+}
+
 function ReportTarget({ r, locale }: { r: AdminReport; locale: Locale }) {
   let what: ReactNode = <span className="text-muted">{t(locale, "admin.targetGone")}</span>;
   if (r.comment) {
@@ -687,14 +701,7 @@ function ShopsSection({ locale, onModerated, version }: { locale: Locale; onMode
                   cells={
                     <>
                       <td className={tdCls}>
-                        <Link
-                          href={`/shops/${encodeURIComponent(s.slug)}`}
-                          target="_blank"
-                          className="block text-ink underline-offset-4 hover:underline"
-                        >
-                          {s.name}
-                          <span className="sr-only">{t(locale, "common.newTab")}</span>
-                        </Link>
+                        <ShopName shop={s} locale={locale} className="block" />
                         <span className="block font-mono text-xs text-muted">{s.slug}</span>
                       </td>
                       <td className={tdCls}>{s.city}</td>
@@ -869,13 +876,15 @@ function TakenDownRow({
   return (
     <>
       <tr ref={row} data-row={c.id}>
-        {/* A taken-down coffee is a draft, so it has no public page to link to. */}
-        <td className={`${tdCls} max-w-xs break-words text-ink`}>{c.name}</td>
-        <td className={tdCls}>
-          <Link href={`/shops/${encodeURIComponent(c.shop.slug)}`} target="_blank" className="text-ink underline-offset-4 hover:underline">
-            {c.shop.name}
+        {/* A taken-down coffee is a draft with no public page: its name opens the preview, which admins may see. */}
+        <td className={`${tdCls} max-w-xs break-words`}>
+          <Link href={coffeePreviewHref(c.id)} target="_blank" className="text-ink underline-offset-4 hover:underline">
+            {c.name}
             <span className="sr-only">{t(locale, "common.newTab")}</span>
           </Link>
+        </td>
+        <td className={tdCls}>
+          <ShopName shop={c.shop} locale={locale} />
         </td>
         <td className={tdCls}>{c.takenDownAt ? date(c.takenDownAt) : "—"}</td>
         <td className={tdCls}>

@@ -13,6 +13,7 @@ import {
   type EditableCoffee,
 } from "@/lib/dashboard/queries";
 import { clearedByGrindChange } from "@/lib/dashboard/coffeeFields";
+import { coffeeIsPublic } from "@/lib/comments";
 import { canManageCoffee } from "@/lib/dashboard/preview";
 import { LIMITS, parseWhole, variantProblems, type VariantDraft } from "@/lib/dashboard/validate";
 import { afterReload, latestReload, mergeCoffeeFields, reloadGuard, replaceVariant, withoutVariant, type EditorLoad } from "@/lib/dashboard/editorState";
@@ -145,7 +146,7 @@ export function VariantManager({ coffeeId, locale }: { coffeeId: string; locale:
         <div className="flex flex-wrap items-center gap-3">
           <SectionTitle>{coffee.name}</SectionTitle>
           <Badge tone="soft">{t(locale, coffee.isPublished ? "dash.published" : "dash.draft")}</Badge>
-          {coffee.isPublished && (
+          {coffeeIsPublic(coffee) && (
             <Link href={`/coffees/${coffee.id}`} className="text-sm text-ink underline-offset-4 hover:underline">
               {t(locale, "dash.view")}
             </Link>

@@ -522,6 +522,7 @@ export const en: Messages = {
   "preview.back": "← Back to editing",
   "preview.draftBanner": "Preview: this is a draft and isn't public yet. Only you can see this page; buyers can browse it once you publish.",
   "preview.publishedBanner": "Preview: this coffee is published. This is the page buyers see.",
+  "preview.hiddenBanner": "Preview: this coffee is published, but the shop is suspended, so buyers can't see it",
   "dash.variantsCount.one": "{n} option",
   "dash.variantsCount.other": "{n} options",
   "dash.comments.one": "{n} comment",

@@ -2,6 +2,7 @@
 // details" rule and the /admin screen. Pure, only pure sibling imports, so `npm test`
 // can load this file directly.
 
+import { coffeeIsPublic } from "./comments.ts";
 import { rateLimitMessage, type RateLimitMessage } from "./errors.ts";
 import { hasInvisibleChars, textLength as runes } from "./textInput.ts";
 
@@ -158,22 +159,48 @@ export function adminError(
 /** The fields of a report the admin list needs to link to its target. */
 export interface ReportTargetLinks {
   targetType: ReportTargetType;
-  comment: { coffee: { id: string } | null } | null;
-  shop: { slug: string } | null;
-  coffee: { id: string } | null;
+  comment: { coffee: HiddenCoffeeLink | null } | null;
+  shop: { slug: string; suspended: boolean } | null;
+  coffee: HiddenCoffeeLink | null;
 }
 
-/** Where the admin can look at a reported thing; null when it has been deleted. */
+/** A coffee as a report row sees it: an admin gets hidden ones too (#1070, #1072). */
+export interface HiddenCoffeeLink {
+  id: string;
+  isPublished: boolean;
+  shop: { suspended: boolean };
+}
+
+/**
+ * Where the admin can look at a reported thing; null when it has been deleted. The public pages fetch without
+ * the admin's token, so a coffee that isn't public (unpublished, taken down, suspended shop) opens in the
+ * dashboard preview instead, and a suspended shop, which no page shows, gets no link (#1070).
+ */
 export function reportTargetHref(r: ReportTargetLinks): string | null {
   switch (r.targetType) {
     case "COMMENT":
-      return r.comment?.coffee ? `/coffees/${encodeURIComponent(r.comment.coffee.id)}` : null;
+      return r.comment?.coffee ? coffeeHref(r.comment.coffee) : null;
     case "COFFEE":
-      return r.coffee ? `/coffees/${encodeURIComponent(r.coffee.id)}` : null;
+      return r.coffee ? coffeeHref(r.coffee) : null;
     case "SHOP":
-      return r.shop ? `/shops/${encodeURIComponent(r.shop.slug)}` : null;
+      return r.shop ? shopPageHref(r.shop) : null;
   }
   return null;
+}
+
+/** A shop's public page for the admin; null once suspended, when that page is a 404 to everyone (#1071). */
+export function shopPageHref(shop: { slug: string; suspended: boolean }): string | null {
+  return shop.suspended ? null : `/shops/${encodeURIComponent(shop.slug)}`;
+}
+
+/** A coffee's public page, or its preview when it has none (unpublished, taken down, suspended shop). */
+function coffeeHref(c: HiddenCoffeeLink): string {
+  return coffeeIsPublic(c) ? `/coffees/${encodeURIComponent(c.id)}` : coffeePreviewHref(c.id);
+}
+
+/** Where an admin sees a coffee that has no public page (a draft, taken down or in a suspended shop). */
+export function coffeePreviewHref(id: string): string {
+  return `/dashboard/coffees/${encodeURIComponent(id)}/preview`;
 }
 
 /** Characters (code points) of a comment quoted in a report button's accessible name. */

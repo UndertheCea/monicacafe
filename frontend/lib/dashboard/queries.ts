@@ -157,13 +157,13 @@ export interface EditableCoffee {
   harvestYear: number | null;
   imageUrls: string[];
   isPublished: boolean;
-  shop: { id: string };
+  shop: { id: string; suspended: boolean };
   variants: DashboardVariant[];
 }
 
 const EDITABLE_COFFEE_FIELDS = `id name description originCountry { id } processingMethod { id } variety { id }
   roastLevel flavorNotes producer region altitudeMinM altitudeMaxM brewMethod harvestYear
-  imageUrls isPublished shop { id }`;
+  imageUrls isPublished shop { id suspended }`;
 
 export const EDIT_COFFEE = typed<{ coffee: EditableCoffee | null }, { id: string }>(/* GraphQL */ `
   query EditCoffee($id: ID!) {

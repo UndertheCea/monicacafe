@@ -73,6 +73,10 @@ func TestSearchPatterns(t *testing.T) {
 		{"黑糖(焦香)", []string{"%黑糖(焦香)%", "%黑糖（焦香）%"}},
 		{"Yirgacheffe", []string{"%Yirgacheffe%", "%Yirgachefe%", "%耶加雪菲%", "%耶加雪啡%"}},
 		{"瑰夏", []string{"%瑰夏%", "%Geisha%", "%Gesha%", "%藝伎%", "%藝妓%"}},
+		// Folded for synonyms and also as typed (#1082).
+		{"92℃", []string{"%92°C%", "%92℃%"}},
+		{"ＣＯＳＴＡ", []string{"%COSTA%", "%ＣＯＳＴＡ%"}},
+		{"瑰夏Ⅱ", []string{"%瑰夏II%", "%瑰夏Ⅱ%"}},
 	}
 	for _, tc := range cases {
 		if got := searchPatterns(tc.in); !reflect.DeepEqual(got, tc.want) {
@@ -123,6 +127,8 @@ func TestTrigramSearchable(t *testing.T) {
 		{"50%", false}, // "50" then a symbol
 		{"瑰夏", false},  // the word itself is short, though Geisha isn't
 		{"x-ray1", true},
+		{"①號豆", false}, // as typed, "號豆" is a run of two (#1082)
+		{"Ｑｕｏｋｋａ", true},
 	}
 	for _, tc := range cases {
 		if got := trigramSearchable(tc.in); got != tc.want {

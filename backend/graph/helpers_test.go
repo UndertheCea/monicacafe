@@ -374,7 +374,10 @@ func TestSearchTerms(t *testing.T) {
 		{strings.Repeat("咖", 100), []string{strings.Repeat("咖", 100)}, false},
 		{strings.Repeat("咖", 101), nil, true},
 		// NFKC (#521): full-width Latin from a zh-TW IME, a combining accent, an ideographic space.
-		{"Ｇｕｊｉ", []string{"Guji"}, false},
+		// Words stay as typed, composed; the store also tries their NFKC fold (#1082).
+		{"Ｇｕｊｉ", []string{"Ｇｕｊｉ"}, false},
+		{"Ｇｕｊｉ guji", []string{"Ｇｕｊｉ"}, false},
+		{"92℃ 藝伎Ⅱ", []string{"92℃", "藝伎Ⅱ"}, false},
 		{"Narin\u0303o", []string{"Nariño"}, false},
 		{"\u3000Costa\u3000Rica\u3000", []string{"Costa", "Rica"}, false},
 		{"耶加雪菲　淺焙", []string{"耶加雪菲", "淺焙"}, false},

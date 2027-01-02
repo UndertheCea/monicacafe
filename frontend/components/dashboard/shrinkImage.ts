@@ -85,7 +85,7 @@ export async function shrinkImage(file: File): Promise<File> {
   }
   try {
     if (!needsShrinking(file, bitmap.width, bitmap.height)) return file;
-    const { width, height } = scaledSize(bitmap.width, bitmap.height);
+    const { width, height, scaled } = scaledSize(bitmap.width, bitmap.height);
     const canvas = document.createElement("canvas");
     canvas.width = width;
     canvas.height = height;
@@ -103,7 +103,8 @@ export async function shrinkImage(file: File): Promise<File> {
       blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", RESIZE_QUALITY));
     }
     if (!blob) return file;
-    return pickUpload(file, new File([blob], renamed(file.name, blob.type), { type: blob.type, lastModified: file.lastModified }));
+    const resized = new File([blob], renamed(file.name, blob.type), { type: blob.type, lastModified: file.lastModified });
+    return pickUpload(file, resized, { scaled });
   } finally {
     bitmap.close();
   }

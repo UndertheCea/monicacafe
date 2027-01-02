@@ -577,6 +577,7 @@ export const zhTW = {
   "cf.flavorHint": "以逗號或頓號分隔，最多 {max} 個",
   "cf.variants": "規格與價格",
   "cf.variantsHint": "價格以新台幣整數計（不含小數）。庫存為 0 時會顯示暫無庫存。",
+  "cf.optionN": "選項 {n}",
   "cf.grind": "研磨",
   "cf.weightG": "重量（g）",
   "cf.priceTwd": "價格 (NT$)",

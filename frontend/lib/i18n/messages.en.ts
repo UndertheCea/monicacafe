@@ -579,6 +579,7 @@ export const en: Messages = {
   "cf.flavorHint": "Separate with commas, up to {max}",
   "cf.variants": "Options & prices",
   "cf.variantsHint": "Prices are whole NT$ (no decimals). Options with 0 stock show as out of stock.",
+  "cf.optionN": "Option {n}",
   "cf.grind": "Grind",
   "cf.weightG": "Weight (g)",
   "cf.priceTwd": "Price (NT$)",

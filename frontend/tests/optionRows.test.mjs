@@ -24,3 +24,14 @@ test("NewCoffeeForm keys option rows by id and manages focus (#642)", () => {
   assert.match(src, /key=\{rowKeys\[i\]\}/);
   assert.match(src, /focusIndexAfterRemoval/);
 });
+
+test("NewCoffeeForm groups each option row under a numbered legend (#1092)", () => {
+  const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+  assert.match(
+    read("components/dashboard/NewCoffeeForm.tsx"),
+    /<fieldset className="m-0 min-w-0 border-0 p-0">\s*<legend className="sr-only">\{t\(locale, "cf\.optionN", \{ n: i \+ 1 \}\)\}<\/legend>/,
+  );
+  for (const locale of ["en", "zh-TW"]) {
+    assert.match(read(`lib/i18n/messages.${locale}.ts`), /"cf\.optionN": "[^"]*\{n\}[^"]*"/, locale);
+  }
+});

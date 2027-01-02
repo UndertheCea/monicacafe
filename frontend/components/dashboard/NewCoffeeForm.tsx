@@ -416,90 +416,94 @@ export function NewCoffeeForm({ locale }: { locale: Locale }) {
                   clearedByOptionChange(fe.errors.fields, rows.map((_, j) => variantField(j, "weight"))).forEach(fe.clearField);
                 return (
                   <li key={rowKeys[i]} data-key={rowKeys[i]} className="rounded-box bg-paper p-3 ring-1 ring-line">
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-[1.4fr_1fr_1fr_1fr_auto] sm:items-end">
-                      <label className="col-span-2 block text-xs font-medium text-muted sm:col-span-1">
-                        {t(locale, "cf.grind")}
-                        <Select
-                          value={r.grind}
-                          onChange={(e) => {
-                            setRow(i, { grind: e.target.value });
-                            clearDuplicates();
+                    {/* So each repeated "Grind", "Price" and "Remove" is announced with its row (#1092). */}
+                    <fieldset className="m-0 min-w-0 border-0 p-0">
+                      <legend className="sr-only">{t(locale, "cf.optionN", { n: i + 1 })}</legend>
+                      <div className="grid grid-cols-2 gap-3 sm:grid-cols-[1.4fr_1fr_1fr_1fr_auto] sm:items-end">
+                        <label className="col-span-2 block text-xs font-medium text-muted sm:col-span-1">
+                          {t(locale, "cf.grind")}
+                          <Select
+                            value={r.grind}
+                            onChange={(e) => {
+                              setRow(i, { grind: e.target.value });
+                              clearDuplicates();
+                            }}
+                            className="mt-1"
+                          >
+                            {GRINDS.map((g) => (
+                              <option key={g} value={g}>
+                                {t(locale, `grind.${g}`)}
+                              </option>
+                            ))}
+                          </Select>
+                        </label>
+                        <label className="block text-xs font-medium text-muted">
+                          {t(locale, "cf.weightG")}
+                          <Input
+                            autoComplete="off"
+                            {...ctl("weight")}
+                            inputMode="numeric"
+                            value={r.weightG}
+                            onChange={(e) => {
+                              setRow(i, { weightG: e.target.value });
+                              clear("weight");
+                              clearDuplicates();
+                            }}
+                            className="mt-1"
+                          />
+                        </label>
+                        <label className="block text-xs font-medium text-muted">
+                          {t(locale, "cf.priceTwd")}
+                          <Input
+                            autoComplete="off"
+                            {...ctl("price")}
+                            inputMode="numeric"
+                            value={r.priceTwd}
+                            onChange={(e) => {
+                              setRow(i, { priceTwd: e.target.value });
+                              clear("price");
+                            }}
+                            className="mt-1"
+                          />
+                        </label>
+                        <label className="block text-xs font-medium text-muted">
+                          {t(locale, "cf.stock")}
+                          <Input
+                            autoComplete="off"
+                            {...ctl("stock")}
+                            inputMode="numeric"
+                            value={r.stock}
+                            onChange={(e) => {
+                              setRow(i, { stock: e.target.value });
+                              clear("stock");
+                            }}
+                            className="mt-1"
+                          />
+                        </label>
+                        <Button
+                          type="button"
+                          disabled={rows.length === 1}
+                          onClick={() => {
+                            const to = focusIndexAfterRemoval(rows.length, i);
+                            focusRow.current = to === null ? "add" : removeAt(rowKeys, i)[to];
+                            setRows((rs) => removeAt(rs, i));
+                            setRowKeys((ks) => removeAt(ks, i));
+                            fe.clear(); // errors are keyed by row number, which just shifted
                           }}
-                          className="mt-1"
+                          variant="quiet" size="sm" className="col-span-2 justify-self-end sm:col-span-1"
                         >
-                          {GRINDS.map((g) => (
-                            <option key={g} value={g}>
-                              {t(locale, `grind.${g}`)}
-                            </option>
-                          ))}
-                        </Select>
-                      </label>
-                      <label className="block text-xs font-medium text-muted">
-                        {t(locale, "cf.weightG")}
-                        <Input
-                          autoComplete="off"
-                          {...ctl("weight")}
-                          inputMode="numeric"
-                          value={r.weightG}
-                          onChange={(e) => {
-                            setRow(i, { weightG: e.target.value });
-                            clear("weight");
-                            clearDuplicates();
-                          }}
-                          className="mt-1"
-                        />
-                      </label>
-                      <label className="block text-xs font-medium text-muted">
-                        {t(locale, "cf.priceTwd")}
-                        <Input
-                          autoComplete="off"
-                          {...ctl("price")}
-                          inputMode="numeric"
-                          value={r.priceTwd}
-                          onChange={(e) => {
-                            setRow(i, { priceTwd: e.target.value });
-                            clear("price");
-                          }}
-                          className="mt-1"
-                        />
-                      </label>
-                      <label className="block text-xs font-medium text-muted">
-                        {t(locale, "cf.stock")}
-                        <Input
-                          autoComplete="off"
-                          {...ctl("stock")}
-                          inputMode="numeric"
-                          value={r.stock}
-                          onChange={(e) => {
-                            setRow(i, { stock: e.target.value });
-                            clear("stock");
-                          }}
-                          className="mt-1"
-                        />
-                      </label>
-                      <Button
-                        type="button"
-                        disabled={rows.length === 1}
-                        onClick={() => {
-                          const to = focusIndexAfterRemoval(rows.length, i);
-                          focusRow.current = to === null ? "add" : removeAt(rowKeys, i)[to];
-                          setRows((rs) => removeAt(rs, i));
-                          setRowKeys((ks) => removeAt(ks, i));
-                          fe.clear(); // errors are keyed by row number, which just shifted
-                        }}
-                        variant="quiet" size="sm" className="col-span-2 justify-self-end sm:col-span-1"
-                      >
-                        {t(locale, "cf.removeRow")}
-                      </Button>
-                    </div>
-                    {bad ? (
-                      <p id={`${fe.id(variantField(i, bad))}-error`} className="mt-2 text-xs text-danger">
-                        {fieldMessage(locale, fe.errors, variantField(i, bad))}
-                      </p>
-                    ) : (
-                      problem &&
-                      r.priceTwd !== "" && <p className="mt-2 text-xs text-danger">{t(locale, VARIANT_PROBLEM_KEY[problem])}</p>
-                    )}
+                          {t(locale, "cf.removeRow")}
+                        </Button>
+                      </div>
+                      {bad ? (
+                        <p id={`${fe.id(variantField(i, bad))}-error`} className="mt-2 text-xs text-danger">
+                          {fieldMessage(locale, fe.errors, variantField(i, bad))}
+                        </p>
+                      ) : (
+                        problem &&
+                        r.priceTwd !== "" && <p className="mt-2 text-xs text-danger">{t(locale, VARIANT_PROBLEM_KEY[problem])}</p>
+                      )}
+                    </fieldset>
                   </li>
                 );
               })}

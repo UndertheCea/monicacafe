@@ -731,6 +731,19 @@ export const zhTW = {
   "admin.audit.ADMIN_EDIT": "管理員修改店家內容",
   "admin.audit.DISMISS_REPORT": "駁回檢舉",
   "admin.audit.ACTION_REPORT": "處理檢舉",
+  "admin.editReason.updateShop": "編輯店家",
+  "admin.editReason.reorderShopCoffees": "調整咖啡順序",
+  "admin.editReason.createCoffee": "新增咖啡",
+  "admin.editReason.updateCoffee": "編輯咖啡",
+  "admin.editReason.publishCoffee": "上架咖啡",
+  "admin.editReason.unpublishCoffee": "下架咖啡",
+  "admin.editReason.deleteCoffee": "刪除咖啡",
+  "admin.editReason.duplicateCoffee": "複製咖啡",
+  "admin.editReason.createImageUpload": "開始上傳圖片",
+  "admin.editReason.addVariant": "新增規格",
+  "admin.editReason.updateVariant": "編輯規格",
+  "admin.editReason.deleteVariant": "刪除規格",
+  "admin.reason.ownerSuspended": "店主遭停權：{reason}",
 } as const;
 
 export type MessageKey = keyof typeof zhTW;

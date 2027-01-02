@@ -14,6 +14,7 @@ import {
   isStaleRefusal,
   appendRows,
   auditActionKey,
+  auditReasonMessage,
   auditTargetKey,
   canReport,
   reportView,
@@ -369,4 +370,39 @@ test("note and reason limits count the NFC-composed text (#1050)", () => {
   const text = "e\u0301".repeat(500);
   assert.equal(canSubmitReport("OTHER", text), true);
   assert.equal(moderationReasonProblem(text), null);
+});
+
+test("auditReasonMessage translates the reasons the server writes (#1101)", () => {
+  const text = (locale, action, reason) => {
+    const m = auditReasonMessage(action, reason);
+    return m ? t(locale, m.key, m.vars) : reason;
+  };
+  assert.equal(text("en", "ADMIN_EDIT", "updateCoffee"), "Edited a coffee");
+  assert.equal(text("zh-TW", "ADMIN_EDIT", "updateCoffee"), "編輯咖啡");
+  assert.equal(text("en", "SUSPEND_SHOP", "owner suspended: spam {x} $&"), "Owner suspended: spam {x} $&");
+  assert.equal(text("zh-TW", "SUSPEND_SHOP", "owner suspended: 詐騙\n第二行"), "店主遭停權：詐騙\n第二行");
+  for (const [action, reason] of [
+    ["ADMIN_EDIT", "somethingNew"],
+    ["ADMIN_EDIT", ""],
+    ["SUSPEND_SHOP", "spam"],
+    ["SUSPEND_USER", "owner suspended: x"],
+    ["DELETE_COMMENT", "updateCoffee"],
+  ])
+    assert.equal(auditReasonMessage(action, reason), null, `${action}/${reason}`);
+});
+
+test("every mutation that records an admin edit has a label in both languages (#1101)", () => {
+  const read = (f) => readFileSync(new URL(`../../backend/${f}`, import.meta.url), "utf8");
+  const names = read("graph/schema.resolvers.go")
+    .split(/^func /m)
+    .filter((fn) => fn.includes("r.shopWrite("))
+    .map((fn) => fn.match(/^\(r \*mutationResolver\) (\w)(\w*)/))
+    .map(([, first, rest]) => first.toLowerCase() + rest);
+  assert.ok(names.length >= 12, names.join());
+  for (const name of names) {
+    const m = auditReasonMessage("ADMIN_EDIT", name);
+    assert.ok(m, name);
+    for (const locale of ["zh-TW", "en"]) assert.notEqual(t(locale, m.key), m.key, `${locale}/${name}`);
+  }
+  assert.ok(read("internal/store/moderation.go").includes('"owner suspended: "+reason'), "the prefix the helper strips");
 });

@@ -12,7 +12,7 @@ import {
   type DashboardVariant,
   type EditableCoffee,
 } from "@/lib/dashboard/queries";
-import { clearedByGrindChange } from "@/lib/dashboard/coffeeFields";
+import { clearedByOptionChange } from "@/lib/dashboard/coffeeFields";
 import { coffeeIsPublic } from "@/lib/comments";
 import { canManageCoffee } from "@/lib/dashboard/preview";
 import { LIMITS, parseWhole, variantProblems, type VariantDraft } from "@/lib/dashboard/validate";
@@ -522,7 +522,7 @@ function AddVariantForm({
             value={row.grind}
             onChange={(e) => {
               setRow({ ...row, grind: e.target.value });
-              clearedByGrindChange(fe.errors.fields, ["weight"]).forEach(fe.clearField);
+              clearedByOptionChange(fe.errors.fields, ["weight"]).forEach(fe.clearField);
             }}
             className="mt-1"
           >

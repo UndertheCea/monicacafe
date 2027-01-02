@@ -72,10 +72,11 @@ export function problemField(
 }
 
 /**
- * The weight fields whose error a grind change clears (#993): only those holding the "grind + weight already
- * exists" message, which the new grind may have fixed. Other weight errors are about the number typed.
+ * The weight fields whose error a grind or weight change clears (#993, #1091): only those holding the
+ * "grind + weight already exists" message, which the change may have fixed. Other weight errors are about
+ * the number typed.
  */
-export function clearedByGrindChange<F extends string>(
+export function clearedByOptionChange<F extends string>(
   errors: Partial<Record<F, { key: string }>>,
   weightFields: readonly F[],
 ): F[] {

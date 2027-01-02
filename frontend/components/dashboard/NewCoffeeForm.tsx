@@ -27,7 +27,7 @@ import { pick, t, type Locale, type MessageKey } from "@/lib/i18n/core";
 import { nextLoadKey } from "@/lib/retry";
 import { focusIndexAfterRemoval, freshKeys, removeAt } from "@/lib/dashboard/optionRows";
 import { brewOptions, coffeeBadInput, detailsMessage } from "./CoffeeDetailsForm";
-import { clearedByGrindChange, COFFEE_API_ALIASES, COFFEE_ORDER, OPTIONAL_ORDER, isOptionalField, problemField, variantField } from "@/lib/dashboard/coffeeFields";
+import { clearedByOptionChange, COFFEE_API_ALIASES, COFFEE_ORDER, OPTIONAL_ORDER, isOptionalField, problemField, variantField } from "@/lib/dashboard/coffeeFields";
 import type { CoffeeFieldKey } from "./coffeeFormErrors";
 import { FormSummary, fieldMessage } from "@/components/FormSummary";
 import { placeError, type FormErrors } from "@/lib/formErrors";
@@ -411,6 +411,9 @@ export function NewCoffeeForm({ locale }: { locale: Locale }) {
                 const bad = (["weight", "price", "stock"] as const).find((c) => fe.errors.fields[variantField(i, c)]);
                 const ctl = (c: "weight" | "price" | "stock") => fe.control(variantField(i, c));
                 const clear = (c: "weight" | "price" | "stock") => fe.clearField(variantField(i, c));
+                // Any row: the duplicate is shown on the later one of the pair (#993, #1091).
+                const clearDuplicates = () =>
+                  clearedByOptionChange(fe.errors.fields, rows.map((_, j) => variantField(j, "weight"))).forEach(fe.clearField);
                 return (
                   <li key={rowKeys[i]} data-key={rowKeys[i]} className="rounded-box bg-paper p-3 ring-1 ring-line">
                     <div className="grid grid-cols-2 gap-3 sm:grid-cols-[1.4fr_1fr_1fr_1fr_auto] sm:items-end">
@@ -420,9 +423,7 @@ export function NewCoffeeForm({ locale }: { locale: Locale }) {
                           value={r.grind}
                           onChange={(e) => {
                             setRow(i, { grind: e.target.value });
-                            // Any row: the duplicate is shown on the later one of the pair.
-                            const weights = rows.map((_, j) => variantField(j, "weight"));
-                            clearedByGrindChange(fe.errors.fields, weights).forEach(fe.clearField);
+                            clearDuplicates();
                           }}
                           className="mt-1"
                         >
@@ -443,6 +444,7 @@ export function NewCoffeeForm({ locale }: { locale: Locale }) {
                           onChange={(e) => {
                             setRow(i, { weightG: e.target.value });
                             clear("weight");
+                            clearDuplicates();
                           }}
                           className="mt-1"
                         />

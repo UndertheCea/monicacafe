@@ -2,7 +2,7 @@
 // language switch labelled, Esc closes it and focus goes back to the menu button. /menu (no JavaScript) has the same.
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
-import { launch, newVisitor, step } from "./lib.mjs";
+import { gotoStyled, launch, newVisitor, step } from "./lib.mjs";
 
 let browser;
 before(async () => {
@@ -15,7 +15,8 @@ describe("navigation drawer", () => {
     const { ctx, page } = await newVisitor(browser);
     try {
       await step(page, "nav-drawer", async () => {
-        await page.goto("/coffees");
+        // Styled first: an unstyled page shows the sr-only heading for a reason this test isn't about (#1088).
+        await gotoStyled(page, "/coffees");
         const button = page.getByRole("button", { name: "Open menu" });
         await button.focus();
         await page.keyboard.press("Enter");
@@ -23,7 +24,12 @@ describe("navigation drawer", () => {
         await dialog.waitFor();
         // The heading names the dialog but isn't shown (#331).
         const heading = dialog.getByRole("heading", { name: "Site menu" });
-        assert.equal(await heading.evaluate((h) => h.getBoundingClientRect().width <= 1), true, "heading is sr-only");
+        const shown = await heading.evaluate((h) => ({
+          width: h.getBoundingClientRect().width,
+          position: getComputedStyle(h).position,
+          className: h.className,
+        }));
+        assert.ok(shown.width <= 1, `heading is sr-only: ${JSON.stringify(shown)}`);
         assert.equal(await dialog.getByRole("navigation", { name: "Site menu" }).count(), 1);
         const first = dialog.getByRole("link").first();
         assert.equal(await first.textContent(), "Home");

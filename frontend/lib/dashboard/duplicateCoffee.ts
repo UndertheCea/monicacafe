@@ -20,18 +20,19 @@ export function copyName(name: string, suffix: string): string {
 /** Most coffees a shop may have, drafts included (backend graph.MaxCoffeesPerShop). */
 export const MAX_COFFEES_PER_SHOP = 200;
 
-/** Message for a failed duplicateCoffee, by API error code. */
-export function duplicateCoffeeErrorKey(code: string): MessageKey {
+/** Message for a failed duplicateCoffee, by API error code (and the refused field, #1090). */
+export function duplicateCoffeeErrorKey(code: string, field?: string): MessageKey {
   const blocked = moderationBlockKey(code);
   if (blocked) return blocked;
   if (code === "LIMIT_REACHED") return "dash.error.coffeeLimit";
   if (code === "NOT_FOUND" || code === "FORBIDDEN") return "cf.notYours";
   // The copy's name is checked as a new listing, so a name stored before the filter can't be copied (#871).
-  if (code === "CONTACT_INFO_NOT_ALLOWED") return "dash.error.duplicateContact";
+  // The rest of the copied text is checked too (#1090): the description, a flavour note, the producer or the region.
+  if (code === "CONTACT_INFO_NOT_ALLOWED") return field && field !== "name" ? "dash.error.duplicateContactText" : "dash.error.duplicateContact";
   return "dash.error.generic";
 }
 
 /** Message for a failed duplicateCoffee, with the wait when the seller duplicated too often (#532). */
-export function duplicateCoffeeError(code: string, retryAfter?: number): DashWriteError {
-  return dashWriteError(code, retryAfter) ?? { key: duplicateCoffeeErrorKey(code), vars: { max: MAX_COFFEES_PER_SHOP } };
+export function duplicateCoffeeError(code: string, retryAfter?: number, field?: string): DashWriteError {
+  return dashWriteError(code, retryAfter) ?? { key: duplicateCoffeeErrorKey(code, field), vars: { max: MAX_COFFEES_PER_SHOP } };
 }

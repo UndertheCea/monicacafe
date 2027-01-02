@@ -36,6 +36,14 @@ test("duplicateCoffeeError keeps the wait when the seller duplicated too often (
 test("duplicateCoffeeErrorKey: a name with contact details asks for a rename (#871)", () => {
   assert.equal(duplicateCoffeeErrorKey("CONTACT_INFO_NOT_ALLOWED"), "dash.error.duplicateContact");
   assert.deepEqual(duplicateCoffeeError("CONTACT_INFO_NOT_ALLOWED"), { key: "dash.error.duplicateContact", vars: { max: 200 } });
+  assert.equal(duplicateCoffeeErrorKey("CONTACT_INFO_NOT_ALLOWED", "name"), "dash.error.duplicateContact");
+});
+
+test("duplicateCoffeeErrorKey: contact details in the other copied text name it (#1090)", () => {
+  for (const field of ["description", "flavorNotes", "producer", "region"]) {
+    assert.equal(duplicateCoffeeErrorKey("CONTACT_INFO_NOT_ALLOWED", field), "dash.error.duplicateContactText");
+  }
+  assert.equal(duplicateCoffeeError("CONTACT_INFO_NOT_ALLOWED", undefined, "region").key, "dash.error.duplicateContactText");
 });
 
 test("the copy is opened only while the button is still mounted (#939)", () => {

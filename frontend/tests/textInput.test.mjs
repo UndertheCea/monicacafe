@@ -21,6 +21,8 @@ test("hasInvisibleChars finds control and format characters", () => {
   assert.equal(hasInvisibleChars("a​b"), true);
   assert.equal(hasInvisibleChars("a\u0007b"), true);
   assert.equal(hasInvisibleChars("a⁠b"), true);
+  assert.equal(hasInvisibleChars("Kenya\u2028AA"), true); // #1089
+  assert.equal(hasInvisibleChars("Kenya\u2029AA"), true);
   assert.equal(hasInvisibleChars("Moni 咖啡 ☕"), false);
   assert.equal(hasInvisibleChars("  padded  "), false);
 });

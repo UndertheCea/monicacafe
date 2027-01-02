@@ -173,6 +173,11 @@ func TestCleanFlavorNotes(t *testing.T) {
 	if _, err := cleanFlavorNotes([]string{strings.Repeat("香", maxFlavorNoteLen+1)}); err == nil {
 		t.Fatal("over-long note accepted")
 	}
+	for _, sep := range []string{"\u2028", "\u2029"} {
+		if _, err := cleanFlavorNotes([]string{"茉莉" + sep + "花"}); err == nil {
+			t.Fatalf("note with %U accepted (#1089)", []rune(sep)[0])
+		}
+	}
 }
 
 // Notes are stored composed, so a decomposed copy of a note is the same note (#1026).
@@ -424,6 +429,11 @@ func TestSearchTermsQuery(t *testing.T) {
 		{"ristretto", [][]string{{"ristretto"}}, false},
 		{"瑰夏 bourbon", [][]string{{"瑰夏", "Geisha", "Gesha", "藝伎", "藝妓"}, {"bourbon", "波旁"}}, false},
 		{"costa rica 瑰夏", [][]string{{"costa rica", "哥斯大黎加", "哥斯達黎加"}, {"瑰夏", "Geisha", "Gesha", "藝伎", "藝妓"}}, false},
+		// Spellings the store also tries come after the alternatives (#1086).
+		{"92℃", [][]string{{"92°C", "92℃"}}, false},
+		{"黑糖(焦香)", [][]string{{"黑糖(焦香)", "黑糖（焦香）"}}, false},
+		{"黑糖（焦香）", [][]string{{"黑糖(焦香)", "黑糖（焦香）"}}, false},
+		{"Ｇｕｊｉ", [][]string{{"Guji", "古吉", "Ｇｕｊｉ"}}, false},
 		{"a b c d e f g h i", nil, true},
 	}
 	for _, tc := range cases {
@@ -982,6 +992,10 @@ func TestCleanText(t *testing.T) {
 		{"newline multiline", "a\nb", true, "a\nb", false},
 		{"CRLF normalised", "a\r\nb", true, "a\nb", false},
 		{"lone CR", "a\rb", true, "", true},
+		{"line separator single-line (#1089)", "Kenya\u2028AA", false, "", true},
+		{"paragraph separator single-line (#1089)", "Kenya\u2029AA", false, "", true},
+		{"line separator multiline (#1089)", "a\u2028b", true, "a\nb", false},
+		{"paragraph separator multiline (#1089)", "a\u2029b", true, "a\nb", false},
 		{"invalid UTF-8", "a\xffb", false, "", true},
 		{"too short", "   ", false, "", true},
 		{"only ZWJ", "\u200d", false, "", true},
@@ -1322,6 +1336,43 @@ func TestCartWriteErr(t *testing.T) {
 		if c := codeOf(got); c != tc.want {
 			t.Errorf("%s: code %s, want %s", tc.name, c, tc.want)
 		}
+	}
+}
+
+// TestDuplicateTextCheck: a duplicate contact-checks every copied text
+// field, not only the name (#1090).
+func TestDuplicateTextCheck(t *testing.T) {
+	clean := store.Coffee{Description: "Bright and floral.", FlavorNotes: []string{"茉莉花", "檸檬"}, Producer: "Kochere 合作社", Region: "耶加雪菲"}
+	cases := []struct {
+		name  string
+		edit  func(c *store.Coffee)
+		field string // "" = accepted
+	}{
+		{"clean", func(c *store.Coffee) {}, ""},
+		{"empty fields", func(c *store.Coffee) { *c = store.Coffee{} }, ""},
+		{"description", func(c *store.Coffee) { c.Description = "訂購請打0912345678" }, "description"},
+		{"flavour note", func(c *store.Coffee) { c.FlavorNotes = []string{"茉莉花", "LINE: @monicafe"} }, "flavorNotes"},
+		{"producer", func(c *store.Coffee) { c.Producer = "call 0912-345-678" }, "producer"},
+		{"region", func(c *store.Coffee) { c.Region = "0912345678" }, "region"},
+		{"first field named", func(c *store.Coffee) { c.Region = "0912345678"; c.Description = "0912345678" }, "description"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			c := clean
+			c.FlavorNotes = append([]string(nil), clean.FlavorNotes...)
+			tc.edit(&c)
+			err := duplicateTextCheck(&c)
+			if tc.field == "" {
+				if err != nil {
+					t.Fatalf("got %v, want accepted", err)
+				}
+				return
+			}
+			var ae *apiError
+			if !errors.As(err, &ae) || ae.code != CodeContactInfo || ae.field != tc.field {
+				t.Fatalf("got %v, want CONTACT_INFO on %s", err, tc.field)
+			}
+		})
 	}
 }
 

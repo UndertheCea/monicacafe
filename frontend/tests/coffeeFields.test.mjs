@@ -8,7 +8,7 @@ import {
   isOptionalField,
   problemField,
   variantField,
-  clearedByGrindChange,
+  clearedByOptionChange,
 } from "../lib/dashboard/coffeeFields.ts";
 import { formFieldFor } from "../lib/formErrors.ts";
 
@@ -65,7 +65,7 @@ test("optional fields are the ones inside the fold; option-row controls get thei
   assert.equal(variantField(2, "price"), "variant-2-price");
 });
 
-test("clearedByGrindChange: only duplicate errors on the given weight fields (#993)", () => {
+test("clearedByOptionChange: only duplicate errors on the given weight fields (#993)", () => {
   const dup = { key: "cf.error.duplicate" };
   const bad = { key: "cf.error.weight" };
   const cases = [
@@ -74,5 +74,14 @@ test("clearedByGrindChange: only duplicate errors on the given weight fields (#9
     [{ weight: bad }, ["weight"], []],
     [{ "variant-0-weight": bad, "variant-1-weight": dup, "variant-1-price": dup }, ["variant-0-weight", "variant-1-weight"], ["variant-1-weight"]],
   ];
-  for (const [errors, fields, want] of cases) assert.deepEqual(clearedByGrindChange(errors, fields), want);
+  for (const [errors, fields, want] of cases) assert.deepEqual(clearedByOptionChange(errors, fields), want);
+});
+
+test("clearedByOptionChange: another row's weight changed clears only the duplicate messages (#1091)", () => {
+  const errors = {
+    "variant-0-weight": { key: "cf.error.weight" }, // range error: about the number typed, stays
+    "variant-2-weight": { key: "cf.error.duplicate" }, // row 1's weight changed, row 2's duplicate goes
+  };
+  const weights = [0, 1, 2].map((i) => variantField(i, "weight"));
+  assert.deepEqual(clearedByOptionChange(errors, weights), ["variant-2-weight"]);
 });

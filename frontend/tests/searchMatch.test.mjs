@@ -1,7 +1,15 @@
 // Search-result "matched" line helpers (lib/searchMatch.ts, #274). Run with `npm test`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { SNIPPET_RADIUS, cardSearchFields, findSearchMatch, indexOfFold, optionalSearchTerms, snippet } from "../lib/searchMatch.ts";
+import {
+  SNIPPET_RADIUS,
+  cardSearchFields,
+  findSearchMatch,
+  indexOfFold,
+  optionalSearchTerms,
+  snippet,
+  typedSpellings,
+} from "../lib/searchMatch.ts";
 
 const coffee = {
   name: "Kochere 水洗",
@@ -105,4 +113,34 @@ test("optionalSearchTerms: a failed lookup gives no terms instead of an error (#
   assert.deepEqual(await optionalSearchTerms("", ok), []);
   assert.deepEqual(await optionalSearchTerms(undefined, ok), []);
   assert.equal(calls, 1);
+});
+
+// #1086: searchTerms appends the other spellings the store searches for.
+test("typedSpellings keeps the word's own spellings, not a synonym's", () => {
+  assert.deepEqual(typedSpellings(["92°C", "92℃"]), ["92°C", "92℃"]);
+  assert.deepEqual(typedSpellings(["Guji", "古吉", "Ｇｕｊｉ"]), ["Guji", "Ｇｕｊｉ"]);
+  assert.deepEqual(typedSpellings(["黑糖(焦香)", "黑糖（焦香）"]), ["黑糖(焦香)", "黑糖（焦香）"]);
+  assert.deepEqual(typedSpellings(["a(b)", "c(d)", "c（d）"]), ["a(b)"]);
+  assert.deepEqual(typedSpellings([]), []);
+});
+
+test("a match only through an as-typed spelling shows a snippet", () => {
+  const c = { ...coffee, description: "Rest it, then brew at 92℃ for a sweet cup." };
+  const m = findSearchMatch(cardSearchFields(c, "zh-TW"), [["92°C", "92℃"]]);
+  assert.equal(m?.field, "description");
+  assert.equal(m?.match, "92℃");
+});
+
+test("a match only through full-width punctuation shows a snippet", () => {
+  const c = { ...coffee, description: "尾韻：黑糖（焦香）與可可。" };
+  const m = findSearchMatch(cardSearchFields(c, "zh-TW"), [["黑糖(焦香)", "黑糖（焦香）"]]);
+  assert.equal(m?.field, "description");
+  assert.equal(m?.match, "黑糖（焦香）");
+});
+
+test("a visible word found in another spelling needs no snippet", () => {
+  const c = { ...coffee, region: "黑糖（焦香）產區", name: "Guji 日曬" };
+  const f = cardSearchFields(c, "zh-TW");
+  assert.equal(findSearchMatch(f, [["黑糖(焦香)", "黑糖（焦香）"]]), null);
+  assert.equal(findSearchMatch(f, [["Guji", "古吉", "Ｇｕｊｉ"]]), null);
 });

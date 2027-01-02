@@ -57,7 +57,7 @@ export function reportErrorKey(
 ): "report.error.signIn" | "report.error.gone" | "report.error.generic" | "form.error.badChars" {
   if (code === "UNAUTHENTICATED") return "report.error.signIn";
   if (code === "NOT_FOUND") return "report.error.gone";
-  if (code === "BAD_USER_INPUT" && field === "note" && note !== undefined && hasInvisibleChars(note.replace(/\r?\n/g, " "))) {
+  if (code === "BAD_USER_INPUT" && field === "note" && note !== undefined && hasInvisibleChars(note.replace(/\r?\n|\u2028|\u2029/g, " "))) {
     return "form.error.badChars";
   }
   return "report.error.generic";

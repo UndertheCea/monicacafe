@@ -34,7 +34,7 @@ export function DuplicateCoffeeButton({ coffeeId, name, locale }: { coffeeId: st
       if (mounted.current) router.push(`/dashboard/coffees/${r.duplicateCoffee.id}`);
     } catch (err) {
       const e = toApiError(err);
-      setError(duplicateCoffeeError(e.code, e.retryAfter));
+      setError(duplicateCoffeeError(e.code, e.retryAfter, e.field));
       setBusy(false);
     }
   }

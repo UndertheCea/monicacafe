@@ -45,6 +45,12 @@ func TestAccount(t *testing.T) {
 			t.Fatalf("unchanged updateProfile = %+v", up.UpdateProfile)
 		}
 	}
+	// Refused names don't spend it either (#1093): a reserved name or one
+	// with contact details, more times than the burst.
+	for i := 0; i < 3; i++ {
+		c.expectCode("BAD_USER_INPUT", update, map[string]any{"in": map[string]any{"displayName": "Moni Cafe 客服"}})
+		c.expectCode("CONTACT_INFO_NOT_ALLOWED", update, map[string]any{"in": map[string]any{"displayName": "LINE 0912345678"}})
+	}
 	c.mustDo(update, map[string]any{"in": map[string]any{"displayName": "第二個名字"}}, nil)
 	c.expectCode("RATE_LIMITED", update, map[string]any{"in": map[string]any{"displayName": "第三個名字"}})
 	c.mustDo(update, map[string]any{"in": map[string]any{"displayName": "第二個名字"}}, nil) // still free when limited

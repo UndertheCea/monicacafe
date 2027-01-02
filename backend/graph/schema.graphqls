@@ -42,7 +42,9 @@ type Query {
 
   # How the coffee keyword search reads q (#269, #274): one list per word, the
   # word first, then its traditional-character form and synonyms (耶加雪菲 for
-  # Yirgacheffe). Same validation as CoffeeFilter.search; blank gives [].
+  # Yirgacheffe), then the other spellings also searched for (as typed, with
+  # full-width punctuation: 92℃, 黑糖（焦香）, #1086). Same validation as
+  # CoffeeFilter.search; blank gives [].
   searchTerms(q: String!): [[String!]!]!
 
   # Moderation (#224). Admin only: UNAUTHENTICATED when signed out, FORBIDDEN

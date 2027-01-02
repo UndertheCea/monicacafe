@@ -1282,12 +1282,34 @@ func coffeeSearchTerms(s string) ([]string, error) {
 }
 
 // expandSearch returns each search word's alternatives as the coffee search
-// matches them (search.Expand); never nil, so a blank query is [].
+// matches them (search.Expand); never nil, so a blank query is []. The folded
+// word comes first ("Ｇｕｊｉ" as "Guji"), as before #1082; after the
+// alternatives come the other spellings the store also looks for
+// (search.Spellings of the word as typed and of each synonym: "92℃",
+// "黑糖（焦香）"), so the card's "Matched" line can find a match made only
+// through one of them (#1086).
 func expandSearch(words []string) [][]string {
 	out := make([][]string, 0, len(words))
 	for _, w := range words {
-		// Shown folded ("Ｇｕｊｉ" as "Guji"), as the words were before #1082.
-		out = append(out, search.Expand(norm.NFKC.String(w)))
+		alts := search.Expand(norm.NFKC.String(w))
+		seen := make(map[string]bool, len(alts))
+		for _, a := range alts {
+			seen[a] = true
+		}
+		list := alts
+		for i, a := range alts {
+			src := a
+			if i == 0 {
+				src = w // the store searches the word as typed (searchAlternatives)
+			}
+			for _, s := range search.Spellings(src) {
+				if !seen[s] {
+					seen[s] = true
+					list = append(list, s)
+				}
+			}
+		}
+		out = append(out, list)
 	}
 	return out
 }

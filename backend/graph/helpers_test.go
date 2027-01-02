@@ -424,6 +424,11 @@ func TestSearchTermsQuery(t *testing.T) {
 		{"ristretto", [][]string{{"ristretto"}}, false},
 		{"瑰夏 bourbon", [][]string{{"瑰夏", "Geisha", "Gesha", "藝伎", "藝妓"}, {"bourbon", "波旁"}}, false},
 		{"costa rica 瑰夏", [][]string{{"costa rica", "哥斯大黎加", "哥斯達黎加"}, {"瑰夏", "Geisha", "Gesha", "藝伎", "藝妓"}}, false},
+		// Spellings the store also tries come after the alternatives (#1086).
+		{"92℃", [][]string{{"92°C", "92℃"}}, false},
+		{"黑糖(焦香)", [][]string{{"黑糖(焦香)", "黑糖（焦香）"}}, false},
+		{"黑糖（焦香）", [][]string{{"黑糖(焦香)", "黑糖（焦香）"}}, false},
+		{"Ｇｕｊｉ", [][]string{{"Guji", "古吉", "Ｇｕｊｉ"}}, false},
 		{"a b c d e f g h i", nil, true},
 	}
 	for _, tc := range cases {

@@ -17,6 +17,7 @@ import {
   parseHarvestYear,
   parseFlavorNotes,
   parseWhole,
+  shopProfileDirty,
   shopProfilePatch,
   shopProfileProblem,
   suggestSlug,
@@ -430,4 +431,18 @@ test("invalidCoord names the failing box, latitude first (#1035)", () => {
 test("length limits count the NFC-composed text, as the API does (#1050)", () => {
   const city = "e\u0301".repeat(40);
   assert.equal(shopProfileProblem({ ...baseShop, city }), null);
+});
+
+test("shopProfileDirty counts coordinates that don't parse as edits (#1097)", () => {
+  const shop = { name: "Moni", description: "", city: "台中市", lat: null, lng: null };
+  const cases = [
+    ["", "", false],
+    ["  ", "", false],
+    ["25.033", "", true],
+    ["", "121.56", true],
+    ["25,033", "121.56", true],
+  ];
+  for (const [lat, lng, want] of cases) assert.equal(shopProfileDirty(shop, shop, lat, lng), want, `${lat}/${lng}`);
+  assert.equal(shopProfileDirty(shop, { ...shop, lat: 25.033, lng: 121.56 }, "25.033", "121.56"), true);
+  assert.equal(shopProfileDirty(shop, { ...shop, name: "Moni 2" }, "", ""), true);
 });

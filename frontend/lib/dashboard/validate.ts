@@ -410,3 +410,12 @@ export function shopProfilePatch(before: ShopProfile, after: ShopProfile): ShopP
   }
   return p;
 }
+
+/**
+ * Whether the shop profile form has edits (#1097): anything shopProfilePatch would send, and also coordinate
+ * boxes that don't parse (only a latitude, "25,033"). Those leave `after` without a point, so on a shop with no
+ * saved location the patch is empty: the input was lost on leaving with no prompt.
+ */
+export function shopProfileDirty(before: ShopProfile, after: ShopProfile, lat: string, lng: string): boolean {
+  return parseCoords(lat, lng) === "invalid" || Object.keys(shopProfilePatch(before, after)).length > 0;
+}

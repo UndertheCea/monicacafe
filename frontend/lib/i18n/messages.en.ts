@@ -471,6 +471,7 @@ export const en: Messages = {
   "shop.mapsLinkShort": "Short links can't be read here: open the link in your browser, then copy the full URL from the address bar",
   "shop.mapsLinkNone": "No location found in this link. Paste a Google Maps URL, or type \"latitude, longitude\"",
   "shop.mapAria": "Map for choosing the shop location",
+  "shop.mapLoadFailed": "The map couldn't load. Paste a Google Maps link or type the latitude and longitude instead.",
   "shop.lat": "Latitude",
   "shop.lng": "Longitude",
   "shop.outsideTaiwan": "This location doesn't look like it's in Taiwan — check that latitude and longitude aren't swapped",

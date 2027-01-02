@@ -469,6 +469,7 @@ export const zhTW = {
   "shop.mapsLinkShort": "短網址無法直接讀取：請在瀏覽器打開這個連結，再複製網址列裡完整的網址",
   "shop.mapsLinkNone": "這個連結裡找不到位置，請貼上 Google 地圖的網址，或輸入「緯度, 經度」",
   "shop.mapAria": "選擇店家位置的地圖",
+  "shop.mapLoadFailed": "地圖無法載入，請貼上 Google 地圖連結，或直接輸入緯度與經度",
   "shop.lat": "緯度",
   "shop.lng": "經度",
   "shop.outsideTaiwan": "這個位置看起來不在台灣，請確認經緯度沒有填反",

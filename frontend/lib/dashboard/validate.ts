@@ -238,7 +238,7 @@ export function coffeeTextHasBadChars(field: string | undefined, sent: CoffeeSen
   const v = sent[field];
   if (typeof v !== "string") return false;
   // The description may hold line breaks (the API keeps "\n" and turns "\r\n" into it).
-  return hasInvisibleChars(field === "description" ? v.replace(/\r?\n/g, " ") : v);
+  return hasInvisibleChars(field === "description" ? v.replace(/\r?\n|\u2028|\u2029/g, " ") : v);
 }
 
 /** The `updateCoffee` input for the fields that changed (empty object = nothing to save). */

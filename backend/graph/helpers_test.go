@@ -173,6 +173,11 @@ func TestCleanFlavorNotes(t *testing.T) {
 	if _, err := cleanFlavorNotes([]string{strings.Repeat("香", maxFlavorNoteLen+1)}); err == nil {
 		t.Fatal("over-long note accepted")
 	}
+	for _, sep := range []string{"\u2028", "\u2029"} {
+		if _, err := cleanFlavorNotes([]string{"茉莉" + sep + "花"}); err == nil {
+			t.Fatalf("note with %U accepted (#1089)", []rune(sep)[0])
+		}
+	}
 }
 
 // Notes are stored composed, so a decomposed copy of a note is the same note (#1026).
@@ -987,6 +992,10 @@ func TestCleanText(t *testing.T) {
 		{"newline multiline", "a\nb", true, "a\nb", false},
 		{"CRLF normalised", "a\r\nb", true, "a\nb", false},
 		{"lone CR", "a\rb", true, "", true},
+		{"line separator single-line (#1089)", "Kenya\u2028AA", false, "", true},
+		{"paragraph separator single-line (#1089)", "Kenya\u2029AA", false, "", true},
+		{"line separator multiline (#1089)", "a\u2028b", true, "a\nb", false},
+		{"paragraph separator multiline (#1089)", "a\u2029b", true, "a\nb", false},
 		{"invalid UTF-8", "a\xffb", false, "", true},
 		{"too short", "   ", false, "", true},
 		{"only ZWJ", "\u200d", false, "", true},

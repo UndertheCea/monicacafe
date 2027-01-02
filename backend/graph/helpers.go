@@ -448,7 +448,7 @@ func cleanText(field, s string, minLen, maxLen int) (string, error) {
 }
 
 // cleanMultiline is cleanText for free-text fields (descriptions, comments):
-// "\n" is allowed and "\r\n" is normalised to it.
+// "\n" is allowed and "\r\n", U+2028 and U+2029 are normalised to it (#1089).
 func cleanMultiline(field, s string, minLen, maxLen int) (string, error) {
 	return cleanTextMode(field, s, minLen, maxLen, true)
 }
@@ -456,10 +456,12 @@ func cleanMultiline(field, s string, minLen, maxLen int) (string, error) {
 // badTextRune reports whether r is a Unicode control (Cc) or format (Cf)
 // character: NUL, bidi overrides, zero-width spaces and the like. The
 // zero-width joiner stays because emoji sequences need it; a newline stays
-// when multiline.
+// when multiline. U+2028 / U+2029 (line and paragraph separators, Zl / Zp)
+// break a line like "\n", so single-line text refuses them too (#1089);
+// cleanMultiline turns them into "\n" first.
 func badTextRune(r rune, multiline bool) bool {
 	switch {
-	case r == '\n':
+	case r == '\n', r == '\u2028', r == '\u2029':
 		return !multiline
 	case r == '\u200d':
 		return false
@@ -484,9 +486,11 @@ func hasVisibleRune(s string) bool {
 	return false
 }
 
+var multilineBreaks = strings.NewReplacer("\r\n", "\n", "\u2028", "\n", "\u2029", "\n")
+
 func cleanTextMode(field, s string, minLen, maxLen int, multiline bool) (string, error) {
 	if multiline {
-		s = strings.ReplaceAll(s, "\r\n", "\n")
+		s = multilineBreaks.Replace(s)
 	}
 	s = strings.TrimSpace(s)
 	if !utf8.ValidString(s) {

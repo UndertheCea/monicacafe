@@ -44,9 +44,10 @@ export function capInput(el: { value: string }, max: number): void {
 /**
  * Characters the API refuses in text (backend/graph/helpers.go `badTextRune`): control and invisible formatting
  * ones (Cc / Cf, e.g. a zero-width space), plus letters that render blank (twfmt `isBlankLooking`: Hangul
- * fillers, the Braille blank, Khmer inherent vowels). A Go test keeps the blank-looking list in step (#502).
+ * fillers, the Braille blank, Khmer inherent vowels), and the line / paragraph separators U+2028 / U+2029
+ * (#1089; multiline callers replace line breaks first). A Go test keeps the blank-looking list in step (#502).
  */
-const REFUSED_CHAR = /[\p{Cc}\p{Cf}\u115F\u1160\u3164\uFFA0\u2800\u17B4\u17B5]/u;
+const REFUSED_CHAR = /[\p{Cc}\p{Cf}\u2028\u2029\u115F\u1160\u3164\uFFA0\u2800\u17B4\u17B5]/u;
 /** Something that draws on its own: not space, the zero-width joiner, or a combining / enclosing mark (`hasVisibleRune`). */
 const VISIBLE_CHAR = /[^\s\u200D\p{Mn}\p{Me}]/u;
 

@@ -494,12 +494,12 @@ func (r *mutationResolver) DeleteAccount(ctx context.Context, password string) (
 		return false, errBadInput("password", "password is wrong")
 	}
 	if u.Role == string(model.UserRoleAdmin) {
-		return false, errForbidden("admin accounts can't be deleted here")
+		return false, errForbiddenField("role", "admin accounts can't be deleted here")
 	}
 	err = r.Store.DeleteUser(ctx, u.ID, c.TokenVersion) // see changePassword (#888)
 	switch {
 	case errors.Is(err, store.ErrOwnsShop):
-		return false, errForbidden("accounts that own a shop can't be deleted")
+		return false, errForbiddenField("shop", "accounts that own a shop can't be deleted")
 	case errors.Is(err, store.ErrNotFound), errors.Is(err, store.ErrStaleSession):
 		return false, errUnauthenticated()
 	case err != nil:

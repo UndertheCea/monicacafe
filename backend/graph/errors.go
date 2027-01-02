@@ -111,6 +111,13 @@ func errUnauthenticated() error {
 
 func errForbidden(msg string) error { return &apiError{code: CodeForbidden, message: msg} }
 
+// errForbiddenField is a refusal about one fact of the viewer's account, so
+// the client can say which (deleteAccount: "role" for an admin, "shop" for a
+// shop owner, #1100).
+func errForbiddenField(field, msg string) error {
+	return &apiError{code: CodeForbidden, message: msg, field: field}
+}
+
 // errTargetIsAdmin refuses suspending an admin account. Field "role" tells the
 // admin screen it is about the target, not the viewer, so it doesn't say "log
 // in again as an admin" (#804).

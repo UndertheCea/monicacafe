@@ -155,6 +155,7 @@ export const en: Messages = {
   "account.delete.blockedShop": "Your account owns a shop, so it can't be deleted here yet. Contact us to close the shop and the account.",
   "account.delete.blockedAdmin": "Admin accounts can't be deleted here",
   "account.error.deletePassword": "The password is wrong",
+  "account.error.deleteFailed": "Couldn't delete your account. It is still there; please try again.",
   "lang.toggle": "中文",
   "lang.toggleHint": " (switch language)",
   "coffees.title": "Explore coffees",

@@ -61,12 +61,20 @@ export function accountDeletionBlock(user: { role: string; shop: unknown }): "sh
 export function deleteAccountErrorKey(
   code: string,
   field?: string,
-): "account.error.deletePassword" | "account.delete.blockedShop" | "auth.error.unavailable" | "account.error.generic" {
+):
+  | "account.error.deletePassword"
+  | "account.delete.blockedShop"
+  | "account.delete.blockedAdmin"
+  | "auth.error.unavailable"
+  | "account.error.deleteFailed" {
   if (code === "BAD_USER_INPUT" && field === "password") return "account.error.deletePassword";
-  // The auth handler's Origin refusal (#646) is not the backend's "owns a shop".
-  if (code === "FORBIDDEN" && field !== "origin") return "account.delete.blockedShop";
+  // The backend says which fact refused it (#1100); the auth handler's Origin
+  // refusal (#646) is neither. A bare FORBIDDEN is an older backend's "owns a shop".
+  if (code === "FORBIDDEN" && field === "role") return "account.delete.blockedAdmin";
+  if (code === "FORBIDDEN" && (field === "shop" || field === undefined || field === "")) return "account.delete.blockedShop";
   if (code === "UNAVAILABLE") return "auth.error.unavailable";
-  return "account.error.generic";
+  // Not "Couldn't save": the account is still there and the user should know it.
+  return "account.error.deleteFailed";
 }
 
 /**

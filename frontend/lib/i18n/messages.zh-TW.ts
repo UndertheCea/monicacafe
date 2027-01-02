@@ -153,6 +153,7 @@ export const zhTW = {
   "account.delete.blockedShop": "你的帳號擁有一間店鋪，目前無法自行刪除。如需關閉店鋪與帳號，請聯絡我們。",
   "account.delete.blockedAdmin": "管理員帳號無法在這裡刪除",
   "account.error.deletePassword": "密碼不正確",
+  "account.error.deleteFailed": "刪除帳號失敗，帳號仍然保留，請再試一次",
   "lang.toggle": "English",
   "lang.toggleHint": "（切換語言）",
   "coffees.title": "探索咖啡豆",

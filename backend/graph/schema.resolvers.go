@@ -406,10 +406,11 @@ func (r *mutationResolver) UpdateProfile(ctx context.Context, input model.Update
 		user.RevealEmail = true
 		return user, nil
 	}
-	if err := allowKey(r.Limits.ProfileUser, c.UserID); err != nil {
+	// Refused names are checked first, so they don't spend the limit (#1093).
+	if err := checkDisplayName(c, name); err != nil {
 		return nil, err
 	}
-	if err := checkDisplayName(c, name); err != nil {
+	if err := allowKey(r.Limits.ProfileUser, c.UserID); err != nil {
 		return nil, err
 	}
 	u, err := r.Store.UpdateDisplayName(ctx, c.UserID, name)

@@ -2841,6 +2841,10 @@ input UpdateCoffeeInput {
   # Replaces the gallery (order kept; first is the cover). At most 8 URLs, each
   # from createImageUpload for this coffee. [] removes every photo.
   imageUrls: [String!]
+  # The gallery the client last loaded (#1098). Only with imageUrls. When the
+  # stored gallery differs (another tab or device changed it), nothing is saved
+  # and the error is CONFLICT with field "imageUrls": reload and try again.
+  expectedImageUrls: [String!]
 }
 
 input ImageUploadInput {
@@ -12756,7 +12760,7 @@ func (ec *executionContext) unmarshalInputUpdateCoffeeInput(ctx context.Context,
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"name", "description", "originCountryId", "varietyId", "processingMethodId", "roastLevel", "clearRoastLevel", "flavorNotes", "producer", "region", "altitudeMinM", "altitudeMaxM", "brewMethod", "clearBrewMethod", "harvestYear", "clearHarvestYear", "imageUrls"}
+	fieldsInOrder := [...]string{"name", "description", "originCountryId", "varietyId", "processingMethodId", "roastLevel", "clearRoastLevel", "flavorNotes", "producer", "region", "altitudeMinM", "altitudeMaxM", "brewMethod", "clearBrewMethod", "harvestYear", "clearHarvestYear", "imageUrls", "expectedImageUrls"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -12882,6 +12886,13 @@ func (ec *executionContext) unmarshalInputUpdateCoffeeInput(ctx context.Context,
 				return it, err
 			}
 			it.ImageUrls = data
+		case "expectedImageUrls":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("expectedImageUrls"))
+			data, err := ec.unmarshalOString2ᚕstringᚄ(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.ExpectedImageUrls = data
 		}
 	}
 	return it, nil

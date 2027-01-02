@@ -88,18 +88,25 @@ func TestDeleteAccount(t *testing.T) {
 		client *gqlClient
 		vars   map[string]any
 		code   string
+		field  string // extensions.field the client maps to a message (#1100)
 	}{
-		{"signed out", anon, pw, graph.CodeUnauthenticated},
-		{"wrong password", buyer, map[string]any{"p": "nope-nope-nope"}, graph.CodeBadInput},
-		{"blank password", buyer, map[string]any{"p": ""}, graph.CodeBadInput},
-		{"shop owner", seller, pw, graph.CodeForbidden},
-		{"admin", admin, pw, graph.CodeForbidden},
+		{"signed out", anon, pw, graph.CodeUnauthenticated, ""},
+		{"wrong password", buyer, map[string]any{"p": "nope-nope-nope"}, graph.CodeBadInput, ""},
+		{"blank password", buyer, map[string]any{"p": ""}, graph.CodeBadInput, ""},
+		{"shop owner", seller, pw, graph.CodeForbidden, "shop"},
+		{"admin", admin, pw, graph.CodeForbidden, "role"},
 	}
 	for _, tc := range errCases {
 		t.Run(tc.name, func(t *testing.T) {
 			tc.client.t = t
 			defer func() { tc.client.t = nil }()
 			tc.client.expectCode(tc.code, del, tc.vars)
+			if tc.field != "" {
+				r := tc.client.do(del, tc.vars, nil)
+				if got := r.Errors[0].Extensions["field"]; got != tc.field {
+					t.Errorf("field = %v, want %s", got, tc.field)
+				}
+			}
 		})
 	}
 	anon.t, buyer.t, seller.t = t, t, t

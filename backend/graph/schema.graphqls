@@ -723,6 +723,10 @@ input UpdateCoffeeInput {
   # Replaces the gallery (order kept; first is the cover). At most 8 URLs, each
   # from createImageUpload for this coffee. [] removes every photo.
   imageUrls: [String!]
+  # The gallery the client last loaded (#1098). Only with imageUrls. When the
+  # stored gallery differs (another tab or device changed it), nothing is saved
+  # and the error is CONFLICT with field "imageUrls": reload and try again.
+  expectedImageUrls: [String!]
 }
 
 input ImageUploadInput {

@@ -63,11 +63,13 @@ test("accountDeletionBlock: shop owners and admins can't delete here", () => {
 test("deleteAccountErrorKey maps backend errors to messages", () => {
   const cases = [
     [["BAD_USER_INPUT", "password"], "account.error.deletePassword"],
-    [["BAD_USER_INPUT", "other"], "account.error.generic"],
-    [["FORBIDDEN"], "account.delete.blockedShop"],
-    [["FORBIDDEN", "origin"], "account.error.generic"], // the BFF refused the Origin (#646)
+    [["BAD_USER_INPUT", "other"], "account.error.deleteFailed"],
+    [["FORBIDDEN", "shop"], "account.delete.blockedShop"],
+    [["FORBIDDEN", "role"], "account.delete.blockedAdmin"], // granted admin while /account was open (#1100)
+    [["FORBIDDEN"], "account.delete.blockedShop"], // an older backend without the field
+    [["FORBIDDEN", "origin"], "account.error.deleteFailed"], // the BFF refused the Origin (#646)
     [["UNAVAILABLE"], "auth.error.unavailable"],
-    [["INTERNAL"], "account.error.generic"],
+    [["INTERNAL"], "account.error.deleteFailed"],
   ];
   for (const [[code, field], want] of cases) assert.equal(deleteAccountErrorKey(code, field), want);
 });

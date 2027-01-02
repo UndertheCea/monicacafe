@@ -124,6 +124,7 @@ baseline_marker() {
     039) echo "EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'counter_user_counts' AND prosrc LIKE '%FOR SHARE%')" ;;
     040) echo "EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'trg_shops_updated_at' AND pg_get_triggerdef(oid) ILIKE '%IS DISTINCT FROM new.*%')" ;;
     041) echo "col_description('public.coffees'::regclass, (SELECT attnum FROM pg_attribute WHERE attrelid = 'public.coffees'::regclass AND attname = 'flavor_notes')) LIKE '%NFC%'" ;;
+    042) echo "EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = 'public.refresh_tokens'::regclass AND attname = 'session_started_at' AND NOT attisdropped)" ;;
     *) return 1 ;;
   esac
 }

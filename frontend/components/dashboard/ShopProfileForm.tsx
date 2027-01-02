@@ -13,6 +13,7 @@ import {
   inTaiwan,
   parseCoords,
   invalidCoord,
+  shopProfileDirty,
   shopProfilePatch,
   shopProfileProblem,
   type ShopProfile,
@@ -217,7 +218,7 @@ function ProfileEditor({
     lng: picked?.lng ?? null,
   };
   const patch = shopProfilePatch(stored, draft);
-  const dirty = Object.keys(patch).length > 0;
+  const dirty = shopProfileDirty(stored, draft, lat, lng); // half-typed coordinates count (#1097)
   useUnsavedChanges(dirty && !busy, t(locale, "dash.unsavedConfirm"));
   const outsideTaiwan = picked !== null && !inTaiwan(picked);
   const fromLink = mapsLink.trim() ? parseMapsLink(mapsLink) : null;
@@ -383,7 +384,7 @@ function ProfileEditor({
           ariaLabel={t(locale, "shop.mapAria")}
           pinLabel={t(locale, "dash.pinLabel")}
           loadingLabel={t(locale, "map.loading")}
-          failedLabel={t(locale, "map.loadFailed")}
+          failedLabel={t(locale, "shop.mapLoadFailed")}
           twoFingersLabel={t(locale, "map.twoFingers")}
           controlLabels={mapControlLabels(locale)}
         />

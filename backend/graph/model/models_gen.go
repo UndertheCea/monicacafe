@@ -181,6 +181,7 @@ type UpdateCoffeeInput struct {
 	HarvestYear        *int        `json:"harvestYear,omitempty"`
 	ClearHarvestYear   *bool       `json:"clearHarvestYear,omitempty"`
 	ImageUrls          []string    `json:"imageUrls,omitempty"`
+	ExpectedImageUrls  []string    `json:"expectedImageUrls,omitempty"`
 }
 
 type UpdateProfileInput struct {

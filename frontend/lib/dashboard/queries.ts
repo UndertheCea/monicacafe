@@ -196,7 +196,16 @@ export interface UpdateCoffeeInput {
   clearHarvestYear?: boolean;
   /** Replaces the gallery (order kept; first is the cover). */
   imageUrls?: string[];
+  /** The gallery this tab loaded; a different stored one is CONFLICT on imageUrls (#1098). */
+  expectedImageUrls?: string[];
 }
+
+/** Just the coffee's photos, to reload the gallery after a CONFLICT (#1098). */
+export const COFFEE_IMAGES = typed<{ coffee: { id: string; imageUrls: string[] } | null }, { id: string }>(/* GraphQL */ `
+  query CoffeeImages($id: ID!) {
+    coffee(id: $id) { id imageUrls }
+  }
+`);
 
 export const UPDATE_COFFEE = typed<
   { updateCoffee: Omit<EditableCoffee, "variants"> },

@@ -32,6 +32,9 @@ var (
 	// ErrStockChanged is returned when a stock edit carried the stock the
 	// seller last saw and the row no longer has it (an order took some, #277).
 	ErrStockChanged = errors.New("store: stock changed")
+	// ErrImagesChanged: UpdateCoffeeParams.ExpectedImageURLs no longer
+	// matches the stored gallery (#1098).
+	ErrImagesChanged = errors.New("store: coffee images changed")
 	// ErrInsufficientStock is returned when ReserveStock can't take n units:
 	// too few left, the variant is unavailable, archived or missing.
 	ErrInsufficientStock = errors.New("store: insufficient stock")

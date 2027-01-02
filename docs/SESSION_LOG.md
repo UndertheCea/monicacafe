@@ -15,6 +15,42 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 175 — 2027-01-02 — session start in the export, stale gallery saves, delete-account errors, map view, uploads, audit reasons (seven slices)
+PR: #1102
+
+No session PR was open (dependabot's #892 and #1055 only); no question has a new owner answer; #219, #223, #226 stay blocked. Only #1094
+was pickable; four Sonnet read-only audits (image uploads; admin / moderation; /account and the export; /map and the shop profile form)
+found the rest. Each finding was checked against the code before it became a slice.
+
+### Shipped (one line per slice: area — what — key files)
+- #1094 backend — migration 042 `refresh_tokens.session_started_at` (backfilled from `created_at`); `RotateRefreshToken` copies it to the
+  successor; the export's `signedInAt` reads it and `lastRefreshedAt` is the row's `created_at`. `health.ExpectedMigration` = 042.
+  `TestMyDataExportSessionStart`.
+- #1098 cross-cutting — `UpdateCoffeeInput.expectedImageUrls` (only with `imageUrls`), checked in the UPDATE's WHERE; a different stored
+  gallery is `ErrImagesChanged` → CONFLICT on `imageUrls`. `CoffeeGallery` sends the list each change came from, reloads (`COFFEE_IMAGES`,
+  `CoffeeImages` in `metrics.KnownOperations`) and shows `img.error.changedElsewhere`; an upload is appended to the fresh list once.
+  `TestExpectedImageURLs`, `TestImageUploads`, `writeError.test.mjs`.
+- #1100 cross-cutting — `deleteAccount` refusals carry field `role` / `shop` (`errForbiddenField`); `deleteAccountErrorKey` maps them to
+  blockedAdmin / blockedShop, a bare FORBIDDEN (older backend) to blockedShop, other failures to `account.error.deleteFailed`.
+- #1096 frontend — `lib/taiwan.ts` (`TAIWAN_BOUNDS`, `inTaiwan`, re-exported from `validate.ts`) + `boundsPins`: /map's first view fits the
+  pins inside Taiwan, every marker stays. `mapBounds.test.mjs`. (Sonnet sub-agent.)
+- #1097 frontend — dashboard location picker says `shop.mapLoadFailed` (no "shop list below"); `shopProfileDirty` counts unparseable
+  coordinates as unsaved. (Sonnet sub-agent.)
+- #1099 frontend — `pickUpload(…, { scaled })`: a photo scaled for its pixel size is sent scaled when ≤ `MAX_IMAGE_BYTES`, even if bigger
+  in bytes. `upload.test.mjs`. (Sonnet sub-agent.)
+- #1101 frontend — `auditReasonMessage` (`lib/moderation.ts`) translates ADMIN_EDIT mutation names (the 12 `shopWrite` mutations; a test
+  reads the Go source so a new one needs a label) and the `owner suspended: ` prefix. (Sonnet sub-agent.)
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, build, vet, `go test ./...`; integration tests against a local **PostgreSQL 16** (`test_db.sh`, all pass, migration 042 applied);
+  frontend `tsc`, lint, `npm test` (778 pass), `npm run build`; `docker compose config --quiet`; `check_brief.sh`.
+- Not run locally: `-race`, the compose stack, `smoke.sh`, e2e; CI runs them. No screenshots (text-only changes on /admin and the
+  dashboard; the /map change only picks the initial bounds, and the seeded shops are all in Taiwan so the view is unchanged there).
+
+### Decisions / deferred (anything the next session or the owner should know)
+- Not filed: reloading /account after a FORBIDDEN delete (the message is now right; the form swap waits for the next load).
+- Rejecting shop locations outside Taiwan in `updateShop` stays a warning (by design); only the public map's view ignores them.
+
 ## Session 174 — 2027-01-02 — as-typed search snippets, U+2028 in names, duplicate contact check, option rows, e2e CSS flake (seven slices)
 PR: #1095
 

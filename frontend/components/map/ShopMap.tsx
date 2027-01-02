@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { hasCoords, type ShopPin } from "@/lib/api";
 import { TOUCH_HINT_CLEARANCE, mapGestureOptions, type MapControlLabels } from "@/lib/mapControls";
 import { googleMapsUrl } from "@/lib/directions";
+import { boundsPins } from "@/lib/taiwan";
 
 // Taiwan main island, used when there are no pins to fit.
 const TAIWAN_CENTER: [number, number] = [23.7, 120.96];
@@ -112,11 +113,12 @@ export function ShopMap({
             .addTo(map);
         }
 
-        if (located.length === 1) {
-          map.setView([located[0].lat, located[0].lng], 13);
-        } else if (located.length > 1) {
+        const fit = boundsPins(located);
+        if (fit.length === 1) {
+          map.setView([fit[0].lat, fit[0].lng], 13);
+        } else if (fit.length > 1) {
           map.fitBounds(
-            L.latLngBounds(located.map((p) => [p.lat, p.lng] as [number, number])),
+            L.latLngBounds(fit.map((p) => [p.lat, p.lng] as [number, number])),
             { padding: [40, 40], maxZoom: 13 },
           );
         }

@@ -655,8 +655,12 @@ type UpdateCoffeeParams struct {
 	FlavorNotes        []string // nil = unchanged; empty slice clears
 	ClearVariety       bool     // true sets variety_id to NULL (VarietyID must be nil)
 	ImageURLs          []string // nil = unchanged; empty slice clears
-	Producer           *string  // "" clears
-	Region             *string  // "" clears
+	// ExpectedImageURLs, when not nil, is the gallery the seller last saw:
+	// the update applies only if the row still has exactly it, otherwise
+	// ErrImagesChanged, so a stale tab can't drop photos added elsewhere (#1098).
+	ExpectedImageURLs []string
+	Producer          *string // "" clears
+	Region            *string // "" clears
 	// SetAltitude replaces both altitude columns with AltitudeMinM /
 	// AltitudeMaxM (nil = NULL); false leaves them unchanged.
 	SetAltitude  bool
@@ -675,7 +679,12 @@ type UpdateCoffeeParams struct {
 // UpdateCoffee applies a partial update. An archived coffee is gone
 // (ErrNotFound), so an edit racing deleteCoffee doesn't land on it (#472).
 func (s *Store) UpdateCoffee(ctx context.Context, id string, p UpdateCoffeeParams) (*Coffee, error) {
-	return scanCoffee(s.db.QueryRow(ctx, `
+	// A nil ExpectedImageURLs is SQL NULL (no check); an empty one is '{}'.
+	var expected any
+	if p.ExpectedImageURLs != nil {
+		expected = p.ExpectedImageURLs
+	}
+	co, err := scanCoffee(s.db.QueryRow(ctx, `
 		WITH c AS (
 			UPDATE coffees SET
 				name                 = COALESCE($2, name),
@@ -692,14 +701,22 @@ func (s *Store) UpdateCoffee(ctx context.Context, id string, p UpdateCoffeeParam
 				altitude_max_m       = CASE WHEN $13 THEN $15 ELSE altitude_max_m END,
 				brew_method          = CASE WHEN $16 THEN $17 ELSE brew_method END,
 				harvest_year         = CASE WHEN $18 THEN $19::int ELSE harvest_year END
-			WHERE id = $1 AND archived_at IS NULL
+			WHERE id = $1 AND archived_at IS NULL AND ($21::text[] IS NULL OR image_urls = $21::text[])
 			RETURNING *
 		)
 		SELECT `+coffeeColumns+` FROM c`,
 		id, p.Name, p.Description, p.OriginCountryID, p.VarietyID, p.ProcessingMethodID,
 		p.RoastLevel, p.FlavorNotes, p.ClearVariety, p.ImageURLs,
 		p.Producer, p.Region, p.SetAltitude, p.AltitudeMinM, p.AltitudeMaxM, p.SetBrewMethod, p.BrewMethod, p.SetHarvestYear, p.HarvestYear,
-		p.ClearRoastLevel))
+		p.ClearRoastLevel, expected))
+	if errors.Is(err, ErrNotFound) && expected != nil {
+		// Missing, or there with another gallery?
+		var one int
+		if s.db.QueryRow(ctx, `SELECT 1 FROM coffees WHERE id = $1 AND archived_at IS NULL`, id).Scan(&one) == nil {
+			return nil, ErrImagesChanged
+		}
+	}
+	return co, err
 }
 
 // SetCoffeePublished toggles a coffee's visibility.

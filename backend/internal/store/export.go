@@ -29,7 +29,8 @@ SELECT jsonb_build_object(
     'id', u.id, 'email', u.email, 'displayName', u.display_name, 'role', u.role,
     'suspended', u.suspended_at IS NOT NULL, 'createdAt', u.created_at, 'updatedAt', u.updated_at),
   'sessions', COALESCE((SELECT jsonb_agg(jsonb_build_object(
-      'signedInAt', rt.created_at, 'expiresAt', rt.expires_at) ORDER BY rt.created_at)
+      'signedInAt', rt.session_started_at, 'lastRefreshedAt', rt.created_at, 'expiresAt', rt.expires_at)
+      ORDER BY rt.session_started_at, rt.created_at)
     FROM refresh_tokens rt
     WHERE rt.user_id = u.id AND rt.revoked_at IS NULL AND rt.expires_at > now()), '[]'::jsonb),
   'comments', COALESCE((SELECT jsonb_agg(jsonb_build_object(

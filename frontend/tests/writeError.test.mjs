@@ -1,7 +1,7 @@
 // Seller write refusals (lib/dashboard/writeError.ts). Run with `npm test`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { coffeeSaveErrorKey, dashWriteError, publishToggleError, photoChangeError, reorderError } from "../lib/dashboard/writeError.ts";
+import { coffeeSaveErrorKey, dashWriteError, isGalleryConflict, publishToggleError, photoChangeError, reorderError } from "../lib/dashboard/writeError.ts";
 
 test("dashWriteError names suspension, takedown and rate limits", () => {
   assert.deepEqual(dashWriteError("SHOP_SUSPENDED"), { key: "dash.error.shopSuspended" });
@@ -53,6 +53,11 @@ test("a coffee gone from another tab: publish toggle and photo changes say so (#
     assert.deepEqual(photoChangeError(code), { key: "cf.notYours" });
   }
   assert.deepEqual(photoChangeError("INTERNAL_SERVER_ERROR"), { key: "img.error.change" });
+  // Another tab changed the gallery (#1098); another CONFLICT isn't that.
+  assert.deepEqual(photoChangeError("CONFLICT", undefined, "imageUrls"), { key: "img.error.changedElsewhere" });
+  assert.deepEqual(photoChangeError("CONFLICT", undefined, "slug"), { key: "img.error.change" });
+  assert.equal(isGalleryConflict("CONFLICT", "imageUrls"), true);
+  assert.equal(isGalleryConflict("BAD_USER_INPUT", "imageUrls"), false);
   assert.deepEqual(photoChangeError("UNAVAILABLE"), { key: "img.error.change" });
   assert.deepEqual(photoChangeError("SHOP_SUSPENDED"), { key: "dash.error.shopSuspended" });
   assert.deepEqual(photoChangeError("RATE_LIMITED", 5), { key: "error.rateLimitedSec.other", vars: { n: 5 } });

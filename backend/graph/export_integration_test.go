@@ -198,3 +198,44 @@ func TestMyDataExport(t *testing.T) {
 	export(buyer)
 	buyer.expectCode(graph.CodeRateLimited, q, nil)
 }
+
+// TestMyDataExportSessionStart (#1094): a refreshed session still reports when
+// it was signed in, not when its token last rotated. Requires TEST_DATABASE_URL.
+func TestMyDataExportSessionStart(t *testing.T) {
+	url, pool := newTestServer(t)
+	run := fmt.Sprintf("%d", time.Now().UnixNano())
+	c, auth := register(t, url, "exss+"+run+"@example.com")
+
+	// Move the sign-in two days back, then refresh once.
+	start := time.Now().Add(-48 * time.Hour).UTC().Truncate(time.Second)
+	if _, err := pool.Exec(t.Context(), `UPDATE refresh_tokens SET created_at = $2, session_started_at = $2
+		WHERE user_id = $1`, auth.User.ID, start); err != nil {
+		t.Fatal(err)
+	}
+	var r struct{ RefreshToken struct{ AccessToken string } }
+	c.mustDo(`mutation($t: String!) { refreshToken(token: $t) { accessToken } }`,
+		map[string]any{"t": auth.RefreshToken}, &r)
+	c.token = r.RefreshToken.AccessToken
+
+	var out struct{ MyDataExport string }
+	c.mustDo(`{ myDataExport }`, nil, &out)
+	var doc struct {
+		Sessions []struct {
+			SignedInAt      time.Time `json:"signedInAt"`
+			LastRefreshedAt time.Time `json:"lastRefreshedAt"`
+		} `json:"sessions"`
+	}
+	if err := json.Unmarshal([]byte(out.MyDataExport), &doc); err != nil {
+		t.Fatal(err)
+	}
+	if len(doc.Sessions) != 1 {
+		t.Fatalf("sessions: %+v, want 1 (the refreshed one)", doc.Sessions)
+	}
+	s := doc.Sessions[0]
+	if !s.SignedInAt.Equal(start) {
+		t.Errorf("signedInAt = %v, want the sign-in %v", s.SignedInAt, start)
+	}
+	if time.Since(s.LastRefreshedAt) > time.Hour {
+		t.Errorf("lastRefreshedAt = %v, want the refresh just now", s.LastRefreshedAt)
+	}
+}

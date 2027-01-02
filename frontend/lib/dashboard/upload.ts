@@ -82,12 +82,13 @@ export function needsJpegFallback(requested: string, got: { type: string; size: 
 }
 
 /**
- * The file to upload: the re-encoded one only when it is an accepted type and
- * smaller than the original (re-encoding a small, well-compressed file can
- * make it bigger).
+ * The file to upload. A photo that was `scaled` for its pixel size is sent scaled whenever the API would take
+ * that file, even if it has more bytes (#1099). Otherwise the re-encoded file is used only when it is an
+ * accepted type and smaller than the original (re-encoding a small, well-compressed file can make it bigger).
  */
-export function pickUpload<T extends { type: string; size: number }>(original: T, resized: T | null): T {
+export function pickUpload<T extends { type: string; size: number }>(original: T, resized: T | null, { scaled }: { scaled: boolean }): T {
   if (!resized || !allowedType(resized.type) || resized.size <= 0) return original;
+  if (scaled && resized.size <= MAX_IMAGE_BYTES) return resized;
   return resized.size < original.size ? resized : original;
 }
 

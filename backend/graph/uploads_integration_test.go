@@ -217,4 +217,30 @@ func TestImageUploads(t *testing.T) {
 	if len(gallery.UpdateCoffee.ImageUrls) != 0 {
 		t.Fatalf("[] must clear the gallery: %v", gallery.UpdateCoffee.ImageUrls)
 	}
+
+	// expectedImageUrls (#1098): a save from a tab that loaded an older
+	// gallery is refused, so photos added elsewhere aren't dropped.
+	const guardedQ = `mutation($id: ID!, $urls: [String!], $want: [String!]) {
+		updateCoffee(id: $id, input: {imageUrls: $urls, expectedImageUrls: $want}) { imageUrls } }`
+	seller.mustDo(guardedQ, map[string]any{"id": coffeeID, "urls": []string{urls[0]}, "want": []string{}}, &gallery)
+	// Another device adds a photo; this tab still believes [urls[0]].
+	seller.mustDo(guardedQ, map[string]any{"id": coffeeID, "urls": []string{urls[0], urls[2]}, "want": []string{urls[0]}}, &gallery)
+	r := seller.do(guardedQ, map[string]any{"id": coffeeID, "urls": []string{}, "want": []string{urls[0]}}, nil)
+	if len(r.Errors) == 0 || r.Errors[0].Extensions["code"] != graph.CodeConflict || r.Errors[0].Extensions["field"] != "imageUrls" {
+		t.Fatalf("stale gallery save: want CONFLICT on imageUrls, got %+v", r.Errors)
+	}
+	var now struct{ Coffee struct{ ImageUrls []string } }
+	seller.mustDo(`query($id: ID!) { coffee(id: $id) { imageUrls } }`, map[string]any{"id": coffeeID}, &now)
+	if g := now.Coffee.ImageUrls; len(g) != 2 || g[0] != urls[0] || g[1] != urls[2] {
+		t.Fatalf("refused save changed the gallery: %v", g)
+	}
+	// The order matters too, and the expectation needs a new gallery.
+	seller.expectCode(graph.CodeConflict, guardedQ, map[string]any{"id": coffeeID, "urls": []string{}, "want": []string{urls[2], urls[0]}})
+	seller.expectCode(graph.CodeBadInput, `mutation($id: ID!) { updateCoffee(id: $id, input: {name: "x", expectedImageUrls: []}) { id } }`,
+		map[string]any{"id": coffeeID})
+	other.expectCode(graph.CodeNotFound, guardedQ, map[string]any{"id": coffeeID, "urls": []string{}, "want": []string{urls[0], urls[2]}})
+	seller.mustDo(guardedQ, map[string]any{"id": coffeeID, "urls": []string{urls[2]}, "want": []string{urls[0], urls[2]}}, &gallery)
+	if g := gallery.UpdateCoffee.ImageUrls; len(g) != 1 || g[0] != urls[2] {
+		t.Fatalf("current expectation must save: %v", g)
+	}
 }

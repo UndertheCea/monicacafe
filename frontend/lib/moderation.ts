@@ -322,6 +322,46 @@ export function auditActionKey(action: string): `admin.audit.${AuditAction}` | n
   return a ? `admin.audit.${a}` : null;
 }
 
+/** The seller mutations an admin's edit of someone else's shop is recorded under (backend shopWrite, #632). */
+const ADMIN_EDIT_MUTATIONS = [
+  "updateShop",
+  "reorderShopCoffees",
+  "createCoffee",
+  "updateCoffee",
+  "publishCoffee",
+  "unpublishCoffee",
+  "deleteCoffee",
+  "duplicateCoffee",
+  "createImageUpload",
+  "addVariant",
+  "updateVariant",
+  "deleteVariant",
+] as const;
+
+/** What the backend puts before the admin's reason when a shop is suspended with its owner (store/moderation.go). */
+const OWNER_SUSPENDED_PREFIX = "owner suspended: ";
+
+/**
+ * Message for a reason the server wrote itself (#1101): the mutation name on an admin edit, or the "owner
+ * suspended" note on a shop. null for anything else, which is shown as stored.
+ */
+export function auditReasonMessage(
+  action: string,
+  reason: string,
+):
+  | { key: `admin.editReason.${(typeof ADMIN_EDIT_MUTATIONS)[number]}`; vars?: undefined }
+  | { key: "admin.reason.ownerSuspended"; vars: { reason: string } }
+  | null {
+  if (action === "ADMIN_EDIT") {
+    const name = ADMIN_EDIT_MUTATIONS.find((x) => x === reason);
+    return name ? { key: `admin.editReason.${name}` } : null;
+  }
+  if (action === "SUSPEND_SHOP" && reason.startsWith(OWNER_SUSPENDED_PREFIX)) {
+    return { key: "admin.reason.ownerSuspended", vars: { reason: reason.slice(OWNER_SUSPENDED_PREFIX.length) } };
+  }
+  return null;
+}
+
 const AUDIT_TARGETS = ["USER", "SHOP", "COFFEE", "COMMENT"] as const;
 
 /** Message key for an audit / report target type; null when unknown. */

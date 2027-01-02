@@ -494,12 +494,12 @@ func (r *mutationResolver) DeleteAccount(ctx context.Context, password string) (
 		return false, errBadInput("password", "password is wrong")
 	}
 	if u.Role == string(model.UserRoleAdmin) {
-		return false, errForbidden("admin accounts can't be deleted here")
+		return false, errForbiddenField("role", "admin accounts can't be deleted here")
 	}
 	err = r.Store.DeleteUser(ctx, u.ID, c.TokenVersion) // see changePassword (#888)
 	switch {
 	case errors.Is(err, store.ErrOwnsShop):
-		return false, errForbidden("accounts that own a shop can't be deleted")
+		return false, errForbiddenField("shop", "accounts that own a shop can't be deleted")
 	case errors.Is(err, store.ErrNotFound), errors.Is(err, store.ErrStaleSession):
 		return false, errUnauthenticated()
 	case err != nil:
@@ -844,6 +844,9 @@ func (r *mutationResolver) UpdateCoffee(ctx context.Context, id string, input mo
 	if p.ImageURLs, err = r.coffeeImageURLs(input.ImageUrls, current.ID); err != nil {
 		return nil, err
 	}
+	if p.ExpectedImageURLs, err = expectedImageURLs(input.ExpectedImageUrls, input.ImageUrls != nil); err != nil {
+		return nil, err
+	}
 	// Required since #176: they can be changed, never blanked.
 	if p.Producer, err = cleanOptText("producer", input.Producer, 1, maxProvenanceText); err != nil {
 		return nil, err
@@ -900,6 +903,9 @@ func (r *mutationResolver) UpdateCoffee(ctx context.Context, id string, input mo
 	}
 	if errors.Is(err, store.ErrInvalidReference) {
 		return nil, errBadInput("input", "a referenced origin, variety or processing method does not exist")
+	}
+	if errors.Is(err, store.ErrImagesChanged) {
+		return nil, errConflict("imageUrls", "the photos changed since they were loaded; reload and try again")
 	}
 	if err != nil {
 		return nil, err

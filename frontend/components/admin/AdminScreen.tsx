@@ -20,6 +20,7 @@ import {
   adminListKey,
   adminTargetName,
   auditActionKey,
+  auditReasonMessage,
   auditTargetKey,
   isAdminViewer,
   coffeePreviewHref,
@@ -952,7 +953,7 @@ function AuditSection({ locale, version }: { locale: Locale; version: number }) 
                     <span className="block text-ink">{auditTarget(locale, e.targetType)}</span>
                     <span className="block font-mono text-xs text-muted">{e.targetId.slice(0, 8)}</span>
                   </td>
-                  <td className={`${tdCls} max-w-xs whitespace-pre-line break-words text-ink`}>{e.reason || "—"}</td>
+                  <td className={`${tdCls} max-w-xs whitespace-pre-line break-words text-ink`}>{auditReason(locale, e.action, e.reason) || "—"}</td>
                   <td className={tdCls}>{e.actor?.displayName ?? <span className="text-muted">{t(locale, "admin.cli")}</span>}</td>
                 </tr>
               ))}
@@ -968,6 +969,12 @@ function AuditSection({ locale, version }: { locale: Locale; version: number }) 
 function auditLabel(locale: Locale, action: string): string {
   const key = auditActionKey(action);
   return key ? t(locale, key) : action;
+}
+
+/** The stored reason, translated when the server wrote it (#1101). */
+function auditReason(locale: Locale, action: string, reason: string | null): string | null {
+  const m = reason ? auditReasonMessage(action, reason) : null;
+  return m ? t(locale, m.key, m.vars) : reason;
 }
 
 function auditTarget(locale: Locale, type: string): string {

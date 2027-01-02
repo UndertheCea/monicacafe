@@ -302,10 +302,13 @@ func (s *Store) RotateRefreshToken(ctx context.Context, oldHash, userID, newHash
 			return ErrRefreshReuse
 		}
 
+		// The successor carries the session's start time, so the data export
+		// says when the user signed in, not when the token last rotated (#1094).
 		var newID string
 		if err := tx.db.QueryRow(ctx, `
-			INSERT INTO refresh_tokens (user_id, token_hash, expires_at) VALUES ($1, $2, $3)
-			RETURNING id`, owner, newHash, newExpiresAt).Scan(&newID); err != nil {
+			INSERT INTO refresh_tokens (user_id, token_hash, expires_at, session_started_at)
+			SELECT $1, $2, $3, session_started_at FROM refresh_tokens WHERE id = $4
+			RETURNING id`, owner, newHash, newExpiresAt, id).Scan(&newID); err != nil {
 			return mapErr(err)
 		}
 		if decision == auth.RefreshGraceReplay {

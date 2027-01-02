@@ -66,17 +66,31 @@ test("encodeType", () => {
 });
 
 test("pickUpload", () => {
+  const bytesOnly = { scaled: false };
   const original = { type: "image/jpeg", size: 4_000_000, name: "o" };
   const smaller = { type: "image/jpeg", size: 900_000, name: "r" };
-  assert.equal(pickUpload(original, smaller), smaller);
-  assert.equal(pickUpload(original, { ...smaller, size: 4_100_000 }), original, "bigger after re-encoding");
-  assert.equal(pickUpload(original, { ...smaller, size: original.size }), original, "no gain");
-  assert.equal(pickUpload(original, { ...smaller, type: "image/bmp" }), original, "a type the API refuses");
-  assert.equal(pickUpload(original, { ...smaller, size: 0 }), original, "empty output");
-  assert.equal(pickUpload(original, null), original, "couldn't encode");
+  assert.equal(pickUpload(original, smaller, bytesOnly), smaller);
+  assert.equal(pickUpload(original, { ...smaller, size: 4_100_000 }, bytesOnly), original, "bigger after re-encoding");
+  assert.equal(pickUpload(original, { ...smaller, size: original.size }, bytesOnly), original, "no gain");
+  assert.equal(pickUpload(original, { ...smaller, type: "image/bmp" }, bytesOnly), original, "a type the API refuses");
+  assert.equal(pickUpload(original, { ...smaller, size: 0 }, bytesOnly), original, "empty output");
+  assert.equal(pickUpload(original, null, bytesOnly), original, "couldn't encode");
   // A browser that can't encode WebP returns PNG: allowed, used when smaller.
   const png = { type: "image/png", size: 1_000_000, name: "p" };
-  assert.equal(pickUpload({ type: "image/png", size: 8_000_000, name: "o" }, png), png);
+  assert.equal(pickUpload({ type: "image/png", size: 8_000_000, name: "o" }, png, bytesOnly), png);
+});
+
+test("pickUpload: a photo over the pixel limit is sent scaled even when that file is bigger (#1099)", () => {
+  const original = { type: "image/jpeg", size: 600_000, name: "o" };
+  const resized = { type: "image/jpeg", size: 900_000, name: "r" };
+  const scaled = { scaled: true };
+  assert.equal(pickUpload(original, resized, scaled), resized);
+  assert.equal(pickUpload(original, { ...resized, size: original.size }, scaled).name, "r", "same size");
+  assert.equal(pickUpload(original, { ...resized, size: MAX_IMAGE_BYTES }, scaled).name, "r", "at the upload limit");
+  assert.equal(pickUpload(original, { ...resized, size: MAX_IMAGE_BYTES + 1 }, scaled), original, "the API would refuse it");
+  assert.equal(pickUpload(original, { ...resized, type: "image/bmp" }, scaled), original, "a type the API refuses");
+  assert.equal(pickUpload(original, { ...resized, size: 0 }, scaled), original, "empty output");
+  assert.equal(pickUpload(original, null, scaled), original, "couldn't encode");
 });
 
 test("percent", () => {

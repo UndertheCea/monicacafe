@@ -2,6 +2,7 @@
 // mistakes before a round-trip. Only pure sibling imports: `node --test` loads this directly.
 // The backend stays the source of truth and re-validates everything.
 
+import { type Coords } from "../taiwan.ts";
 import { taipeiYear } from "../taipei.ts";
 import { apiLength, hasInvisibleChars } from "../textInput.ts";
 
@@ -329,10 +330,7 @@ export function coffeeDetailsDirty(before: CoffeeDetails, after: CoffeeDetails):
 
 // ── Shop profile ─────────────────────────────────────────────────────────────
 
-/** Rough bounding box of Taiwan incl. Penghu, Kinmen, Matsu, Green and Orchid Islands. */
-export const TAIWAN_BOUNDS = { minLat: 21.8, maxLat: 26.4, minLng: 118.1, maxLng: 122.1 } as const;
-
-export type Coords = { lat: number; lng: number };
+export { TAIWAN_BOUNDS, inTaiwan, type Coords } from "../taiwan.ts";
 
 /**
  * Parse a lat/lng pair typed by a seller. Both blank → "empty"; a missing half,
@@ -359,12 +357,6 @@ export function invalidCoord(lat: string, lng: string): "lat" | "lng" | null {
 }
 
 export const roundCoord = (n: number) => Math.round(n * 1e6) / 1e6;
-
-/** Whether a point falls inside Taiwan's rough bounds (a warning, never a block). */
-export function inTaiwan({ lat, lng }: Coords): boolean {
-  const b = TAIWAN_BOUNDS;
-  return lat >= b.minLat && lat <= b.maxLat && lng >= b.minLng && lng <= b.maxLng;
-}
 
 export interface ShopProfile {
   name: string;
@@ -417,4 +409,13 @@ export function shopProfilePatch(before: ShopProfile, after: ShopProfile): ShopP
     p.clearLocation = true;
   }
   return p;
+}
+
+/**
+ * Whether the shop profile form has edits (#1097): anything shopProfilePatch would send, and also coordinate
+ * boxes that don't parse (only a latitude, "25,033"). Those leave `after` without a point, so on a shop with no
+ * saved location the patch is empty: the input was lost on leaving with no prompt.
+ */
+export function shopProfileDirty(before: ShopProfile, after: ShopProfile, lat: string, lng: string): boolean {
+  return parseCoords(lat, lng) === "invalid" || Object.keys(shopProfilePatch(before, after)).length > 0;
 }

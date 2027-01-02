@@ -6,7 +6,7 @@ const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 
 test("an upload that saves clears the gallery / shop-image error (#643)", () => {
   for (const f of ["components/dashboard/CoffeeGallery.tsx", "components/dashboard/ShopImages.tsx"]) {
-    assert.match(read(f), /onUploaded=\{async \(u\) => \{\s*await save\(.*\);\s*setError\(null\)/, f);
+    assert.match(read(f), /onUploaded=\{async \(u\) => \{\s*await save(?:Upload)?\(.*\);\s*setError\(null\)/, f);
   }
 });
 

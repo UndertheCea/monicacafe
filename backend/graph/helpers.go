@@ -848,6 +848,27 @@ func (r *Resolver) checkMediaURL(field, v, keyPrefix string) error {
 
 const maxCoffeeImages = 8
 
+// expectedImageURLs checks updateCoffee's expectedImageUrls (#1098): only with
+// a new gallery, at most maxCoffeeImages, each trimmed as imageUrls is. nil =
+// no check; [] expects an empty gallery. The URLs are compared with the stored
+// ones, never stored, so they need no media-URL check.
+func expectedImageURLs(urls []string, withImages bool) ([]string, error) {
+	if urls == nil {
+		return nil, nil
+	}
+	if !withImages {
+		return nil, errBadInput("expectedImageUrls", "expectedImageUrls only goes with imageUrls")
+	}
+	if len(urls) > maxCoffeeImages {
+		return nil, errBadInput("expectedImageUrls", fmt.Sprintf("at most %d photos", maxCoffeeImages))
+	}
+	out := make([]string, len(urls))
+	for i, u := range urls {
+		out[i] = strings.TrimSpace(u)
+	}
+	return out, nil
+}
+
 // coffeeImageURLs validates a replacement gallery. nil = unchanged.
 func (r *Resolver) coffeeImageURLs(urls []string, coffeeID string) ([]string, error) {
 	if urls == nil {

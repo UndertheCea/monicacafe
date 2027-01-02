@@ -844,6 +844,9 @@ func (r *mutationResolver) UpdateCoffee(ctx context.Context, id string, input mo
 	if p.ImageURLs, err = r.coffeeImageURLs(input.ImageUrls, current.ID); err != nil {
 		return nil, err
 	}
+	if p.ExpectedImageURLs, err = expectedImageURLs(input.ExpectedImageUrls, input.ImageUrls != nil); err != nil {
+		return nil, err
+	}
 	// Required since #176: they can be changed, never blanked.
 	if p.Producer, err = cleanOptText("producer", input.Producer, 1, maxProvenanceText); err != nil {
 		return nil, err
@@ -900,6 +903,9 @@ func (r *mutationResolver) UpdateCoffee(ctx context.Context, id string, input mo
 	}
 	if errors.Is(err, store.ErrInvalidReference) {
 		return nil, errBadInput("input", "a referenced origin, variety or processing method does not exist")
+	}
+	if errors.Is(err, store.ErrImagesChanged) {
+		return nil, errConflict("imageUrls", "the photos changed since they were loaded; reload and try again")
 	}
 	if err != nil {
 		return nil, err

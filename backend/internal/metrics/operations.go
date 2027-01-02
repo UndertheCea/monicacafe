@@ -22,6 +22,7 @@ var KnownOperations = []string{
 	"Coffee",
 	"CoffeeComments",
 	"CoffeeExtras",
+	"CoffeeImages",
 	"CoffeeSaved",
 	"Coffees",
 	"CreateCoffee",

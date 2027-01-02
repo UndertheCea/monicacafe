@@ -56,6 +56,15 @@ export function reorderError(code: string, retryAfter?: number, field?: string):
  * Moving or removing a coffee's photo (#869): nothing was uploaded, so not img.error.save; a coffee deleted in another
  * tab reads like the other coffee writes.
  */
-export function photoChangeError(code: string, retryAfter?: number): DashWriteError {
+export function photoChangeError(code: string, retryAfter?: number, field?: string): DashWriteError {
+  if (isGalleryConflict(code, field)) return { key: "img.error.changedElsewhere" };
   return dashWriteError(code, retryAfter) ?? { key: code === "NOT_FOUND" || code === "FORBIDDEN" ? "cf.notYours" : "img.error.change" };
+}
+
+/**
+ * The gallery changed in another tab or device since this one loaded it (#1098): updateCoffee's
+ * expectedImageUrls no longer matched, nothing was saved. The gallery reloads its list.
+ */
+export function isGalleryConflict(code: string, field?: string): boolean {
+  return code === "CONFLICT" && field === "imageUrls";
 }

@@ -456,6 +456,7 @@ export const en: Messages = {
   "img.error.upload": "The upload failed. Please try again.",
   "img.error.save": "The image uploaded but couldn't be saved. Please try again.",
   "img.error.change": "Couldn't save the photo change. Please try again.",
+  "img.error.changedElsewhere": "The photos were changed in another tab or device. This is the latest list; please try again.",
   "img.error.unavailable": "Image uploads aren't available right now. Please try later.",
   "img.error.quota": "This shop has reached its daily image upload limit. Please try again tomorrow.",
   "dash.editShop": "Edit shop profile",

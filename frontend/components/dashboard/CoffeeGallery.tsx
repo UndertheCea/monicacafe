@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { photoChangeError, type DashWriteError } from "@/lib/dashboard/writeError";
+import { isGalleryConflict, photoChangeError, type DashWriteError } from "@/lib/dashboard/writeError";
 import { toApiError } from "@/lib/graphql";
 import { useAuth } from "@/components/auth/AuthProvider";
-import { UPDATE_COFFEE, type EditableCoffee } from "@/lib/dashboard/queries";
+import { COFFEE_IMAGES, UPDATE_COFFEE, type EditableCoffee } from "@/lib/dashboard/queries";
 import { MAX_COFFEE_IMAGES, appendImage, galleryLocked, moveItem, removeAt, uploadDoneKey } from "@/lib/dashboard/upload";
 import { photoMoveStatus, type MoveStatus } from "@/lib/dashboard/moveStatus";
 import { pickFields } from "@/lib/dashboard/editorState";
@@ -50,22 +50,51 @@ export function CoffeeGallery({
     if (filled) focusIfLost(heading.current);
   }, [urls.length]);
 
-  async function save(next: string[], row?: Element | null) {
-    const r = await request(UPDATE_COFFEE, { id: coffee.id, input: { imageUrls: next } });
+  // `base` is the list `next` was made from: if the stored gallery is no longer it (another tab or device changed
+  // it), nothing is saved (#1098).
+  async function save(next: string[], base: string[], row?: Element | null) {
+    const r = await request(UPDATE_COFFEE, { id: coffee.id, input: { imageUrls: next, expectedImageUrls: base } });
     focusAfterRemoval(row); // a removed photo's <li> goes: keep the seller's place (#488)
     latest.current = r.updateCoffee.imageUrls;
     onSaved(pickFields(r.updateCoffee, ["imageUrls"])); // only the photos: the details form owns the rest (#665)
+  }
+
+  /** The stored gallery, shown in place of this tab's stale one (#1098). Null when it can't be read. */
+  async function reload(): Promise<string[] | null> {
+    try {
+      const r = await request(COFFEE_IMAGES, { id: coffee.id });
+      if (!r.coffee) return null;
+      latest.current = r.coffee.imageUrls;
+      onSaved({ imageUrls: r.coffee.imageUrls });
+      return r.coffee.imageUrls;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Adds an uploaded photo; if another tab changed the gallery, adds it to the stored list instead, once (#1098). */
+  async function saveUpload(u: string) {
+    const base = latest.current;
+    try {
+      await save(appendImage(base, u), base);
+    } catch (err) {
+      const e = toApiError(err);
+      const fresh = isGalleryConflict(e.code, e.field) ? await reload() : null;
+      if (!fresh) throw err;
+      await save(appendImage(fresh, u), fresh);
+    }
   }
 
   async function change(next: string[], row?: Element | null): Promise<boolean> {
     setBusy(true);
     setError(null);
     try {
-      await save(next, row);
+      await save(next, urls, row);
       return true;
     } catch (err) {
       const e = toApiError(err);
-      setError(photoChangeError(e.code, e.retryAfter));
+      if (isGalleryConflict(e.code, e.field)) await reload();
+      setError(photoChangeError(e.code, e.retryAfter, e.field));
       return false;
     } finally {
       setBusy(false);
@@ -156,7 +185,7 @@ export function CoffeeGallery({
             onPick={() => setAnnounced(null)}
             label={t(locale, "img.addPhoto")}
             onUploaded={async (u) => {
-              await save(appendImage(latest.current, u));
+              await saveUpload(u);
               setError(null); // an old "couldn't save" goes once a save succeeds (#643)
               setAnnounced({ key: uploadDoneKey("COFFEE_PHOTO") });
             }}

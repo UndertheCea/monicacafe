@@ -454,6 +454,7 @@ export const zhTW = {
   "img.error.upload": "上傳失敗，請再試一次",
   "img.error.save": "圖片已上傳，但儲存失敗，請再試一次",
   "img.error.change": "無法儲存圖片變更，請再試一次",
+  "img.error.changedElsewhere": "圖片已在其他分頁或裝置上變更，這裡已換成最新的清單，請再試一次",
   "img.error.unavailable": "目前無法上傳圖片，請稍後再試",
   "img.error.quota": "這間店今天上傳的圖片已達上限，請明天再試",
   "dash.editShop": "編輯店家資料",

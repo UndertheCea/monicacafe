@@ -1528,3 +1528,32 @@ func TestFilterText(t *testing.T) {
 		t.Fatalf("storeFilter flavorNote = %v, %v", f.FlavorNote, err)
 	}
 }
+
+func TestExpectedImageURLs(t *testing.T) {
+	nine := make([]string, maxCoffeeImages+1)
+	cases := []struct {
+		name       string
+		urls       []string
+		withImages bool
+		want       []string
+		wantErr    bool
+	}{
+		{"omitted", nil, true, nil, false},
+		{"omitted without images", nil, false, nil, false},
+		{"empty gallery", []string{}, true, []string{}, false},
+		{"trimmed, order and repeats kept", []string{" a ", "b", "a"}, true, []string{"a", "b", "a"}, false},
+		{"without imageUrls", []string{"a"}, false, nil, true},
+		{"too many", nine, true, nil, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := expectedImageURLs(tc.urls, tc.withImages)
+			if (err != nil) != tc.wantErr {
+				t.Fatalf("err = %v, wantErr %v", err, tc.wantErr)
+			}
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("got %#v, want %#v", got, tc.want)
+			}
+		})
+	}
+}

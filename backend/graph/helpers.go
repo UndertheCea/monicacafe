@@ -772,6 +772,24 @@ func duplicateName(source string, name *string) (string, error) {
 	return newName, nil
 }
 
+// duplicateTextCheck is the contact check for the rest of the text a
+// duplicate copies (#1090): a source saved before the filter, or before it
+// was tightened, may hold a phone number or LINE id in its description,
+// flavour notes, producer or region, and the copy is a new listing that
+// createCoffee would refuse. The error names the first field that fails.
+func duplicateTextCheck(src *store.Coffee) error {
+	if err := noContactInfo("description", src.Description); err != nil {
+		return err
+	}
+	if err := noNewContactInfoNotes(src.FlavorNotes, nil); err != nil {
+		return err
+	}
+	if err := noContactInfo("producer", src.Producer); err != nil {
+		return err
+	}
+	return noContactInfo("region", src.Region)
+}
+
 func copyName(name, suffix string) string {
 	room := maxCoffeeName - utf8.RuneCountInString(suffix)
 	if r := []rune(name); len(r) > room {

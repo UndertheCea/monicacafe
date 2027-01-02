@@ -624,6 +624,8 @@ export const en: Messages = {
   "nav.admin": "Admin",
   "contact.hint": "Please don't leave phone numbers, LINE IDs or outside links",
   "dash.error.duplicateContact": "This coffee's name contains contact details. Rename it, then duplicate it.",
+  "dash.error.duplicateContactText":
+    "This coffee's description, flavour notes, producer or region contain contact details. Edit them, then duplicate it.",
   "contact.error": "Remove phone numbers, emails, LINE / IG / FB IDs and links, then try again",
   "report.action": "Report",
   "report.titleComment": "Report comment",

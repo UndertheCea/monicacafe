@@ -622,6 +622,7 @@ export const zhTW = {
   "nav.admin": "管理後台",
   "contact.hint": "請勿留下電話、LINE 或外部連結",
   "dash.error.duplicateContact": "這款咖啡的名稱含有聯絡資訊，請先修改名稱再複製",
+  "dash.error.duplicateContactText": "這款咖啡的介紹、風味、生產者或產區含有聯絡資訊，請先修改再複製",
   "contact.error": "內容不能包含電話、Email、LINE／IG／FB 帳號或網址，請移除後再送出",
   "report.action": "檢舉",
   "report.titleComment": "檢舉留言",

@@ -1339,6 +1339,43 @@ func TestCartWriteErr(t *testing.T) {
 	}
 }
 
+// TestDuplicateTextCheck: a duplicate contact-checks every copied text
+// field, not only the name (#1090).
+func TestDuplicateTextCheck(t *testing.T) {
+	clean := store.Coffee{Description: "Bright and floral.", FlavorNotes: []string{"茉莉花", "檸檬"}, Producer: "Kochere 合作社", Region: "耶加雪菲"}
+	cases := []struct {
+		name  string
+		edit  func(c *store.Coffee)
+		field string // "" = accepted
+	}{
+		{"clean", func(c *store.Coffee) {}, ""},
+		{"empty fields", func(c *store.Coffee) { *c = store.Coffee{} }, ""},
+		{"description", func(c *store.Coffee) { c.Description = "訂購請打0912345678" }, "description"},
+		{"flavour note", func(c *store.Coffee) { c.FlavorNotes = []string{"茉莉花", "LINE: @monicafe"} }, "flavorNotes"},
+		{"producer", func(c *store.Coffee) { c.Producer = "call 0912-345-678" }, "producer"},
+		{"region", func(c *store.Coffee) { c.Region = "0912345678" }, "region"},
+		{"first field named", func(c *store.Coffee) { c.Region = "0912345678"; c.Description = "0912345678" }, "description"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			c := clean
+			c.FlavorNotes = append([]string(nil), clean.FlavorNotes...)
+			tc.edit(&c)
+			err := duplicateTextCheck(&c)
+			if tc.field == "" {
+				if err != nil {
+					t.Fatalf("got %v, want accepted", err)
+				}
+				return
+			}
+			var ae *apiError
+			if !errors.As(err, &ae) || ae.code != CodeContactInfo || ae.field != tc.field {
+				t.Fatalf("got %v, want CONTACT_INFO on %s", err, tc.field)
+			}
+		})
+	}
+}
+
 func TestDuplicateName(t *testing.T) {
 	str := func(s string) *string { return &s }
 	cases := []struct {

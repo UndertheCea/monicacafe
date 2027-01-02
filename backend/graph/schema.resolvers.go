@@ -1077,6 +1077,11 @@ func (r *mutationResolver) DuplicateCoffee(ctx context.Context, id string, name 
 			if cur.RemovedAt != nil {
 				return errTakenDown()
 			}
+			// On the row read under the lock, so an edit committed meanwhile
+			// is what gets checked (#1090).
+			if err := duplicateTextCheck(cur); err != nil {
+				return err
+			}
 			co, err = tx.DuplicateCoffee(ctx, src.ID, newName, base+"-"+suffix)
 			return err
 		})

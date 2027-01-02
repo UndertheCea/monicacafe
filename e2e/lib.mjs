@@ -67,6 +67,58 @@ export async function gotoUntilShown(page, url, text, { tries = 3 } = {}) {
 }
 
 /**
+ * Loads `url` until every stylesheet it links has applied (#1088). A stylesheet
+ * request that fails or stalls under load doesn't hold back the `load` event,
+ * so the page renders unstyled: `sr-only` headings show, `hidden` panels open,
+ * and checks of layout fail for a reason that has nothing to do with them. Such
+ * a load is logged (which sheets, their status, the time to look up in the
+ * stack logs) and retried, at most `tries` loads in all; the last one is
+ * returned as it is, so the caller's own checks still fail on a page that
+ * never gets its styles.
+ */
+export async function gotoStyled(page, url, { tries = 3 } = {}) {
+  for (let i = 1; ; i++) {
+    const css = new Map();
+    const onResponse = (r) => {
+      if (r.request().resourceType() === "stylesheet") css.set(r.url(), String(r.status()));
+    };
+    const onFailed = (r) => {
+      if (r.resourceType() === "stylesheet") css.set(r.url(), `failed: ${r.failure()?.errorText}`);
+    };
+    page.on("response", onResponse);
+    page.on("requestfailed", onFailed);
+    let res;
+    try {
+      res = await page.goto(url);
+    } finally {
+      page.off("response", onResponse);
+      page.off("requestfailed", onFailed);
+    }
+    const unstyled = await unappliedStylesheets(page);
+    if (unstyled.length === 0 || i >= tries) return res;
+    const shot = await snap(page, `unstyled-${i}-${new URL(url, BASE_URL).pathname}`);
+    const detail = unstyled.map((href) => `${href} (${css.get(href) ?? "no response"})`).join(", ");
+    console.log(`# ${url} load ${i}/${tries} without its styles: ${detail}, at ${new Date().toISOString()} (screenshot: ${shot})`);
+    await page.waitForTimeout(500 * i);
+  }
+}
+
+/** The linked stylesheets that didn't apply (no sheet, or no rules), by absolute URL. */
+export function unappliedStylesheets(page) {
+  return page.evaluate(() =>
+    [...document.querySelectorAll('link[rel="stylesheet"]')]
+      .filter((l) => {
+        try {
+          return !l.sheet || l.sheet.cssRules.length === 0;
+        } catch {
+          return false; // a cross-origin sheet hides its rules; it loaded
+        }
+      })
+      .map((l) => l.href),
+  );
+}
+
+/**
  * Registers through the UI and waits until the session is live. A refusal for
  * too many sign-ups from this address fails at once with that reason, not as a
  * bare navigation timeout (#505).

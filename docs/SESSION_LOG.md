@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 175 — 2027-01-02 — session start in the export, stale gallery saves, delete-account errors, map view, uploads, audit reasons (seven slices)
-PR: #TBD
+PR: #1102
 
 No session PR was open (dependabot's #892 and #1055 only); no question has a new owner answer; #219, #223, #226 stay blocked. Only #1094
 was pickable; four Sonnet read-only audits (image uploads; admin / moderation; /account and the export; /map and the shop profile form)

@@ -16,7 +16,7 @@ PR: #<number>
 -->
 
 ## Session 174 — 2027-01-02 — as-typed search snippets, U+2028 in names, duplicate contact check, option rows, e2e CSS flake (seven slices)
-PR: #PRNUM
+PR: #1095
 
 No session PR was open (dependabot's #892 and #1055 only); no question has a new owner answer; #219, #223, #226 stay blocked. #1086
 and #1088 were pickable; three Sonnet read-only audits (seller dashboard frontend; accounts / auth; the seller write path on the

@@ -15,6 +15,43 @@ PR: #<number>
 ### Decisions / deferred (anything the next session or the owner should know)
 -->
 
+## Session 174 — 2027-01-02 — as-typed search snippets, U+2028 in names, duplicate contact check, option rows, e2e CSS flake (seven slices)
+PR: #PRNUM
+
+No session PR was open (dependabot's #892 and #1055 only); no question has a new owner answer; #219, #223, #226 stay blocked. #1086
+and #1088 were pickable; three Sonnet read-only audits (seller dashboard frontend; accounts / auth; the seller write path on the
+backend) found the rest. Each finding was checked against the code before it became a slice.
+
+### Shipped (one line per slice: area — what — key files)
+- #1086 cross-cutting — `searchTerms` (`graph/helpers.go` `expandSearch`) appends the other spellings the store tries (as typed, full-width
+  punctuation) after the alternatives; `lib/searchMatch.ts` `typedSpellings` (same NFKC fold as the first) counts as "typed", so 92℃ in a
+  description gets a snippet and a visible Guji still doesn't. Go + `searchMatch.test.mjs` cases.
+- #1088 cross-cutting — e2e nav flake: reproduced exactly by blocking the page's CSS (the sr-only heading is ~150 px, all else passes).
+  `e2e/lib.mjs` `gotoStyled` loads until every linked stylesheet applied, logging sheet / status / time / screenshot; the assertion prints
+  width, position and class.
+- #1089 backend — `badTextRune`: U+2028 / U+2029 refused in single-line text; `cleanMultiline` turns them into `\n`. Frontend
+  `hasInvisibleChars` names them. Table cases (cleanText, flavour notes, textInput).
+- #1090 backend — `duplicateTextCheck`: a duplicate contact-checks description, flavour notes, producer and region on the row read under the
+  lock; `duplicateCoffeeErrorKey` shows `dash.error.duplicateContactText` for those fields.
+- #1091 frontend — new-coffee form: a weight change clears duplicate grind + weight errors on every row (`clearedByOptionChange`, was
+  `clearedByGrindChange`); `coffeeFields.test.mjs`. (Sonnet sub-agent.)
+- #1092 frontend — new-coffee option rows are fieldsets with an sr-only legend `cf.optionN` ("Option {n}" / 選項 {n}); `optionRows.test.mjs`.
+  (Sonnet sub-agent.)
+- #1093 backend — `updateProfile` checks reserved / contact names before the ProfileUser limit; `account_integration_test.go`.
+
+### Verification (what ran and passed; what was NOT tested and why)
+- gofmt, build, vet, `go test ./...`; integration tests against a local **PostgreSQL 16** (`test_db.sh`, all pass); frontend `tsc`, lint,
+  `npm test` (773 pass), `npm run build`; `docker compose config --quiet`; `check_brief.sh`.
+- `e2e/nav.test.mjs` passed against a local backend + `next start` (no nginx); `gotoStyled` checked with the CSS aborted once (retried)
+  and always (returned unstyled after the last try).
+- Not run locally: `-race`, the compose stack, `smoke.sh`, the other e2e files, shellcheck; CI runs them. No screenshot of the
+  new-coffee form (the legend is sr-only and the fieldset has no border, margin or padding; the dashboard needs a signed-in seller).
+
+### Decisions / deferred (anything the next session or the owner should know)
+- #1094 (new, p3): the data export's `signedInAt` is the last refresh, not the sign-in.
+- Not filed (too marginal): `expectedStock` capped at 100,000 while a released hold could lift stock past it (no checkout yet); the
+  login form's dotted-domain email check is stricter than the login API (only pre-#439 accounts).
+
 ## Session 173 — 2027-01-01 — compatibility characters in search, slug redirects, lock timeout, NFC counts (six slices)
 PR: #1087
 
